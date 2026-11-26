@@ -1,0 +1,26 @@
+# Roadmap
+
+| Phase | Deliverable | Done when |
+|---|---|---|
+| 1. Hardware | Assembled head, separate servo power | Both servos sweep while streaming, no resets |
+| 2. Embedded | `firmware/` flashed | Phone page shows video, sliders move head |
+| 3. ROS 2 | `gazemate_bridge` nodes, rosbag logging | `/gazemate/image` + `/gazemate/joint_states` in RViz |
+| 4. Perception | Colour/YOLO detector + PID tracker | Centres a moved object within ±10% frame width |
+| 5. Simulation | MuJoCo twin, calibrated servo speed + latency | Sim step response matches real within ~20% |
+| 6. RL | PPO search + tracking in sim → real | Beats random search; transfers to hardware |
+| 7. World model | Latent dynamics + CEM planner | Predicts next view; planner acquires targets |
+| 8. Evaluation | PID vs PPO vs world-model planner | Report table below filled |
+| 9. Extensions | Mini-VLA, LLM, voice, dashboard | "find the red bottle" works end-to-end |
+
+Phases 1–8 = core project. Phase 9 = stretch.
+
+## Evaluation protocol (Phase 8)
+Same targets, same start poses, N ≥ 20 trials per controller, sim and real:
+
+| Metric | PID | PPO | World model |
+|---|---|---|---|
+| Search success rate | | | |
+| Time to acquire (s) | | | |
+| Mean tracking error (px) | | | |
+| Jerk / smoothness | | | |
+| Sim→real performance drop | | | |

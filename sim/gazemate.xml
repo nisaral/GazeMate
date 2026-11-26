@@ -1,0 +1,40 @@
+<!-- GazeMate digital twin: 2-DOF pan/tilt head with a camera, plus a movable target. -->
+<mujoco model="gazemate">
+  <option timestep="0.005" gravity="0 0 -9.81"/>
+  <visual><global offwidth="320" offheight="240"/></visual>
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" rgb1=".25 .25 .28" rgb2=".3 .3 .33" width="256" height="256"/>
+    <material name="grid" texture="grid" texrepeat="6 6"/>
+  </asset>
+  <worldbody>
+    <light pos="0 0 3" dir="0 0 -1"/>
+    <geom name="floor" type="plane" size="3 3 .1" material="grid"/>
+    <geom name="desk" type="box" pos="0 0 0.35" size="1.2 1.2 0.02" rgba=".55 .4 .3 1"/>
+
+    <!-- base -->
+    <body name="base" pos="0 0 0.37">
+      <geom type="box" size="0.03 0.03 0.02" pos="0 0 0.02" rgba=".2 .2 .2 1"/>
+      <body name="pan_link" pos="0 0 0.045">
+        <joint name="pan" type="hinge" axis="0 0 1" range="-1.57 1.57" damping="0.02" armature="0.001"/>
+        <geom type="box" size="0.012 0.02 0.015" rgba=".1 .4 .8 1" mass="0.01"/>
+        <body name="tilt_link" pos="0 0 0.03">
+          <joint name="tilt" type="hinge" axis="0 -1 0" range="-1.0 1.0" damping="0.02" armature="0.001"/>
+          <geom type="box" size="0.012 0.02 0.012" rgba=".9 .9 .9 1" mass="0.01"/>
+          <!-- MuJoCo cameras look along -Z; xyaxes rotates it to look along +X. fovy ~ OV2640 -->
+          <camera name="eye" pos="0.015 0 0" xyaxes="0 -1 0 0 0 1" fovy="50"/>
+        </body>
+      </body>
+    </body>
+
+    <!-- target: mocap body we move in the env -->
+    <body name="target" mocap="true" pos="0.6 0 0.42">
+      <geom type="sphere" size="0.03" rgba="1 0.1 0.1 1" contype="0" conaffinity="0"/>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <!-- position servos (SG90-like). Speed limit is applied in the env. -->
+    <position name="pan_servo" joint="pan" kp="0.6" ctrlrange="-1.57 1.57"/>
+    <position name="tilt_servo" joint="tilt" kp="0.6" ctrlrange="-1.0 1.0"/>
+  </actuator>
+</mujoco>

@@ -1,0 +1,134 @@
+"""Gymnasium env: GazeMate must find a target and keep it centred in its camera view.
+
+Observation (low-dim, fast to train):
+    [u, v, visible, pan, tilt, prev_dpan, prev_dtilt]
+    u, v  = target position in image, normalised to [-1, 1] (0,0 = centre). 0 if not visible.
+Action: [dpan, dtilt] in [-1, 1] -> scaled to max servo step per control tick.
+
+Sim-to-real features:
+    * action latency (Wi-Fi delay) as a queue of `latency_steps` control ticks
+    * servo speed limit (SG90 ~ 0.1 s / 60 deg)
+    * random target motion, observation noise, randomised camera FOV
+Set render_mode="rgb_array" to also get camera images (for world-model data).
+"""
+from collections import deque
+from pathlib import Path
+
+import gymnasium as gym
+import mujoco
+import numpy as np
+
+XML = Path(__file__).with_name("gazemate.xml")
+
+
+class GazeMateEnv(gym.Env):
+    metadata = {"render_modes": ["rgb_array"], "render_fps": 15}
+
+    def __init__(self, render_mode=None, control_hz=15, latency_steps=(1, 4),
+                 max_step_rad=0.15, episode_len=150, target_speed=0.25):
+        self.model = mujoco.MjModel.from_xml_path(str(XML))
+        self.data = mujoco.MjData(self.model)
+        self.render_mode = render_mode
+        self.substeps = int(round(1.0 / control_hz / self.model.opt.timestep))
+        self.latency_range = latency_steps
+        self.max_step = max_step_rad
+        self.episode_len = episode_len
+        self.target_speed = target_speed
+        self.cam_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_CAMERA, "eye")
+        self.mocap_id = self.model.body("target").mocapid[0]
+        self.renderer = mujoco.Renderer(self.model, 240, 320) if render_mode else None
+        self.action_space = gym.spaces.Box(-1, 1, (2,), np.float32)
+        self.observation_space = gym.spaces.Box(-2, 2, (7,), np.float32)
+        self.base_fovy = float(self.model.cam_fovy[self.cam_id])
+
+    # ---------- helpers ----------
+    def _project(self):
+        """Pinhole projection of target into the 'eye' camera. Returns (u, v, visible)."""
+        cam_pos = self.data.cam_xpos[self.cam_id]
+        cam_mat = self.data.cam_xmat[self.cam_id].reshape(3, 3)
+        p = cam_mat.T @ (self.data.mocap_pos[self.mocap_id] - cam_pos)  # camera frame
+        if p[2] >= 0:  # MuJoCo cameras look along -Z
+            return 0.0, 0.0, 0.0
+        f = 1.0 / np.tan(np.radians(self.model.cam_fovy[self.cam_id]) / 2)
+        aspect = 320 / 240
+        u = (f * p[0] / -p[2]) / aspect
+        v = f * p[1] / -p[2]
+        if abs(u) > 1 or abs(v) > 1:
+            return 0.0, 0.0, 0.0
+        return float(u), float(v), 1.0
+
+    def _obs(self):
+        u, v, vis = self._project()
+        if vis:
+            u += self.np_random.normal(0, 0.01)
+            v += self.np_random.normal(0, 0.01)
+        q = self.data.qpos
+        return np.array([u, v, vis, q[0], q[1], *self.prev_action], dtype=np.float32), (u, v, vis)
+
+    def _move_target(self):
+        self.target_vel += self.np_random.normal(0, 0.05, 3) * np.array([1, 1, 0.3])
+        self.target_vel = np.clip(self.target_vel, -self.target_speed, self.target_speed)
+        pos = self.data.mocap_pos[self.mocap_id] + self.target_vel / 15
+        r = np.linalg.norm(pos[:2])
+        if r < 0.35 or r > 1.0:  # stay on the desk, in front of / around the robot
+            self.target_vel[:2] *= -1
+            pos = self.data.mocap_pos[self.mocap_id]
+        pos[2] = np.clip(pos[2], 0.38, 0.8)
+        self.data.mocap_pos[self.mocap_id] = pos
+
+    # ---------- gym API ----------
+    def reset(self, seed=None, options=None):
+        super().reset(seed=seed)
+        mujoco.mj_resetData(self.model, self.data)
+        self.model.cam_fovy[self.cam_id] = self.base_fovy * self.np_random.uniform(0.9, 1.1)
+        ang = self.np_random.uniform(-np.pi * 0.6, np.pi * 0.6)
+        r = self.np_random.uniform(0.4, 0.9)
+        self.data.mocap_pos[self.mocap_id] = [r * np.cos(ang), r * np.sin(ang),
+                                              self.np_random.uniform(0.4, 0.7)]
+        self.target_vel = np.zeros(3)
+        start = self.np_random.uniform([-1.2, -0.6], [1.2, 0.6])
+        self.data.qpos[:2] = start
+        self.data.ctrl[:] = start
+        mujoco.mj_forward(self.model, self.data)
+        latency = self.np_random.integers(self.latency_range[0], self.latency_range[1] + 1)
+        self.queue = deque([np.zeros(2)] * latency)
+        self.prev_action = np.zeros(2)
+        self.t = 0
+        obs, _ = self._obs()
+        return obs, {}
+
+    def step(self, action):
+        action = np.clip(np.asarray(action, dtype=np.float64), -1, 1)
+        self.queue.append(action)
+        delayed = self.queue.popleft()  # what actually reaches the servos now
+        lo, hi = self.model.actuator_ctrlrange[:, 0], self.model.actuator_ctrlrange[:, 1]
+        self.data.ctrl[:] = np.clip(self.data.ctrl + delayed * self.max_step, lo, hi)
+        self._move_target()
+        for _ in range(self.substeps):
+            mujoco.mj_step(self.model, self.data)
+        self.t += 1
+
+        obs, (u, v, vis) = self._obs()
+        dist = np.hypot(u, v)
+        reward = (1.0 - dist) if vis else -0.2          # see it, and centre it
+        reward -= 0.05 * float(np.sum((action - self.prev_action) ** 2))  # smoothness
+        self.prev_action = action
+        obs[5:] = action
+        truncated = self.t >= self.episode_len
+        return obs, float(reward), False, truncated, {"visible": vis, "dist": dist}
+
+    def render(self):
+        if self.renderer is None:
+            return None
+        self.renderer.update_scene(self.data, camera="eye")
+        return self.renderer.render()
+
+
+if __name__ == "__main__":
+    env = GazeMateEnv()
+    obs, _ = env.reset(seed=0)
+    total = 0.0
+    for _ in range(150):
+        obs, r, term, trunc, info = env.step(env.action_space.sample())
+        total += r
+    print("random policy return:", round(total, 2))
