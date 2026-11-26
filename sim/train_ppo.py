@@ -32,11 +32,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--steps", type=int, default=200_000)
     ap.add_argument("--out", default="checkpoints/ppo_gazemate")
+    ap.add_argument("--device", default="auto", help="auto | cpu | cuda")
+    ap.add_argument("--n-envs", type=int, default=8)
     args = ap.parse_args()
 
-    venv = make_vec_env(GazeMateEnv, n_envs=8)
+    venv = make_vec_env(GazeMateEnv, n_envs=args.n_envs)
     model = PPO("MlpPolicy", venv, verbose=1, n_steps=512, batch_size=1024,
-                learning_rate=3e-4, gamma=0.97, tensorboard_log="runs")
+                learning_rate=3e-4, gamma=0.97, device=args.device)
     model.learn(total_timesteps=args.steps)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     model.save(args.out)
