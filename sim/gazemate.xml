@@ -1,6 +1,8 @@
 <!-- GazeMate digital twin: 2-DOF pan/tilt head with a camera, plus a movable target. -->
 <mujoco model="gazemate">
+  <compiler angle="radian"/>
   <option timestep="0.005" gravity="0 0 -9.81"/>
+  <default><geom contype="0" conaffinity="0"/></default>
   <visual><global offwidth="320" offheight="240"/></visual>
   <asset>
     <texture name="grid" type="2d" builtin="checker" rgb1=".25 .25 .28" rgb2=".3 .3 .33" width="256" height="256"/>

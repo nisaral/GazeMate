@@ -24,3 +24,15 @@ Same targets, same start poses, N ≥ 20 trials per controller, sim and real:
 | Mean tracking error (px) | | | |
 | Jerk / smoothness | | | |
 | Sim→real performance drop | | | |
+
+## Results log
+
+### 2026-11-26 — Sim, target search + tracking (30 episodes, full difficulty)
+| Controller | Return | Target in view |
+|---|---|---|
+| Random | −53.3 | 8% |
+| PD (sweep + centre) | −3.9 | 44% |
+| **PPO v2** (1M steps, CPU, curriculum + memory obs) | **66.9** | **68%** |
+
+Fixes that made PPO work: MuJoCo `angle="radian"` (joint limits were ±1.57°), robot self-collisions off,
+last-seen-target memory in the observation, difficulty curriculum, angle-error shaping during search.
