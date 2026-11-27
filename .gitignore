@@ -9,3 +9,4 @@ runs/
 checkpoints/
 data/
 *.zip
+sim2real/robot_params.json
