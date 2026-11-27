@@ -44,3 +44,13 @@ last-seen-target memory in the observation, difficulty curriculum, angle-error s
 | **PPO v2** | 15.1 Hz | **98%** |
 
 Pixel → HTTP runner (no ROS), 8 episodes × 10 s: PPO 84%, PD 38%.
+
+### 2026-11-27 — World model (RSSM) + CEM planner, sim, 20 episodes (Colab T4)
+300 collected episodes, 15k training steps (val recon ≈ 3–5, reward loss ≈ 0.06).
+| Controller | Return | Target in view |
+|---|---|---|
+| World-model CEM (H=10, N=500) | −47.1 | 6% |
+
+About as good as random search. The model reconstructs frames, but its reward head barely sees a visible target,
+because positive-reward frames are rare in the data. Next: recollect in the textured room, use more
+PPO-driven episodes so targets are visible, oversample reward>0 sequences, and use a longer planning horizon.
