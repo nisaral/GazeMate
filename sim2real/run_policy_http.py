@@ -58,6 +58,7 @@ def main():
     ap.add_argument("--seconds", type=float, default=10, help="per episode")
     ap.add_argument("--episodes", type=int, default=1, help=">1 uses the mock robot's /reset")
     ap.add_argument("--show", action="store_true")
+    ap.add_argument("--face", default=None, help="face server URL, e.g. http://127.0.0.1:8090")
     args = ap.parse_args()
 
     if args.policy == "ppo":
@@ -101,6 +102,12 @@ def run_episode(s, args, policy, det, ob, lat):
             "pan": int(round(90 + math.degrees(cmd[0]))),
             "tilt": int(round(90 + math.degrees(cmd[1])))})
         seen.append(vis)
+        if getattr(args, 'face', None):
+            try:
+                s.post(f"{args.face}/update", timeout=0.3,
+                       json={'u': u, 'v': v, 'visible': vis, 'mood': 'tracking'})
+            except requests.RequestException:
+                pass
         lat.append(time.time() - t0)
         if args.show:
             cv2.imshow("GazeMate policy view", frame)

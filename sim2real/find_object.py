@@ -31,6 +31,7 @@ def main():
     ap.add_argument("--seconds", type=float, default=15)
     ap.add_argument("--hz", type=float, default=15)
     ap.add_argument("--show", action="store_true")
+    ap.add_argument("--face", default=None, help="face server URL, e.g. http://127.0.0.1:8090")
     args = ap.parse_args()
 
     color = parse_instruction(args.instruction)

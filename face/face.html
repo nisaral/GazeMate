@@ -1,0 +1,62 @@
+<!doctype html>
+<html><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GazeMate</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b0d12;overflow:hidden;font-family:system-ui,sans-serif}
+  #wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:9vmin}
+  .eye{width:30vmin;height:30vmin;background:#e9f1ff;border-radius:50%;position:relative;
+       overflow:hidden;box-shadow:0 0 6vmin #3b7cff55;transition:height .12s, border-radius .3s}
+  .pupil{width:13vmin;height:13vmin;background:#0b0d12;border-radius:50%;position:absolute;
+         left:50%;top:50%;transform:translate(-50%,-50%);transition:transform .08s linear}
+  .pupil::after{content:"";position:absolute;width:3.5vmin;height:3.5vmin;background:#fff;
+                border-radius:50%;left:22%;top:20%}
+  .lid{position:absolute;left:0;right:0;background:#0b0d12;transition:height .25s}
+  .lid.top{top:0;height:0}.lid.bot{bottom:0;height:0}
+  #mood{position:absolute;bottom:4vmin;width:100%;text-align:center;color:#6f7d99;font-size:3.2vmin;letter-spacing:.2em}
+  body.happy .eye{box-shadow:0 0 8vmin #3bff9a77}
+  body.happy .lid.bot{height:9vmin;border-radius:50% 50% 0 0}
+  body.search .eye{box-shadow:0 0 6vmin #ffb23b66}
+  body.idle .lid.top{height:9vmin}
+  body.blink .eye{height:2vmin}
+</style></head>
+<body class="idle">
+<div id="wrap">
+  <div class="eye"><div class="pupil"></div><div class="lid top"></div><div class="lid bot"></div></div>
+  <div class="eye"><div class="pupil"></div><div class="lid top"></div><div class="lid bot"></div></div>
+</div>
+<div id="mood">IDLE</div>
+<script>
+// Eyes look where the target is (u right+, v up+). While searching they dart around.
+const pupils = [...document.querySelectorAll('.pupil')], moodEl = document.getElementById('mood');
+let gx = 0, gy = 0, tx = 0, ty = 0, dartT = 0;
+async function poll() {
+  try {
+    const s = await (await fetch('/state', {cache: 'no-store'})).json();
+    let mood = s.mood;
+    if (mood !== 'idle') mood = s.visible ? 'happy' : 'search';
+    document.body.classList.remove('idle', 'happy', 'search');
+    document.body.classList.add(mood);
+    moodEl.textContent = {idle: 'IDLE', happy: 'TRACKING', search: 'SEARCHING'}[mood];
+    if (s.visible) { tx = s.u; ty = -s.v; }
+    else if (mood === 'search' && performance.now() > dartT) {
+      tx = Math.random() * 2 - 1; ty = Math.random() * 1.2 - 0.6; dartT = performance.now() + 400 + Math.random() * 500;
+    } else if (mood === 'idle') { tx = 0; ty = 0.2; }
+  } catch (e) {}
+  setTimeout(poll, 50);
+}
+function frame() {
+  gx += (tx - gx) * 0.25; gy += (ty - gy) * 0.25;
+  const r = 8;  // vmin travel
+  for (const p of pupils) p.style.transform =
+    `translate(calc(-50% + ${gx * r}vmin), calc(-50% + ${gy * r}vmin))`;
+  requestAnimationFrame(frame);
+}
+function blink() {
+  document.body.classList.add('blink');
+  setTimeout(() => document.body.classList.remove('blink'), 130);
+  setTimeout(blink, 2500 + Math.random() * 3500);
+}
+poll(); frame(); setTimeout(blink, 2000);
+</script>
+</body></html>
