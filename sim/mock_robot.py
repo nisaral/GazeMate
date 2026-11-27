@@ -40,7 +40,8 @@ def load_index_html():
 class SimRobot:
     """Runs the physics in a background thread at the control rate."""
 
-    def __init__(self, latency_s=0.12, hz=15):
+    def __init__(self, latency_s=0.12, hz=15, target_rgba=None):
+        self.target_rgba = target_rgba
         self.lock = threading.Lock()
         self.target_deg = [90, 90]
         self.pending = []                     # (apply_time, pan, tilt): Wi-Fi latency
@@ -56,6 +57,9 @@ class SimRobot:
         self.env = GazeMateEnv(render_mode="rgb_array", latency_steps=(0, 0))
         self.env.reset(seed=0)
         self.env.difficulty = 1.0
+        if self.target_rgba:
+            gid = self.env.model.body('target').geomadr[0]
+            self.env.model.geom_rgba[gid] = self.target_rgba
 
     def reset(self, seed):
         """Request a new episode (new target placement); applied by the physics thread."""
@@ -154,8 +158,11 @@ def main():
     ap.add_argument("--ctrl-port", type=int, default=8080)
     ap.add_argument("--stream-port", type=int, default=8081)
     ap.add_argument("--latency", type=float, default=0.12, help="simulated Wi-Fi latency (s)")
+    ap.add_argument("--target-color", default="red", help="red|orange|yellow|green|blue|purple")
     args = ap.parse_args()
-    robot = SimRobot(latency_s=args.latency)
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'perception'))
+    from colors import SIM_RGBA
+    robot = SimRobot(latency_s=args.latency, target_rgba=SIM_RGBA[args.target_color])
     handler = make_handler(robot, load_index_html())
     for port in (args.stream_port,):
         threading.Thread(target=ThreadingHTTPServer(("0.0.0.0", port), handler).serve_forever,
