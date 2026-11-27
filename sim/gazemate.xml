@@ -7,11 +7,28 @@
   <asset>
     <texture name="grid" type="2d" builtin="checker" rgb1=".25 .25 .28" rgb2=".3 .3 .33" width="256" height="256"/>
     <material name="grid" texture="grid" texrepeat="6 6"/>
+    <texture name="wood" type="2d" builtin="checker" rgb1=".55 .4 .3" rgb2=".48 .34 .25" width="256" height="256" mark="random" random="0.05" markrgb=".4 .3 .2"/>
+    <material name="wood" texture="wood" texrepeat="8 8"/>
+    <texture name="wall" type="2d" builtin="gradient" rgb1=".75 .78 .8" rgb2=".5 .52 .55" width="256" height="256"/>
+    <material name="wall" texture="wall"/>
   </asset>
   <worldbody>
     <light pos="0 0 3" dir="0 0 -1"/>
     <geom name="floor" type="plane" size="3 3 .1" material="grid"/>
-    <geom name="desk" type="box" pos="0 0 0.35" size="1.2 1.2 0.02" rgba=".55 .4 .3 1"/>
+    <geom name="desk" type="box" pos="0 0 0.35" size="1.2 1.2 0.02" material="wood"/>
+
+    <!-- room: walls and non-red landmarks so the camera sees texture (needed for calibration / world model) -->
+    <geom name="wall_n" type="box" pos="1.6 0 1.2" size="0.02 1.8 1.2" material="wall"/>
+    <geom name="wall_w" type="box" pos="0 1.6 1.2" size="1.8 0.02 1.2" material="wall"/>
+    <geom name="wall_e" type="box" pos="0 -1.6 1.2" size="1.8 0.02 1.2" material="wall"/>
+    <geom name="poster1" type="box" pos="1.57 0.5 0.9" size="0.01 0.25 0.18" rgba=".1 .3 .8 1"/>
+    <geom name="poster2" type="box" pos="1.57 -0.6 0.7" size="0.01 0.15 0.25" rgba=".1 .6 .3 1"/>
+    <geom name="shelf" type="box" pos="0.6 1.57 0.8" size="0.4 0.02 0.03" rgba=".3 .3 .3 1"/>
+    <geom name="book1" type="box" pos="0.4 1.5 0.9" size="0.03 0.06 0.08" rgba=".9 .8 .1 1"/>
+    <geom name="book2" type="box" pos="0.5 1.5 0.9" size="0.03 0.06 0.1" rgba=".2 .2 .7 1"/>
+    <geom name="mug" type="cylinder" pos="0.5 -0.7 0.42" size="0.04 0.05" rgba=".95 .95 .95 1"/>
+    <geom name="laptop" type="box" pos="-0.2 -0.9 0.38" size="0.18 0.12 0.01" rgba=".15 .15 .15 1"/>
+    <geom name="plant" type="cylinder" pos="0.8 0.6 0.47" size="0.05 0.1" rgba=".2 .5 .2 1"/>
 
     <!-- base -->
     <body name="base" pos="0 0 0.37">

@@ -42,6 +42,25 @@ class GazeMateEnv(gym.Env):
         self.base_fovy = float(self.model.cam_fovy[self.cam_id])
         self.difficulty = 1.0  # 0 = easy (target near centre, slow), 1 = full task
 
+    @classmethod
+    def from_params(cls, path, control_hz=15, **kw):
+        """Build an env matched to a real robot using sim2real/calibrate.py output."""
+        import json
+        p = json.loads(Path(path).read_text())
+        dt = 1.0 / control_hz
+        # Only override what was actually measured; otherwise keep the class defaults.
+        if p.get("camera_latency_s") is not None:
+            delay = p["camera_latency_s"] + (p.get("http_rtt_s") or 0.0)
+            lat = max(0, int(round(delay / dt)))
+            kw.setdefault("latency_steps", (max(0, lat - 1), lat + 1))
+        if p.get("servo_speed_deg_s"):
+            kw.setdefault("max_step_rad", float(min(np.radians(p["servo_speed_deg_s"]) * dt, 0.3)))
+        env = cls(control_hz=control_hz, **kw)
+        if p.get("est_hfov_deg"):  # convert horizontal FOV to MuJoCo's vertical fovy (4:3)
+            hf = np.radians(p["est_hfov_deg"]) / 2
+            env.base_fovy = float(np.degrees(2 * np.arctan(np.tan(hf) * 3 / 4)))
+        return env
+
     # ---------- helpers ----------
     def _project(self):
         """Pinhole projection of target into the 'eye' camera. Returns (u, v, visible)."""

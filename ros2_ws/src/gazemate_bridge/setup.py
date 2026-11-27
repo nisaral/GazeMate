@@ -18,5 +18,6 @@ setup(
         'camera_bridge = gazemate_bridge.camera_bridge:main',
         'servo_bridge = gazemate_bridge.servo_bridge:main',
         'key_teleop = gazemate_bridge.key_teleop:main',
+        'policy_node = gazemate_bridge.policy_node:main',
     ]},
 )
