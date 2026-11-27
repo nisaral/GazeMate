@@ -22,7 +22,8 @@ class ServoBridge(Node):
     def __init__(self):
         super().__init__('servo_bridge')
         ip = self.declare_parameter('robot_ip', '192.168.1.50').value
-        self.base = f'http://{ip}'
+        port = self.declare_parameter('ctrl_port', 80).value
+        self.base = f'http://{ip}:{port}'
         self.target = None
         self.lock = threading.Lock()
         self.session = requests.Session()

@@ -25,7 +25,7 @@ class GazeMateEnv(gym.Env):
     metadata = {"render_modes": ["rgb_array"], "render_fps": 15}
 
     def __init__(self, render_mode=None, control_hz=15, latency_steps=(1, 4),
-                 max_step_rad=0.15, episode_len=150, target_speed=0.25):
+                 max_step_rad=0.15, episode_len=150, target_speed=0.25, render_size=(240, 320)):
         self.model = mujoco.MjModel.from_xml_path(str(XML))
         self.data = mujoco.MjData(self.model)
         self.render_mode = render_mode
@@ -36,7 +36,7 @@ class GazeMateEnv(gym.Env):
         self.target_speed = target_speed
         self.cam_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_CAMERA, "eye")
         self.mocap_id = self.model.body("target").mocapid[0]
-        self.renderer = mujoco.Renderer(self.model, 240, 320) if render_mode else None
+        self.renderer = mujoco.Renderer(self.model, *render_size) if render_mode else None
         self.action_space = gym.spaces.Box(-1, 1, (2,), np.float32)
         self.observation_space = gym.spaces.Box(-4, 4, (10,), np.float32)
         self.base_fovy = float(self.model.cam_fovy[self.cam_id])

@@ -13,7 +13,8 @@ class CameraBridge(Node):
     def __init__(self):
         super().__init__('camera_bridge')
         ip = self.declare_parameter('robot_ip', '192.168.1.50').value
-        self.url = f'http://{ip}:81/stream'
+        port = self.declare_parameter('stream_port', 81).value
+        self.url = f'http://{ip}:{port}/stream'
         self.pub = self.create_publisher(Image, 'gazemate/image', 1)
         self.bridge = CvBridge()
         threading.Thread(target=self._loop, daemon=True).start()

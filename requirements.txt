@@ -4,4 +4,4 @@ stable-baselines3>=2.3
 numpy
 opencv-python
 requests
-torch
+torch  # for GPU: pip install torch --index-url https://download.pytorch.org/whl/cu126
