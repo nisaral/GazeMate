@@ -45,6 +45,23 @@ ros2 launch gazemate_bridge gazemate.launch.py robot_ip:=192.168.1.50
 ros2 topic pub /gazemate/cmd sensor_msgs/msg/JointState "{name: [pan, tilt], position: [0.3, -0.2]}" --once
 ```
 
+### 4. No hardware yet? Use the mock robot
+```bash
+python sim/mock_robot.py                         # same HTTP API as the ESP32, MuJoCo camera
+python sim2real/run_policy_http.py --policy ppo --episodes 8      # pixels -> PPO -> servos
+python sim2real/find_object.py "find the red ball"               # language -> colour -> policy
+python sim2real/calibrate.py --robot http://127.0.0.1:8080       # sysid (run on real robot later)
+```
+
+### 5. ROS 2 on Windows/Mac via Docker
+```bash
+python sim2real/policy_io.py checkpoints/ppo_gazemate_v2.zip     # portable .pt weights
+docker build -f docker/Dockerfile -t gazemate-ros .
+docker run --rm -it gazemate-ros bash
+#   ros2 launch gazemate_bridge gazemate.launch.py robot_ip:=host.docker.internal ctrl_port:=8080 stream_port:=8081 &
+#   ros2 run gazemate_bridge policy_node --ros-args -p repo_root:=/GazeMate -p policy:=ppo
+```
+
 ## Status
 
 - [x] Phase 0 — Design frozen, repo scaffolded

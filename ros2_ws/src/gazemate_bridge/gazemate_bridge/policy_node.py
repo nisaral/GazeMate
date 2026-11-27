@@ -7,7 +7,7 @@ Publishes:  /gazemate/cmd (JointState, absolute radians), /gazemate/target (geom
 Parameters:
   repo_root  path to the GazeMate repo (to import perception/ and sim2real/ code)
   policy     'ppo' | 'pd'
-  ppo_path   checkpoint (default <repo_root>/checkpoints/ppo_gazemate_v2.zip)
+  ppo_path   checkpoint (default <repo_root>/checkpoints/ppo_gazemate_v2.pt; .zip also works)
   rate_hz    control rate (15 = training rate)
 """
 import math
@@ -28,7 +28,7 @@ class PolicyNode(Node):
         root = Path(self.declare_parameter('repo_root', str(Path.home() / 'GazeMate')).value)
         policy = self.declare_parameter('policy', 'ppo').value
         ppo_path = self.declare_parameter(
-            'ppo_path', str(root / 'checkpoints/ppo_gazemate_v2.zip')).value
+            'ppo_path', str(root / 'checkpoints/ppo_gazemate_v2.pt')).value
         rate = self.declare_parameter('rate_hz', 15.0).value
         for sub in ('perception', 'sim2real', 'sim'):
             sys.path.insert(0, str(root / sub))
@@ -37,9 +37,9 @@ class PolicyNode(Node):
         self.MAX_STEP, self.PAN_LIM, self.TILT_LIM = MAX_STEP, PAN_LIM, TILT_LIM
 
         if policy == 'ppo':
-            from stable_baselines3 import PPO
-            model = PPO.load(ppo_path, device='cpu')
-            self.policy = lambda o: model.predict(o, deterministic=True)[0]
+            # .pt = portable weights (sim2real/policy_io.py); works across NumPy versions.
+            from policy_io import load_policy
+            self.policy = load_policy(ppo_path)
         else:
             from pid_baseline import PDController
             self.policy = PDController()

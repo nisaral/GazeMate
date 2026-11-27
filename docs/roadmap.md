@@ -36,3 +36,11 @@ Same targets, same start poses, N ≥ 20 trials per controller, sim and real:
 
 Fixes that made PPO work: MuJoCo `angle="radian"` (joint limits were ±1.57°), robot self-collisions off,
 last-seen-target memory in the observation, difficulty curriculum, angle-error shaping during search.
+
+### 2026-11-27 — ROS 2 stack (Docker, Jazzy) against mock robot, 20 s, same start
+| Controller (policy_node) | Rate | Target in view |
+|---|---|---|
+| PD | 15.1 Hz | 54% |
+| **PPO v2** | 15.1 Hz | **98%** |
+
+Pixel → HTTP runner (no ROS), 8 episodes × 10 s: PPO 84%, PD 38%.
