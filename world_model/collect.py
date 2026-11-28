@@ -1,6 +1,8 @@
 """Collect (image, action, reward) episodes from the sim for world-model training.
 
-Behaviour mix for good state coverage: random actions, PD controller, and PPO (with noise).
+Behaviour mix: 50% PPO (noisy, with random-action bursts) so the target is often in view,
+25% PD, 25% smooth random walk. Also stores per-frame target labels (visible, u, v) - used only as
+auxiliary training targets so the latent must encode the (tiny, ~10 px) target; never at test time.
 Images are rendered from the robot's own camera at 48x64 (keeps the 4:3 aspect of the real cam).
 
 Usage: python world_model/collect.py --episodes 300 --out data/sim_episodes.npz
@@ -39,11 +41,11 @@ def main():
 
     env = make_env()
     rng = np.random.default_rng(0)
-    imgs, acts, rews, firsts = [], [], [], []
+    imgs, acts, rews, firsts, labels = [], [], [], [], []
     for ep in range(args.episodes):
         env.difficulty = float(rng.uniform(0.3, 1.0))
         obs, _ = env.reset(seed=ep)
-        mode = ep % 3 if ppo else ep % 2   # 0 random, 1 PD, 2 PPO
+        mode = [0, 1, 2, 2][ep % 4] if ppo else ep % 2   # 0 random, 1 PD, 2 PPO
         pd = PDController()
         a_prev = np.zeros(2)
         done, first = False, True
@@ -54,10 +56,15 @@ def main():
             elif mode == 1:
                 a = np.clip(pd(obs) + 0.2 * rng.normal(size=2), -1, 1)
             else:
-                a = np.clip(ppo.predict(obs, deterministic=True)[0] + 0.2 * rng.normal(size=2), -1, 1)
+                a = ppo.predict(obs, deterministic=True)[0] + 0.3 * rng.normal(size=2)
+                if rng.random() < 0.1:   # occasional random action: lose and re-find the target
+                    a = rng.uniform(-1, 1, 2)
+                a = np.clip(a, -1, 1)
+            lab = np.array([obs[2], obs[0], obs[1]], np.float32)   # visible, u, v of image_t
             obs, r, term, trunc, _ = env.step(a)
             # store (image_t, action_t, reward_t+1) -> model learns p(image_t+1 | history)
             imgs.append(img); acts.append(a.astype(np.float32)); rews.append(r); firsts.append(first)
+            labels.append(lab)
             img = env.render()
             a_prev, first = a, False
             done = term or trunc
@@ -66,7 +73,8 @@ def main():
 
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(args.out, images=np.stack(imgs), actions=np.stack(acts),
-                        rewards=np.array(rews, np.float32), firsts=np.array(firsts))
+                        rewards=np.array(rews, np.float32), firsts=np.array(firsts),
+                        labels=np.stack(labels))
     print("saved", args.out, np.stack(imgs).shape)
 
 

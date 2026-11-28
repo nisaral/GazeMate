@@ -1,27 +1,42 @@
-# GazeMate v1.0
+# GazeMate v1.1
 
 **Low-cost embodied AI · Active vision · World models · Reinforcement learning · ROS 2**
 
-GazeMate is a small desktop robot head: a camera ("eye") on a 2-axis pan/tilt "neck",
-controlled by an ESP32-CAM. Its brain runs on a laptop through ROS 2, computer vision,
-reinforcement learning and a learned world model. Later it will turn natural-language
-instructions ("find my red bottle") into physical camera movements.
+GazeMate is a ~₹2,000 desktop robot head: an ESP32-CAM "eye" on a 2-axis pan/tilt "neck", with
+a 1 mW laser pointer. Its brain runs on a laptop and uses computer vision, RL, a learned world
+model and ROS 2.
 
-> **Research question:** Can learning a predictive world model improve active visual
-> perception and target acquisition compared with classical control (PID) and model-free
-> RL (PPO)?
+**The task it does: Find-and-Point.** Say "point at my keys". GazeMate searches the desk, finds
+the object, and holds a laser dot on it. If it saw the object earlier, it goes straight back to
+it from memory. The camera sees its own dot, so success and pointing error are measured
+automatically. Benchmark protocol (tiers T1–T4, metrics, safety): [`docs/task.md`](docs/task.md).
+
+> **Research question:** Does a learned world model (memory + imagination) find and point at
+> objects faster and more reliably than classical control (PD) and model-free RL (PPO),
+> especially for objects that are out of view?
+
+## Build it
+- **Hardware, step by step:** [`docs/build_hardware.md`](docs/build_hardware.md). 13 steps, pin map, troubleshooting.
+- **Software, from zero to policies:** [`docs/build_software.md`](docs/build_software.md). Works without hardware using the mock robot.
+- **Interactive 3D blueprint:** open [`docs/blueprint/index.html`](docs/blueprint/index.html) in a browser. You can orbit the model, follow the assembly guide, isolate and measure parts, see the wiring, add or remove parts, and see how the software connects.
 
 ## Repository layout
 
 | Path | What |
 |---|---|
+| [`docs/task.md`](docs/task.md) | The Find-and-Point task and benchmark protocol |
+| [`docs/build_hardware.md`](docs/build_hardware.md) / [`build_software.md`](docs/build_software.md) | Build guides |
+| [`docs/blueprint/`](docs/blueprint) | Interactive 3D CAD-style blueprint (single HTML file) |
 | [`docs/hardware.md`](docs/hardware.md) | Parts list (India prices), power design, wiring, soldering notes |
 | [`docs/architecture.md`](docs/architecture.md) | Software stack, compute split (RTX 4050 / Kaggle T4), operating modes |
 | [`docs/roadmap.md`](docs/roadmap.md) | 9 phases, deliverables, evaluation protocol |
-| [`firmware/gazemate_esp32cam/`](firmware/gazemate_esp32cam) | ESP32-CAM firmware: MJPEG stream + HTTP servo control |
+| [`firmware/gazemate_esp32cam/`](firmware/gazemate_esp32cam) | ESP32-CAM firmware: MJPEG stream, HTTP servo control, interlocked laser |
 | [`ros2_ws/src/gazemate_bridge/`](ros2_ws/src/gazemate_bridge) | ROS 2 Jazzy nodes: camera bridge, servo bridge, teleop |
 | [`sim/`](sim) | MuJoCo pan-tilt digital twin + Gymnasium env for PPO |
-| [`world_model/`](world_model) | Latent dynamics world model (Phase 7) |
+| [`world_model/`](world_model) | RSSM world model, CEM planner, Dreamer-style actor-critic (Phase 7) |
+| [`perception/`](perception) | Colour detector + language-to-colour parser |
+| [`sim2real/`](sim2real) | HTTP policy runner, system identification, portable policy export |
+| [`face/`](face) | Animated browser face (replaces an OLED) |
 
 ## Quick start
 
@@ -70,8 +85,8 @@ docker run --rm -it gazemate-ros bash
 - [ ] Phase 3 — ROS 2 nodes + logging
 - [ ] Phase 4 — Perception + PID baseline
 - [ ] Phase 5 — MuJoCo digital twin calibrated
-- [ ] Phase 6 — PPO search/tracking
-- [ ] Phase 7 — World model + imagined planning
+- [x] Phase 6 — PPO search/tracking in sim (PPO 68% vs PD 44% target-in-view)
+- [ ] Phase 7 — World model + imagined planning (v2 retraining; v1 CEM was only 6%)
 - [ ] Phase 8 — Evaluation: PID vs PPO vs world model
 - [ ] Phase 9 — Extensions: VLA, LLM, voice, dashboard
 

@@ -72,10 +72,21 @@ class SimRobot:
         with self.lock:
             self.pending.append((time.time() + self.latency, pan, tilt))
 
+    laser_cmd_t = 0.0
+    laser_req = False
+
+    def set_laser(self, on):
+        """Mirror of the firmware: 2 s dead-man timeout and a tilt interlock (tilt <= 90)."""
+        self.laser_req, self.laser_cmd_t = bool(on), time.time()
+
+    def laser_on(self, tilt):
+        return self.laser_req and time.time() - self.laser_cmd_t < 2.0 and tilt <= 90
+
     def state(self):
         q = self.env.data.qpos
-        return {"pan": int(round(90 + math.degrees(q[0]))),
-                "tilt": int(round(90 + math.degrees(q[1]))), "ms": int(time.time() * 1000)}
+        tilt = int(round(90 + math.degrees(q[1])))
+        return {"pan": int(round(90 + math.degrees(q[0]))), "tilt": tilt,
+                "laser": int(self.laser_on(tilt)), "ms": int(time.time() * 1000)}
 
     def _loop(self):
         self._make_env()
@@ -128,6 +139,8 @@ def make_handler(robot, index_html):
                 pan = int(np.clip(int(q.get("pan", [st["pan"]])[0]), 0, 180))
                 tilt = int(np.clip(int(q.get("tilt", [st["tilt"]])[0]), 30, 150))
                 robot.command(pan, tilt)
+                if "laser" in q:
+                    robot.set_laser(q["laser"][0] == "1")
                 self._send(json.dumps(robot.state()).encode(), "application/json")
             elif u.path == "/reset":   # mock only (not on the real firmware)
                 robot.reset(int(parse_qs(u.query).get("seed", [0])[0]))

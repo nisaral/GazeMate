@@ -24,7 +24,7 @@ from collect import make_env  # noqa: E402
 
 
 class CEMPlanner:
-    def __init__(self, model, device, horizon=10, samples=500, top_k=50, iters=4, gamma=0.97):
+    def __init__(self, model, device, horizon=15, samples=1000, top_k=100, iters=5, gamma=0.97):
         self.m, self.dev = model, device
         self.H, self.N, self.K, self.iters, self.gamma = horizon, samples, top_k, iters, gamma
         self.reset()
@@ -61,13 +61,18 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default=str(ROOT / "checkpoints/world_model.pt"))
     ap.add_argument("--episodes", type=int, default=20)
+    ap.add_argument("--horizon", type=int, default=15)
+    ap.add_argument("--samples", type=int, default=1000)
+    ap.add_argument("--iters", type=int, default=5)
     args = ap.parse_args()
+    torch.manual_seed(0)
 
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     model = RSSM().to(dev)
     model.load_state_dict(torch.load(args.model, map_location=dev))
     model.eval()
-    planner = CEMPlanner(model, dev)
+    planner = CEMPlanner(model, dev, horizon=args.horizon, samples=args.samples,
+                         top_k=args.samples // 10, iters=args.iters)
 
     env = make_env()
     rets, vis = [], []
@@ -84,7 +89,7 @@ def main():
         rets.append(ret)
         vis.append(np.mean(seen))
         print(f"ep {ep}: return {ret:6.1f}  visible {np.mean(seen):.0%}", flush=True)
-    print(f"World-model CEM: return {np.mean(rets):.2f}  target visible {np.mean(vis):.0%}")
+    print(f"World-model CEM (H={args.horizon}, N={args.samples}): return {np.mean(rets):.2f}  target visible {np.mean(vis):.0%}")
 
 
 if __name__ == "__main__":

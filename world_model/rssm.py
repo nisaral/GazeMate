@@ -8,6 +8,12 @@
   reward    r_t ~ R(h_t, z_t)
 
 Stochastic state is a Gaussian (dim 32), deterministic state 256. Images 48x64x3.
+
+v2 fixes (v1 planner was no better than random):
+  * the target is ~10 px of 3072 -> plain pixel MSE ignores it. An auxiliary head predicts
+    (visible, u, v) from the latent (sim labels, training only) and reconstruction error is
+    up-weighted around the target, so the state is forced to carry it.
+  * KL balancing (DreamerV2, alpha 0.8) trains the prior harder -> better imagination.
 """
 import torch
 import torch.nn as nn
@@ -60,6 +66,7 @@ class RSSM(nn.Module):
         self.post_net = mlp(deter + embed, 2 * stoch)
         self.dec = Decoder(deter + stoch)
         self.rew = mlp(deter + stoch, 1)
+        self.aux = mlp(deter + stoch, 3)      # [visible logit, u, v] of the current frame
 
     # --- helpers ---
     @staticmethod
@@ -89,7 +96,21 @@ class RSSM(nn.Module):
         return x.movedim(-1, -3)
 
     # --- training loss over sequences ---
-    def loss(self, images, actions, rewards, firsts, free_nats=1.0, kl_scale=1.0):
+    @staticmethod
+    def _kl_balanced(post, prior, alpha=0.8):
+        sg = lambda d: Independent(Normal(d.base_dist.loc.detach(), d.base_dist.scale.detach()), 1)  # noqa: E731
+        return alpha * kl_divergence(sg(post), prior) + (1 - alpha) * kl_divergence(post, sg(prior))
+
+    @staticmethod
+    def target_weight(labels, H, W, radius=0.12, boost=30.0, device=None):
+        """(N,3) labels -> (N,1,H,W) pixel weights: 1 everywhere, 1+boost near a visible target."""
+        ys = torch.linspace(1, -1, H, device=device).view(1, H, 1)   # v is up-positive
+        xs = torch.linspace(-1, 1, W, device=device).view(1, 1, W)
+        vis, u, v = labels[:, 0:1, None], labels[:, 1:2, None], labels[:, 2:3, None]
+        d2 = (xs - u) ** 2 + ((ys - v) * H / W) ** 2
+        return (1 + boost * vis * (d2 < radius ** 2).float()).unsqueeze(1)
+
+    def loss(self, images, actions, rewards, firsts, labels=None, free_nats=1.0, kl_scale=1.0):
         """images (B,T,H,W,3) uint8; actions (B,T,2); rewards (B,T); firsts (B,T) bool.
         Convention: action[t] taken after seeing image[t]; reward[t] = reward after action[t]."""
         B, T = actions.shape[:2]
@@ -102,12 +123,27 @@ class RSSM(nn.Module):
             m = (~firsts[:, t]).float().unsqueeze(-1)       # reset state at episode starts
             h, z, a_prev = h * m, z * m, a_prev * m
             h, z, prior, post = self.obs_step(h, z, a_prev, embed[:, t])
-            kls.append(kl_divergence(post, prior))
+            kls.append(self._kl_balanced(post, prior))
             feats.append(torch.cat([h, z], -1))
             a_prev = actions[:, t]
         feat = torch.stack(feats, 1)                          # (B,T,F)
         recon = self.dec(feat.flatten(0, 1)).view_as(x)
-        rec_loss = F.mse_loss(recon, x, reduction="none").sum((-3, -2, -1)).mean()
+        err = F.mse_loss(recon, x, reduction="none")
+        info = {}
+        aux_loss = torch.zeros((), device=x.device)
+        if labels is not None:
+            H, W = x.shape[-2:]
+            w = self.target_weight(labels.flatten(0, 1), H, W, device=x.device).view(B, T, 1, H, W)
+            err = err * w
+            ap = self.aux(feat)
+            vis = labels[..., 0]
+            bce = F.binary_cross_entropy_with_logits(ap[..., 0], vis)
+            uv = ((ap[..., 1:] - labels[..., 1:]) ** 2).sum(-1)
+            uv = (uv * vis).sum() / vis.sum().clamp(min=1)
+            aux_loss = bce + uv
+            info["vis_acc"] = ((ap[..., 0] > 0).float() == vis).float().mean().item()
+            info["uv_err"] = uv.sqrt().item()
+        rec_loss = err.sum((-3, -2, -1)).mean()
         # reward for action[t] is predicted from the NEXT state; imagine it with the prior
         h2, z2, _ = self.img_step(feat[..., :self.deter].flatten(0, 1),
                                   feat[..., self.deter:].flatten(0, 1), actions.flatten(0, 1))
@@ -115,5 +151,6 @@ class RSSM(nn.Module):
         rew_loss = F.mse_loss(r_pred, rewards)
         kl = torch.stack(kls, 1).mean()
         kl_loss = torch.clamp(kl, min=free_nats)
-        total = rec_loss + 10.0 * rew_loss + kl_scale * kl_loss
-        return total, {"recon": rec_loss.item(), "reward": rew_loss.item(), "kl": kl.item()}, recon
+        total = rec_loss + 10.0 * rew_loss + kl_scale * kl_loss + 50.0 * aux_loss
+        info.update(recon=rec_loss.item(), reward=rew_loss.item(), kl=kl.item())
+        return total, info, recon

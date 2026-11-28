@@ -1,5 +1,5 @@
 // GazeMate ESP32-CAM firmware (AI-Thinker board)
-// - Port 80: phone UI "/", "/servo?pan=&tilt=", "/state", "/capture"
+// - Port 80: phone UI "/", "/servo?pan=&tilt=&laser=0|1", "/state", "/capture"
 // - Port 81: MJPEG "/stream"
 // Libraries: esp32 core (Espressif) 3.x, ESP32Servo
 #include <WiFi.h>
@@ -17,6 +17,13 @@
 #define PAN_MAX 180
 #define TILT_MIN 30     // limit tilt so the camera doesn't hit the bracket
 #define TILT_MAX 150
+
+// v1.1 pointer: 1 mW (class 2) laser dot module switched by an NPN transistor on GPIO13.
+// Safety: the laser auto-shuts off LASER_TIMEOUT_MS after the last command, and is refused when the
+// head looks above the desk. Set LASER_TILT_LIMIT after assembly so "allowed" means "at or below desk level".
+#define LASER_PIN 13
+#define LASER_TIMEOUT_MS 2000
+#define LASER_TILT_LIMIT 90      // laser allowed only while tilt <= this (flip the test if your tilt is mirrored)
 
 // ---- AI-Thinker camera pins ----
 #define PWDN_GPIO_NUM 32
@@ -38,6 +45,13 @@
 
 Servo panServo, tiltServo;
 volatile int panDeg = 90, tiltDeg = 90;
+volatile bool laserOn = false;
+volatile unsigned long laserCmdMs = 0;
+
+static void set_laser(bool on) {
+  laserOn = on && tiltDeg <= LASER_TILT_LIMIT;
+  digitalWrite(LASER_PIN, laserOn ? HIGH : LOW);
+}
 httpd_handle_t ctrl_httpd = NULL, stream_httpd = NULL;
 
 static const char INDEX_HTML[] PROGMEM = R"HTML(
@@ -56,8 +70,9 @@ p.oninput=send;t.oninput=send;
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
 static esp_err_t send_state(httpd_req_t *req) {
-  char buf[64];
-  snprintf(buf, sizeof(buf), "{\"pan\":%d,\"tilt\":%d,\"ms\":%lu}", panDeg, tiltDeg, millis());
+  char buf[80];
+  snprintf(buf, sizeof(buf), "{\"pan\":%d,\"tilt\":%d,\"laser\":%d,\"ms\":%lu}",
+           panDeg, tiltDeg, laserOn ? 1 : 0, millis());
   httpd_resp_set_type(req, "application/json");
   httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
   return httpd_resp_sendstr(req, buf);
@@ -77,6 +92,12 @@ static esp_err_t servo_handler(httpd_req_t *req) {
       tiltDeg = clampi(atoi(v), TILT_MIN, TILT_MAX);
     panServo.write(panDeg);
     tiltServo.write(tiltDeg);
+    if (httpd_query_key_value(q, "laser", v, sizeof(v)) == ESP_OK) {
+      laserCmdMs = millis();
+      set_laser(atoi(v) == 1);
+    } else if (laserOn) {
+      set_laser(true);   // re-check the tilt interlock after every move
+    }
   }
   return send_state(req);
 }
@@ -146,6 +167,7 @@ static void start_servers() {
 void setup() {
   WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0); // tolerate small dips; real fix = separate servo supply
   Serial.begin(115200);
+  pinMode(LASER_PIN, OUTPUT); digitalWrite(LASER_PIN, LOW);   // laser off from the first instant
 
   if (!init_camera()) { Serial.println("Camera init failed"); delay(3000); ESP.restart(); }
 
@@ -167,4 +189,8 @@ void setup() {
   start_servers();
 }
 
-void loop() { delay(1000); }
+void loop() {
+  // dead-man switch: no laser command for LASER_TIMEOUT_MS -> off
+  if (laserOn && millis() - laserCmdMs > LASER_TIMEOUT_MS) set_laser(false);
+  delay(50);
+}
