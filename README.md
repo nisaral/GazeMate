@@ -1,23 +1,25 @@
-# GazeMate v2.0
+# GazeMate v3.0
 
 **Low-cost embodied AI · Active vision · World models · Reinforcement learning · ROS 2**
 
-GazeMate is a ~₹2,400 **desk rover with an arm and a gripper**. It is built from the Electrobot
-EB-KIT-085 kit (ESP32-CAM, 2× SG90, bracket) plus about ₹900 of extras (BO wheels, a PCA9685
-expansion bus, edge sensors). The camera rides on the arm, and the brain runs on a laptop using
-computer vision, RL, a learned world model and ROS 2. Plan, parts and wiring:
-[`docs/rover_plan.md`](docs/rover_plan.md).
+GazeMate is a ~₹2,800 **four-legged desk walker**. It has 8 SG90 servos (2 from the Electrobot
+EB-KIT-085 kit, 6 bought), a camera head made from the kit's ESP32-CAM and bracket, an IMU, and a
+distance sensor watching for the table edge. All of it runs on one PCA9685 I²C bus that new parts
+plug into. The brain runs on a laptop using computer vision, RL, a learned world model and ROS 2.
+Plan, parts and wiring: [`docs/walker_plan.md`](docs/walker_plan.md).
 
-**What it does:** pick-and-place ("put the eraser in the tray"), pushing objects to a goal,
-fetching, and never driving off the desk. Cheap motors slip and cheap servos wobble, so the
-robot has to *learn* how it really moves. That is the job of the world model.
+**What it learns first:** to walk on wobbly ₹70 servos, and to stop *before* the table ends. The
+world model sees the edge in the camera image and predicts the fall, instead of waiting for the
+last-moment distance-sensor reflex.
 
-> **Research question:** Can a world model learned from pixels make sloppy ₹2,400 hardware do
-> precise desk tasks, compared with scripted control and model-free RL (PPO)?
+> **Research question:** Can a world model learned from camera + IMU data teach a ₹2,800
+> servo quadruped to walk and to anticipate table edges, compared with a scripted gait and
+> model-free RL (PPO)? DayDreamer showed this on an expensive robot dog; this project tests it
+> on cheap hardware.
 
 ## Build it
-- **Interactive 3D blueprint:** open [`docs/blueprint/index.html`](docs/blueprint/index.html) in a browser. It has a 13-step assembly guide, isolate-and-measure in mm, live wiring, add/remove parts with a live parts list, a pick-and-place demo with edge-stop, and the software map.
-- **Rover plan (parts, wiring, safety, tasks):** [`docs/rover_plan.md`](docs/rover_plan.md).
+- **Interactive 3D blueprint:** open [`docs/blueprint/index.html`](docs/blueprint/index.html) in a browser. It has a 12-step assembly guide, isolate-and-measure in mm, live wiring, add/remove parts with a live parts list, a walking patrol demo (world-model anticipation vs reflex) and the software map.
+- **Walker plan (parts, wiring, sensors, learning plan, safety):** [`docs/walker_plan.md`](docs/walker_plan.md).
 - **Step 1, bench-test the kit as the v1 head:** [`docs/build_hardware.md`](docs/build_hardware.md). This proves the camera, servos and Wi-Fi before cutting anything.
 - **Software, from zero to policies:** [`docs/build_software.md`](docs/build_software.md). Works without hardware using the mock robot.
 
@@ -29,7 +31,7 @@ pipeline is developed and tested.
 
 | Path | What |
 |---|---|
-| [`docs/rover_plan.md`](docs/rover_plan.md) | v2.0 rover: kit reuse, buy list, wiring, safety, target tasks |
+| [`docs/walker_plan.md`](docs/walker_plan.md) | v3.0 walker: kit reuse, buy list, wiring, sensors, learning plan, safety |
 | [`docs/task.md`](docs/task.md) | v1 head: Find-and-Point task and benchmark protocol |
 | [`docs/build_hardware.md`](docs/build_hardware.md) / [`build_software.md`](docs/build_software.md) | Build guides |
 | [`docs/blueprint/`](docs/blueprint) | Interactive 3D CAD-style blueprint (single HTML file) |

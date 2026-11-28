@@ -1,0 +1,795 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
+<title>GazeMate Blueprint</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: drafting sheet. Title block, then the 3D model beside an inspector, then the software map, then the parts list. */
+:root{
+  --paper:#e9eff6; --sheet:#f5f8fb; --ink:#17365a; --ink-2:#4a6587; --line:#b9c9dc; --grid:#d3dfeb;
+  --accent:#d9831f; --ok:#2f8a57; --warn:#b5482f; --wire-sig:#d9831f; --wire-pwr:#c8372d; --wire-gnd:#3b3b3b; --wire-i2c:#2b8fb3;
+  --display:"Chakra Petch", "Bahnschrift", "Segoe UI", sans-serif;
+  --body:"IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#0b1a2b; --sheet:#0f2236; --ink:#bfe3ff; --ink-2:#7fa3c6; --line:#24476b; --grid:#16314d;
+  --accent:#f2a33a; --ok:#5cc98a; --warn:#ff7b5c; --wire-sig:#f2a33a; --wire-pwr:#ff5a4e; --wire-gnd:#9fb3c8; --wire-i2c:#5ac8ee; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#0b1a2b; --sheet:#0f2236; --ink:#bfe3ff; --ink-2:#7fa3c6; --line:#24476b; --grid:#16314d;
+  --accent:#f2a33a; --ok:#5cc98a; --warn:#ff7b5c; --wire-sig:#f2a33a; --wire-pwr:#ff5a4e; --wire-gnd:#9fb3c8; --wire-i2c:#5ac8ee; color-scheme:dark}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.5}
+.wrap{max-width:1320px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:22px}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:.01em}
+h1{font-size:clamp(26px,4vw,40px);font-weight:700}
+h2{font-size:20px;font-weight:600}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
+.titleblock{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:end;border:1.5px solid var(--ink);background:var(--sheet);padding:14px 16px}
+.tb-cells{display:grid;grid-template-columns:repeat(4,auto);border-left:1px solid var(--line)}
+.tb-cells div{padding:2px 12px;border-right:1px solid var(--line)}
+.tb-cells b{display:block;font-family:var(--mono);font-weight:500;font-size:13px;font-variant-numeric:tabular-nums}
+.lede{max-width:72ch;color:var(--ink-2);margin:6px 0 0}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px}
+.viewport{position:relative;min-height:580px;border:1.5px solid var(--ink);background:var(--sheet);overflow:hidden}
+#three{position:absolute;inset:0}
+#three canvas{display:block}
+.toolbar{position:absolute;left:10px;top:10px;right:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.toolbar>*{pointer-events:auto}
+.ctrls{position:absolute;left:10px;bottom:10px;right:10px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;background:color-mix(in srgb,var(--sheet) 90%,transparent);border:1px solid var(--line);padding:8px 12px}
+.ctrls label{font-family:var(--mono);font-size:12px;display:flex;align-items:center;gap:7px;color:var(--ink-2)}
+.ctrls output{font-variant-numeric:tabular-nums;min-width:4.5ch;color:var(--ink)}
+#status{font:500 11.5px var(--mono);color:var(--ink-2);margin-left:auto}
+#status b{color:var(--accent);font-weight:500}
+#status.edge b{color:var(--warn)}
+input[type=range]{accent-color:var(--accent);width:110px}
+button{font:500 12px var(--mono);letter-spacing:.04em;color:var(--ink);background:var(--sheet);border:1px solid var(--ink-2);padding:6px 10px;cursor:pointer}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button:disabled{opacity:.4;cursor:default}
+button[aria-pressed="true"]{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,li:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.danger{border-color:var(--warn);color:var(--warn)}
+button.go{border-color:var(--ok);color:var(--ok)}
+.tag{position:absolute;transform:translate(-50%,-100%);font:500 10.5px var(--mono);color:var(--ink);background:var(--sheet);border:1px solid var(--line);padding:1px 5px;white-space:nowrap;pointer-events:none;letter-spacing:.03em}
+.tag.sel{border-color:var(--accent);color:var(--accent)}
+.tag .no{display:inline-block;min-width:1.5em;margin-right:4px;padding:0 3px;border-radius:50%;border:1px solid currentColor;text-align:center;font-size:9.5px}
+.tag.dim{background:var(--accent);color:var(--sheet);border-color:var(--accent);transform:translate(-50%,-50%);font-variant-numeric:tabular-nums}
+.panel{border:1.5px solid var(--ink);background:var(--sheet);display:flex;flex-direction:column;min-width:0;max-height:680px}
+.panel section{padding:14px 16px;border-bottom:1px solid var(--line)}
+.panel section:last-child{border-bottom:0;overflow:auto;flex:1}
+.insp h3{font-size:18px}
+.insp .role{color:var(--ink-2);margin:4px 0 10px}
+dl.specs{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0;font-size:13px}
+dl.specs dt{font-family:var(--mono);font-size:11.5px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em;padding-top:2px}
+dl.specs dd{margin:0;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.chip{font:500 11px var(--mono);border:1px solid var(--line);padding:2px 7px;cursor:pointer;background:transparent;color:var(--ink)}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.note{margin-top:10px;padding:8px 10px;border-left:3px solid var(--warn);background:color-mix(in srgb,var(--warn) 9%,transparent);font-size:12.5px}
+.note.good{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 9%,transparent)}
+.row-actions{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+.step-nav{display:flex;align-items:center;gap:8px;margin-top:12px}
+.step-nav .count{font:500 12px var(--mono);color:var(--ink-2);margin-right:auto;font-variant-numeric:tabular-nums}
+.progress{height:3px;background:var(--line);margin-top:10px}
+.progress i{display:block;height:100%;background:var(--accent);transition:width .25s}
+.steptext{margin:8px 0 0}
+code{font-family:var(--mono);font-size:12px;background:color-mix(in srgb,var(--ink) 8%,transparent);padding:0 3px}
+.lib{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:2px}
+.lib li{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:4px 6px;cursor:pointer}
+.lib li:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.lib li.sel{outline:1px solid var(--accent)}
+.lib .dot{width:9px;height:9px;border:1.5px solid var(--ink-2)}
+.lib li.on .dot{background:var(--ink);border-color:var(--ink)}
+.lib .nm{font-size:13px}
+.lib .kind{font:500 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+.lib li.off .nm{color:var(--ink-2);text-decoration:line-through}
+.libhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card{border:1.5px solid var(--ink);background:var(--sheet);padding:16px}
+.sechead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:10px;margin-bottom:12px}
+.sechead p{margin:4px 0 0;color:var(--ink-2);max-width:74ch}
+.mapscroll{overflow-x:auto;border:1px solid var(--line);background:var(--paper)}
+#map{display:block;min-width:980px;width:100%;height:auto}
+#map .node rect{fill:var(--sheet);stroke:var(--ink-2);stroke-width:1.2}
+#map .node text{fill:var(--ink);font-family:var(--body);font-size:12.5px;font-weight:600}
+#map .node text.sub{fill:var(--ink-2);font-family:var(--mono);font-size:10.5px;font-weight:400}
+#map .node{cursor:pointer}
+#map .node.hl rect{stroke:var(--accent);stroke-width:2.2}
+#map .node.dim{opacity:.35}
+#map .node.planned rect{stroke-dasharray:4 3}
+#map .edge{fill:none;stroke:var(--ink-2);stroke-width:1.3;opacity:.75}
+#map .edge.cmd{stroke:var(--wire-sig);stroke-dasharray:6 4}
+#map .edge.off{stroke-dasharray:2 4}
+#map .edge.hl{stroke:var(--accent);stroke-width:2.4;opacity:1}
+#map .edge.dim{opacity:.12}
+#map .colh{fill:var(--ink-2);font-family:var(--mono);font-size:10.5px;letter-spacing:.14em}
+#map .colline{stroke:var(--grid);stroke-width:1}
+#map .badge{font-family:var(--mono);font-size:10px;font-weight:500}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font:500 11.5px var(--mono);color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:26px;border-top:2px solid var(--ink-2)}
+.legend i.cmd{border-top:2px dashed var(--wire-sig)}
+.legend i.off{border-top:2px dotted var(--ink-2)}
+.legend i.sig{border-color:var(--wire-sig)} .legend i.pwr{border-color:var(--wire-pwr)} .legend i.gnd{border-color:var(--wire-gnd)} .legend i.i2c{border-color:var(--wire-i2c)}
+#nodeinfo{margin-top:10px;font-size:13px;min-height:2.6em;color:var(--ink-2)}
+#nodeinfo b{color:var(--ink)}
+.costline{display:flex;flex-wrap:wrap;gap:8px 22px;margin:0 0 12px;font-family:var(--mono);font-size:13px;color:var(--ink-2)}
+.costline b{font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
+.costline .big b{color:var(--accent);font-size:15px}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);text-align:left;border-bottom:1.5px solid var(--ink);padding:6px 8px}
+td{border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono)}
+.pill{font:500 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:1px 6px;border:1px solid currentColor;white-space:nowrap}
+.pill.kit{color:var(--ink-2)} .pill.buy{color:var(--accent)} .pill.opt{color:var(--ok)} .pill.diy{color:var(--ink-2)} .pill.own{color:var(--ink)}
+@media (max-width:980px){.stage{grid-template-columns:1fr}.panel{max-height:none}.viewport{min-height:520px}.titleblock{grid-template-columns:1fr}.tb-cells{grid-template-columns:repeat(2,auto)}}
+@media (max-width:520px){.ctrls{gap:6px 10px} input[type=range]{width:84px}#status{margin-left:0}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+</head><body>
+<div class="wrap">
+  <header class="titleblock">
+    <div>
+      <div class="eyebrow">Drawing GM-002 · desk rover with gripper · built from the EB-KIT-085 kit</div>
+      <h1>GazeMate Blueprint</h1>
+      <p class="lede">GazeMate is now a small desk rover with an arm and a gripper. Everything from the Electrobot kit is reused: the bracket becomes the shoulder, one servo lifts the arm and the other works the gripper, and the camera rides on the arm so it sees where the gripper goes. About ₹900 of extra parts adds the wheels, the edge sensors and an expansion bus for future parts. Click any part to inspect, measure or remove it, follow the assembly guide, or watch the pick-and-place demo.</p>
+    </div>
+    <div class="tb-cells">
+      <div><span class="eyebrow">Scale</span><b>1 grid = 1 cm</b></div>
+      <div><span class="eyebrow">Actuators</span><b>2 wheels · 2 servos</b></div>
+      <div><span class="eyebrow">Rev</span><b>v2.0 rover</b></div>
+      <div><span class="eyebrow">Author</span><b>K. Nisar</b></div>
+    </div>
+  </header>
+
+  <div class="stage">
+    <div class="viewport" id="vp">
+      <div id="three" aria-label="3D model of the GazeMate desk rover"></div>
+      <div id="tags"></div>
+      <div class="toolbar">
+        <button id="demo" aria-pressed="true" title="Rover finds the eraser, picks it up and drops it in the tray">Pick-and-place demo</button>
+        <button id="assembly" aria-pressed="false">Assembly guide</button>
+        <button id="bpMode" aria-pressed="false">Blueprint</button>
+        <button id="explode" aria-pressed="false">Exploded view</button>
+        <button id="labels" aria-pressed="true">Labels</button>
+        <button id="wires" aria-pressed="true">Wiring</button>
+        <button id="fov" aria-pressed="true">Camera view</button>
+        <button id="follow" aria-pressed="true">Follow rover</button>
+        <button id="resetCam">Reset view</button>
+      </div>
+      <div class="ctrls">
+        <label for="spd">DRIVE <input type="range" id="spd" min="-10" max="10" step="0.5" value="0"><output id="spdOut">0 cm/s</output></label>
+        <label for="turn">TURN <input type="range" id="turn" min="-90" max="90" step="5" value="0"><output id="turnOut">0°/s</output></label>
+        <label for="arm">ARM <input type="range" id="arm" min="-30" max="60" value="-10"><output id="armOut">10° up</output></label>
+        <label for="grip">GRIP <input type="range" id="grip" min="0" max="40" value="0"><output id="gripOut">closed</output></label>
+        <button id="stop">Stop</button>
+        <span id="status">Edge sensors: <b>desk OK</b></span>
+      </div>
+    </div>
+    <aside class="panel">
+      <section class="insp" id="insp"></section>
+      <section>
+        <div class="libhead"><h2>Parts library</h2><button id="resetParts" title="Restore the v2.0 rover parts list">Reset to v2.0</button></div>
+        <ul class="lib" id="lib"></ul>
+      </section>
+    </aside>
+  </div>
+
+  <section class="card">
+    <div class="sechead">
+      <div>
+        <div class="eyebrow">Software ↔ hardware</div>
+        <h2>How the code connects to the robot</h2>
+        <p>The ESP32-CAM streams video and passes commands to the PCA9685, which drives every servo and both wheels from two pins. All the thinking runs on the laptop over Wi-Fi. The edge stop is the one exception: it runs on the robot, so a Wi-Fi drop can't drive it off the desk. Dashed boxes are not built yet.</p>
+      </div>
+      <div class="legend"><span><i></i>data</span><span><i class="cmd"></i>motor commands</span><span><i class="off"></i>offline training</span></div>
+    </div>
+    <div class="mapscroll"><svg id="map" viewBox="0 0 1080 480" role="img" aria-label="Software architecture map"></svg></div>
+    <div id="nodeinfo">Click a box to see what it does.</div>
+  </section>
+
+  <section class="card">
+    <div class="sechead">
+      <div>
+        <div class="eyebrow">Bill of materials</div>
+        <h2>What you have, what to buy</h2>
+        <p>Kit parts are reused, and only the buy, DIY and upgrade rows cost money. The total updates as you add or remove parts. Prices are typical Indian listings from late 2026 and vary by shop.</p>
+      </div>
+      <div class="legend"><span><i class="sig"></i>signal</span><span><i class="pwr"></i>+5 V / motor</span><span><i class="gnd"></i>ground</span><span><i class="i2c"></i>I²C bus</span></div>
+    </div>
+    <div class="costline" id="costline"></div>
+    <div class="tablewrap"><table id="bom"></table></div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const store = {get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+               set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const KIT_PRICE = 1499, STORE_KEY = 'gm-parts-v20';
+
+/* ---------------- parts ---------------- */
+const COMPONENTS = [
+  {id:'esp32', name:'ESP32-CAM (AI-Thinker, OV2640)', short:'ESP32-CAM', cat:'kit', parent:'arm', def:true,
+   role:'The eye and the Wi-Fi link. It sits on the arm, so the camera always looks where the gripper is going (eye-in-hand).',
+   specs:[['Camera','OV2640 at QVGA 320×240, ~10–20 fps over Wi-Fi'],['Pins used','GPIO14 = I²C SCL, GPIO15 = I²C SDA, plus 5V and GND'],['Ports','HTTP :80 commands, :81 MJPEG stream'],['Why I²C','the camera leaves almost no free pins, so one 2-wire bus drives everything']]},
+  {id:'cp2102', name:'CP2102 USB programmer', short:'CP2102', cat:'kit', parent:'bench', def:true,
+   role:'Flashes firmware from the laptop. Unplugged while the rover drives.', specs:[['Wiring','TX→U0R, RX→U0T, GND, 5V'],['Flash mode','IO0 to GND while resetting']]},
+  {id:'shoulder', name:'SG90 servo #1 (shoulder)', short:'Shoulder servo', cat:'kit', parent:'rover', def:true,
+   role:'Lifts and lowers the arm and the camera with it. This was the kit’s tilt servo.', specs:[['Range','30° up … 60° down'],['Load','camera + gripper + 20 g object at ~12 cm ≈ 0.9 kg·cm (SG90: 1.8)'],['Signal','PCA9685 channel 0']],
+   note:{t:'The shoulder works hardest. If it buzzes or sags, swap in an MG90S metal-gear servo (~₹180) here.'}},
+  {id:'bracket', name:'Kit U-bracket (shoulder mount)', short:'Bracket', cat:'kit', parent:'rover', def:true,
+   role:'The kit’s pan-tilt bracket, now standing on the chassis as the shoulder joint.', specs:[['Fixing','hot glue or M2 screws to the chassis'],['Pan base','not needed, because the wheels turn the robot']]},
+  {id:'plate', name:'Kit camera plate (arm root)', short:'Arm root', cat:'kit', parent:'arm', def:true,
+   role:'Bolts to the shoulder horn. The camera sits on its face and the stick arm hangs below it.', specs:[['Fixing','horn screw + M2']]},
+  {id:'gripper', name:'SG90 servo #2 + stick jaws (gripper)', short:'Gripper', cat:'kit', parent:'arm', def:true,
+   role:'A beak-style gripper. A fixed lower jaw and a servo-driven upper jaw, both cut from ice-cream sticks, with rubber-band pads for grip. This was the kit’s pan servo.',
+   specs:[['Payload','~20–30 g (eraser, bottle cap, sponge cube)'],['Opening','0–40°, about 2.5 cm at the tips'],['Signal','PCA9685 channel 1']]},
+  {id:'terminal', name:'DC screw terminal (from kit)', short:'Power terminal', cat:'kit', parent:'rover', def:true,
+   role:'The power hub. The power bank cable lands here and everything takes +5 V and GND from it.', specs:[['+','PCA9685 V+, DRV8833 VM, ESP32 5V, capacitor +'],['−','every GND (common ground)']]},
+  {id:'adapter1A', name:'5 V 1 A adapter (from kit)', short:'Bench adapter', cat:'kit', parent:'bench', def:false,
+   role:'Bench power for testing the electronics before the rover is allowed to drive.', specs:[['Use','into the screw terminal instead of the power bank']]},
+  {id:'chassis', name:'Foam-board chassis 13 × 16 cm', short:'Chassis', cat:'diy', price:60, parent:'rover', def:true,
+   role:'The body. Two glued layers of 5 mm foam board are stiff enough. An old plastic lunch-box lid works too.', specs:[['Size','13 × 16 cm'],['Holes','for motor and sensor wires']]},
+  {id:'motors', name:'2× BO gear motor 300 RPM + 65 mm wheels', short:'Wheels', cat:'buy', price:150, parent:'rover', def:true,
+   role:'Differential drive. Different speeds on the two wheels turn the robot, which replaces the pan servo.',
+   specs:[['Speed','~0.6 m/s flat out, run at 5–10 cm/s on a desk'],['Voltage','3–6 V, fine on 5 V'],['Mount','hot glue under the front half']],
+   note:{good:true, t:'No wheel encoders, so the motors drift. The world model learns how this robot really moves from the camera, which is the point of the project.'}},
+  {id:'caster', name:'Ball caster', short:'Caster', cat:'buy', price:40, parent:'rover', def:true,
+   role:'The third contact point at the back.', specs:[['Height','match the wheel axle so the chassis sits level']]},
+  {id:'drv', name:'DRV8833 dual motor driver', short:'DRV8833', cat:'buy', price:65, parent:'rover', def:true,
+   role:'Powers the two wheel motors. Its four inputs come from PCA9685 channels 2–5.', specs:[['Supply','VM = 5 V from the terminal'],['Current','1.2 A per motor, enough for BO motors']]},
+  {id:'pca', name:'PCA9685 16-channel PWM board', short:'PCA9685', cat:'buy', price:250, parent:'rover', def:true,
+   role:'The expansion bus. It drives every servo and the motor driver from just two ESP32 pins, with channels 6–15 free for future arms, lights or a laser.',
+   specs:[['Bus','I²C address 0x40'],['Used','ch0 shoulder, ch1 gripper, ch2–5 motor driver'],['Free','ch6–15 for upgrades'],['PWM','50 Hz for servos (motors run fine at that rate too)']]},
+  {id:'pcf', name:'PCF8574 I/O expander', short:'PCF8574', cat:'buy', price:100, parent:'rover', def:true,
+   role:'Reads the edge sensors (and later bumpers or buttons) on the same I²C bus.', specs:[['Bus','I²C address 0x20'],['Used','P0 left edge, P1 right edge']]},
+  {id:'cliff', name:'2× TCRT5000 IR edge sensors', short:'Edge sensors', cat:'buy', price:80, parent:'rover', def:true,
+   role:'They look down at the front corners. If either one stops seeing the desk, the firmware stops the wheels, even when Wi-Fi or the laptop fails.',
+   specs:[['Height','5–8 mm above the desk'],['Logic','no reflection = edge = stop forward motion'],['Tune','turn the blue trimmer until the LED flips at the edge']],
+   note:{t:'Test on the floor first. Hold the rover over the desk edge by hand and check the wheels stop before you trust it on the desk.'}},
+  {id:'cap', name:'1000 µF capacitor', short:'1000 µF', cat:'buy', price:15, parent:'rover', def:true,
+   role:'Absorbs the current spikes when the motors and servos start, so the ESP32 doesn’t reset.', specs:[['Rating','≥10 V'],['Polarity','stripe to −']]},
+  {id:'powerbank', name:'Phone power bank (5 V, 2 A+ port)', short:'Power bank', cat:'own', price:0, parent:'rover', def:true,
+   role:'Rides on the back and powers everything over one USB cable. Use one you already have.', specs:[['Need','a 2 A or higher port; a 10 000 mAh bank gives ~3–4 h'],['If you buy one','≈ ₹700'],['Watch out','some banks switch off at low current, so pick one that stays on']]},
+  {id:'usbcable', name:'USB-A to bare-wire cable', short:'USB lead', cat:'buy', price:30, parent:null, def:true,
+   role:'Carries power from the power bank to the screw terminal. A cut old USB cable works.', specs:[['Wires','red = +5 V, black = GND; ignore data wires']]},
+  {id:'jumpers', name:'Jumper wire pack (M-F, F-F)', short:'Jumpers', cat:'buy', price:80, parent:null, def:true,
+   role:'All signal and I²C leads. The kit includes only 3.', specs:[['Need','~15 leads']]},
+  {id:'armlink', name:'Ice-cream-stick arm (10 cm)', short:'Arm link', cat:'diy', price:40, parent:'arm', def:true,
+   role:'Two glued sticks join the camera plate to the gripper. Light and stiff enough.', specs:[['Length','10 cm from shoulder to gripper']]},
+  {id:'wrist', name:'3rd SG90 (wrist or camera tilt)', short:'Wrist servo', cat:'opt', price:80, parent:'arm', def:false,
+   role:'Upgrade: tilts the gripper independently of the camera, for neater grasps.', specs:[['Signal','PCA9685 channel 6']]},
+  {id:'tof', name:'VL53L0X distance sensor', short:'ToF sensor', cat:'opt', price:200, parent:'rover', def:false,
+   role:'Upgrade: measures distance to objects ahead in mm, on the same I²C bus.', specs:[['Range','3–120 cm'],['Bus','I²C 0x29']]},
+  {id:'imu', name:'MPU6050 IMU', short:'IMU', cat:'opt', price:150, parent:'rover', def:false,
+   role:'Upgrade: senses turning rate, so the robot knows how far it actually turned. Another input for the world model.', specs:[['Bus','I²C 0x68']]},
+  {id:'laser', name:'1 mW laser pointer + 2N2222', short:'Laser', cat:'opt', price:90, parent:'arm', def:false,
+   role:'Upgrade: points at objects (“that one”). Switched from PCA9685 channel 7 through a transistor.', specs:[['Class','2 (≤1 mW) only'],['Safety','firmware auto-off, never above desk level']]},
+  {id:'phonecam', name:'Old phone as overhead camera', short:'Overhead phone', cat:'own', price:0, parent:'bench', def:false,
+   role:'Upgrade at ₹0: an IP-webcam app on an old phone gives a whole-desk view, which measures task success with no human scoring.', specs:[['App','any “IP Webcam” app, stream on Wi-Fi'],['Mount','phone clamp or a stack of books, about 45 cm up']]},
+];
+const BYID = Object.fromEntries(COMPONENTS.map(c=>[c.id,c]));
+const ITEMNO = Object.fromEntries(COMPONENTS.map((c,i)=>[c.id,i+1]));
+
+/* ---------------- software map ---------------- */
+const NODES = [
+  {id:'cam', col:0, y:40, t:'OV2640 camera', s:'on the arm (eye-in-hand)', hw:['esp32'], d:'Streams 320×240 frames. Because it rides on the arm, the gripper is always in view, which makes grasping much easier to learn.'},
+  {id:'fw', col:0, y:125, t:'Rover firmware', s:'ESP32 · I²C master', hw:['esp32','pca','pcf'], planned:true, badge:'to write', d:'Extends the current camera firmware: /drive?l=&r=, /arm?shoulder=&grip=, /state with the edge flags. The wheels stop if no command arrives for 0.5 s (dead-man switch).'},
+  {id:'arm', col:0, y:210, t:'Arm + gripper', s:'PCA9685 ch0–1', hw:['shoulder','gripper','plate','armlink'], d:'Two kit SG90s: shoulder (lift) and gripper. Spare PCA channels take a wrist or a laser later.'},
+  {id:'drive', col:0, y:295, t:'Wheels', s:'DRV8833 ← PCA ch2–5', hw:['motors','drv','caster'], d:'Differential drive with BO motors. No encoders, so motion is sloppy and the world model learns it.'},
+  {id:'edge', col:0, y:380, t:'Edge stop', s:'TCRT5000 → PCF8574', hw:['cliff','pcf'], d:'Hard safety in firmware. If either sensor sees no desk, forward motion stops. It never depends on Wi-Fi or the laptop.'},
+  {id:'stream', col:1, y:60, t:'Video stream', s:':81 /stream', hw:['esp32'], d:'MJPEG over Wi-Fi. The world model sees 64×48 crops of this.'},
+  {id:'api', col:1, y:240, t:'Control API', s:':80 /drive /arm /state', hw:['esp32'], d:'The same pattern as the current /servo API, so mock_robot.py and the ROS bridge carry over with new endpoints.'},
+  {id:'det', col:2, y:30, t:'Object detector', s:'HSV now → YOLO-World next', hw:[], d:'Finds the eraser, the tray, crumbs. Starts with colour, then open-vocabulary names on laptop CPU.'},
+  {id:'obs', col:2, y:115, t:'Observation', s:'image + arm + last action', hw:[], d:'Camera frame, arm angles, the previous wheel/arm commands and the edge flags. Everything the policy and world model see.'},
+  {id:'over', col:2, y:205, t:'Overhead phone cam', s:'scores success', hw:['phonecam'], planned:true, d:'Optional free upgrade. A global view measures where objects ended up, so training needs no human scoring.'},
+  {id:'ros', col:2, y:310, t:'ROS 2 bridge', s:'cmd_vel · joint_states', hw:['esp32'], d:'The rover speaks standard ROS: geometry_msgs/Twist for the wheels, JointState for the arm.'},
+  {id:'face', col:2, y:395, t:'Browser face', s:'face_server.py :8090', hw:[], d:'Animated eyes on a phone: searching, found, carrying.'},
+  {id:'base', col:3, y:30, t:'Scripted baseline', s:'detect → drive → grab', hw:[], badge:'baseline', d:'A hand-written pick-and-place controller. It works on a perfect robot and fails on sloppy motors, which is the gap the learned models should close.'},
+  {id:'ppo', col:3, y:115, t:'PPO policy', s:'model-free RL', hw:[], d:'Learns reactions in simulation. Fast to run, but has no memory and no lookahead.'},
+  {id:'wm', col:3, y:205, t:'World model (RSSM)', s:'learns how this robot moves', hw:[], badge:'v2 training', planned:true, d:'Predicts the next camera frame from pixels and actions. It learns wheel slip, servo wobble and how pushed objects slide. The approach is being validated on the head task first.'},
+  {id:'plan', col:3, y:290, t:'CEM planner', s:'imagine 15 steps ahead', hw:[], planned:true, d:'Tries 1000 action sequences in imagination, including “drive off the edge”, and executes the best safe first step.'},
+  {id:'ac', col:3, y:375, t:'Dream actor-critic', s:'learns inside the model', hw:[], planned:true, d:'Dreamer-style: practises the pick-and-place task inside the world model and only uses the real robot to collect data.'},
+  {id:'twin', col:4, y:30, t:'MuJoCo rover twin', s:'desk, edge, eraser, tray', hw:['chassis','motors','shoulder','gripper'], planned:true, badge:'next', d:'A digital copy of the rover with motor slip and servo lag, so training can start before any part arrives.'},
+  {id:'env', col:4, y:115, t:'Gym environment', s:'pick · push · fetch tasks', hw:[], planned:true, d:'Rewards for picking, placing in the tray and staying on the desk. The real robot gets calibrated values from from_params().'},
+  {id:'train', col:4, y:205, t:'Training on Colab', s:'PPO · world model', hw:[], d:'The same Colab CLI pipeline already used for the head task.'},
+  {id:'collect', col:4, y:290, t:'Data collection', s:'sim + real episodes', hw:[], d:'Logs (frames, actions, rewards). Real-robot logs fine-tune the world model.'},
+];
+const EDGES = [
+  ['cam','fw'],['fw','stream'],['fw','api'],['api','arm','cmd'],['api','drive','cmd'],['edge','fw'],
+  ['stream','det'],['det','obs'],['obs','base'],['obs','ppo'],['stream','wm'],['wm','plan'],['wm','ac'],
+  ['base','api','cmd'],['ppo','api','cmd'],['plan','api','cmd'],['ac','api','cmd'],
+  ['over','env','off'],['twin','env','off'],['env','train','off'],['train','ppo','off'],['env','collect','off'],['collect','wm','off'],
+  ['stream','ros'],['ros','api','cmd'],['obs','face'],
+];
+const COLX = [20, 235, 450, 680, 890], NW = 172, NH = 50;
+const COLNAMES = ['ON THE ROBOT','WI-FI LINK','LAPTOP · PERCEPTION','LAPTOP · BRAINS','SIMULATION & TRAINING'];
+COMPONENTS.forEach(c=>c.sw = NODES.filter(n=>n.hw.includes(c.id)).map(n=>n.id));
+
+/* ---------------- assembly guide ---------------- */
+const STEPS = [
+  {t:'Bench-test the kit first', add:['cp2102'], w:'none', x:'Before cutting anything, build the kit as its normal pan-tilt head (<code>docs/build_hardware.md</code>). Flash it, check the video, and check that both servos move. This proves the camera, both servos and Wi-Fi work. Then take the head apart.'},
+  {t:'Chassis', add:['chassis'], w:'none', x:'Cut two 13 × 16 cm pieces of 5 mm foam board and glue them together. Mark the centre line. Make wire holes near the front corners and above where the motors will sit.'},
+  {t:'Motors and wheels', add:['motors'], w:'none', x:'Hot-glue the two BO motors under the front half, axles in line and about 2 cm ahead of centre. Push the wheels on. Check the robot rolls straight when you push it.'},
+  {t:'Ball caster', add:['caster'], w:'none', x:'Fix the caster at the back centre. Pack it with foam until the chassis sits level on the desk.'},
+  {t:'Edge sensors', add:['cliff'], w:'none', x:'Glue a TCRT5000 under each front corner, facing down, 5–8 mm above the desk. They must stick out slightly ahead of the wheels so they see the edge first.'},
+  {t:'Electronics deck', add:['pca','drv','pcf'], w:'none', x:'Stick the PCA9685 on the left, and the DRV8833 and PCF8574 on the right, with foam tape. Keep the PCA9685 servo headers facing forward toward the arm.'},
+  {t:'Power: bank, terminal, capacitor', add:['powerbank','terminal','cap','usbcable'], w:'none', x:'Velcro the power bank at the back, which also balances the arm. Screw the USB lead into the terminal: red to +, black to −. Fit the 1000 µF capacitor across the terminal, <b>with the stripe to −</b>.'},
+  {t:'Shoulder: kit bracket + servo #1', add:['bracket','shoulder'], w:'none', x:'Centre servo #1 at 90° first. Glue the kit U-bracket upright at the front centre and fit servo #1 inside with its shaft sideways. That servo is now the shoulder.'},
+  {t:'Arm root and camera', add:['plate','esp32','armlink'], w:'none', x:'Fit the kit camera plate onto the shoulder horn and fix the ESP32-CAM on it, lens forward. Glue two stacked ice-cream sticks under the plate, sticking out 10 cm forward. That is the arm.'},
+  {t:'Gripper', add:['gripper'], w:'none', x:'Glue servo #2 on top of the arm tip. Glue a stick under the tip as the fixed lower jaw, and a stick on the servo horn as the moving upper jaw. Wrap both tips in rubber bands for grip.'},
+  {t:'Signal and I²C wiring', add:['jumpers'], w:'sig', x:'I²C: <code>GPIO14</code> → SCL and <code>GPIO15</code> → SDA on <b>both</b> the PCA9685 and the PCF8574. PCA ch0 goes to the shoulder, ch1 to the gripper, and ch2–5 to DRV8833 IN1–IN4. Edge sensor outputs go to PCF8574 P0/P1. DRV8833 outputs go to the motors.'},
+  {t:'Power wiring', add:[], w:'all', x:'Terminal + goes to PCA9685 <code>V+</code>, DRV8833 <code>VM</code>, ESP32 <code>5V</code> and the edge sensors’ VCC. Terminal − goes to every GND. One common ground is mandatory.'},
+  {t:'First drive (on the floor)', add:[], w:'all', x:'Flash the rover firmware (next in the repo). Drive on the <b>floor</b> first. Hold the rover over the desk edge by hand and check the wheels refuse to go forward. Only then put it on the desk, then run <code>calibrate.py</code> to measure its real speed and turning.'},
+];
+
+/* ---------------- state ---------------- */
+let active = new Set(store.get(STORE_KEY, COMPONENTS.filter(c=>c.def).map(c=>c.id)));
+let selected = null, exploded = 0, explodeTarget = 0, blueprint = false, demo = true, follow = true;
+let assembly = false, step = 0, isolated = null, hl = new Set(), shown = new Set(active), savedView = null;
+let shoulderDeg = -10, gripDeg = 0, cmdV = 0, cmdW = 0, phase = 'seek', phaseT = 0, carrying = false;
+const rover = {x:0, z:-4, h:0};
+
+/* ---------------- scene ---------------- */
+const host = $('#three');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+host.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(36, 1, 0.5, 400);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.minDistance = 12; controls.maxDistance = 160;
+function resetCam(){ camera.position.set(rover.x+34, 30, rover.z+40); controls.target.set(rover.x, 4, rover.z); controls.update(); }
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 0.7); sun.position.set(20, 40, 25); scene.add(sun);
+
+const DESK = {x:40, z:25};
+const deskMesh = new THREE.Mesh(new THREE.BoxGeometry(DESK.x*2, 3, DESK.z*2), new THREE.MeshStandardMaterial({color:0xc9a77c, roughness:.85, transparent:true}));
+deskMesh.position.y = -1.5; scene.add(deskMesh);
+const deskEdges = new THREE.LineSegments(new THREE.EdgesGeometry(deskMesh.geometry), new THREE.LineBasicMaterial({transparent:true}));
+deskMesh.add(deskEdges);
+let grid;
+
+const allMeshes = [], groups = {}, anchors = {}, wheels = [];
+let jawPivot = null;
+const roverGroup = new THREE.Group(); scene.add(roverGroup);
+const shoulderPivot = new THREE.Group(); shoulderPivot.position.set(0, 7.45, 5.6); roverGroup.add(shoulderPivot);
+const benchGroup = new THREE.Group(); scene.add(benchGroup);
+const PARENT = {rover:roverGroup, arm:shoulderPivot, bench:benchGroup};
+
+function part(g, geo, color, x, y, z, rot){
+  const mat = new THREE.MeshStandardMaterial({color, roughness:.65, metalness:.08, transparent:true});
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
+  if (rot) m.rotation.set(rot[0]||0, rot[1]||0, rot[2]||0);
+  m.userData.base = new THREE.Color(color);
+  m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), new THREE.LineBasicMaterial({transparent:true})));
+  g.add(m); allMeshes.push(m); return m;
+}
+const B = (w,h,d)=>new THREE.BoxGeometry(w,h,d);
+const Cy = (r,h,s=24)=>new THREE.CylinderGeometry(r,r,h,s);
+function anchor(g, id, name, x, y, z){ const o = new THREE.Object3D(); o.position.set(x,y,z); g.add(o); anchors[id+'.'+name] = o; }
+function servoBody(g){ part(g, B(2.27,2.25,1.22), 0x2c6fd6, 0,0,0); part(g, B(3.2,0.25,1.22), 0x2c6fd6, 0,0.55,0); part(g, Cy(0.3,0.45), 0xf0f0f0, -0.5,1.33,0); }
+
+const BUILD = {
+  chassis(g){ part(g, B(13,0.5,16), 0xe8e2d0, 0, 4.6, 0); },
+  motors(g){
+    [-1,1].forEach(s=>{
+      part(g, B(6.5,2.2,1.9), 0xf2c230, s*2.85, 3.25, 2);
+      const spin = new THREE.Group(); spin.position.set(s*7.45, 3.25, 2); g.add(spin); wheels.push({spin, side:s});
+      part(spin, Cy(3.25,2.4,32), 0x2b2b2b, 0,0,0, [0,0,Math.PI/2]);
+      part(spin, Cy(1.6,2.5,6), 0xf2c230, 0,0,0, [0,0,Math.PI/2]);
+    });
+    anchor(g,'motors','left', 5.6, 4.95, 0.6); anchor(g,'motors','right', -5.6, 4.95, 0.6); },
+  caster(g){ part(g, new THREE.SphereGeometry(0.8,16,12), 0xb9c0c8, 0, 0.8, -6.5); part(g, Cy(1.0,2.8), 0x555555, 0, 2.95, -6.5); },
+  cliff(g){
+    [-1,1].forEach(s=>{ part(g, B(1.6,0.15,3.2), 0x1f4fa8, s*5.6, 4.25, 6.6); part(g, B(1.0,0.5,0.5), 0x111111, s*5.6, 3.95, 7.9); });
+    anchor(g,'cliff','left', 5.6, 4.95, 5.4); anchor(g,'cliff','right', -5.6, 4.95, 5.4); },
+  pca(g){ part(g, B(2.5,0.16,6.2), 0x1f4fa8, 0, 0, 0); for (let i=0;i<8;i++) part(g, B(0.25,0.6,0.25), 0x111111, 0.9, 0.38, 2.6-i*0.7);
+    anchor(g,'pca','i2c', -1.0, 0.3, -2.6); anchor(g,'pca','ch0', 0.9, 0.7, 2.6); anchor(g,'pca','ch1', 0.9, 0.7, 1.9); anchor(g,'pca','ch25', 0.9, 0.7, 0.5);
+    anchor(g,'pca','ch6', 0.9, 0.7, -0.9); anchor(g,'pca','ch7', 0.9, 0.7, -1.6); anchor(g,'pca','vplus', -1.0, 0.3, 2.8); anchor(g,'pca','gnd', -1.0, 0.3, 2.2); },
+  drv(g){ part(g, B(1.8,0.16,2.0), 0xb8322f, 0,0,0); part(g, B(0.9,0.12,0.9), 0x111111, 0, 0.13, 0);
+    anchor(g,'drv','in', -0.8, 0.3, 0.8); anchor(g,'drv','outA', 0.8, 0.3, -0.8); anchor(g,'drv','outB', -0.8, 0.3, -0.8); anchor(g,'drv','vm', 0.8, 0.3, 0.8); anchor(g,'drv','gnd', 0.4, 0.3, 0.9); },
+  pcf(g){ part(g, B(1.6,0.16,2.6), 0x1f4fa8, 0,0,0); part(g, B(0.8,0.15,1.6), 0x111111, 0, 0.14, 0);
+    anchor(g,'pcf','i2c', -0.7, 0.3, -1.1); anchor(g,'pcf','p0', 0.7, 0.3, 1.1); anchor(g,'pcf','p1', -0.7, 0.3, 1.1); },
+  terminal(g){ part(g, B(1.4,1.0,1.3), 0x2f7d45, 0,0,0); anchor(g,'terminal','in', 0, 0.2, -0.7); anchor(g,'terminal','plus', -0.7, 0.3, 0.3); anchor(g,'terminal','minus', -0.7, 0.3, -0.3); },
+  cap(g){ part(g, Cy(0.5,1.6), 0x23356b, 0,0,0); part(g, B(0.08,1.6,0.9), 0xd0d5dc, 0.47,0,0); anchor(g,'cap','plus', 0, -0.6, 0.3); anchor(g,'cap','minus', 0, -0.6, -0.3); },
+  powerbank(g){ part(g, B(6.2,1.6,7.0), 0x3d4652, 0,0,0); part(g, B(0.9,0.4,0.1), 0x111111, 2.0, 0, 3.5); anchor(g,'powerbank','out', 2.0, 0, 3.6); },
+  bracket(g){ const c = 0xc9d1da; part(g, B(3.6,0.15,2.2), c, 0, 4.93, 0); part(g, B(0.15,3.0,2.2), c, 1.8, 6.45, 0); part(g, B(0.15,3.0,2.2), c, -1.8, 6.45, 0); },
+  shoulder(g){ const s = new THREE.Group(); s.position.set(0.2, 7.45, 0); s.rotation.z = -Math.PI/2; servoBody(s); g.add(s); anchor(g,'shoulder','sig', -0.9, 6.0, -0.7); },
+  plate(g){ const c = 0xc9d1da; part(g, B(3.4,4.6,0.15), c, 0, 1.3, 1.35); part(g, B(0.15,1.0,1.5), c, 1.62, 0, 0.65); part(g, B(0.15,1.0,1.5), c, -1.62, 0, 0.65); },
+  esp32(g){
+    part(g, B(2.7,4.05,0.12), 0x1d2a24, 0, 1.3, 1.52);
+    part(g, B(2.5,1.6,0.25), 0x9aa3ad, 0, 0.55, 1.68);
+    part(g, B(0.85,0.85,0.35), 0x222222, 0, 2.35, 1.75);
+    part(g, Cy(0.3,0.38), 0x111111, 0, 2.35, 2.1, [Math.PI/2,0,0]);
+    part(g, Cy(0.16,0.05), 0x4b8cff, 0, 2.35, 2.3, [Math.PI/2,0,0]);
+    part(g, B(0.35,0.35,0.18), 0xfff4c2, -0.85, 1.6, 1.66);
+    anchor(g,'esp32','i2c', -0.6, -0.8, 1.4); anchor(g,'esp32','v5', 1.0, -0.8, 1.4); anchor(g,'esp32','gnd', 0.6, -0.8, 1.4); },
+  armlink(g){ part(g, B(1.2,0.3,10.4), 0xd9b98a, 0, -0.9, 6.4); },
+  gripper(g){
+    part(g, B(2.25,1.2,2.27), 0x2c6fd6, 0, -0.15, 10.6);
+    part(g, B(1.4,0.25,3.4), 0xd9b98a, 0, -1.0, 13.0);
+    part(g, B(1.4,0.08,1.0), 0x3a3a3a, 0, -0.85, 14.1);
+    jawPivot = new THREE.Group(); jawPivot.position.set(0, 0.25, 11.6); g.add(jawPivot);
+    part(jawPivot, B(1.4,0.25,3.2), 0xd9b98a, 0, 0, 1.6);
+    part(jawPivot, B(1.4,0.08,1.0), 0x3a3a3a, 0, -0.16, 2.7);
+    anchor(g,'gripper','sig', -1.0, 0.5, 10.0); anchor(g,'gripper','center', 0, -0.45, 13.6); },
+  wrist(g){ part(g, B(2.25,1.2,2.27), 0x2c6fd6, 0, -0.15, 6.2); anchor(g,'wrist','sig', -1.0, 0.5, 6.0); },
+  tof(g){ part(g, B(1.3,0.15,1.8), 0x5a3fa0, 0, 4.25, 7.3); part(g, B(0.5,0.3,0.3), 0x111111, 0, 4.05, 8.0); anchor(g,'tof','i2c', 0.5, 4.95, 6.6); },
+  imu(g){ part(g, B(1.6,0.16,2.0), 0x1f4fa8, 0,0,0); anchor(g,'imu','i2c', 0, 0.3, 0.9); },
+  laser(g){ part(g, B(1.4,0.12,1.4), 0x1e5a3a, 0, 3.72, 1.55); part(g, Cy(0.3,1.3), 0xb9c0c8, 0, 4.05, 1.75, [Math.PI/2,0,0]); anchor(g,'laser','sig', 0.2, 3.8, 1.0); },
+  cp2102(g){ part(g, B(2.2,0.25,1.5), 0xc1272d, 0, 0.13, 0); part(g, B(0.9,0.5,0.8), 0xb7bcc2, -1.3, 0.25, 0); },
+  adapter1A(g){ part(g, B(2.6,2.6,2.0), 0x1b1b1b, 0, 1.3, 0); part(g, B(0.25,0.9,0.12), 0xd8d8d8, -0.6, 3.0, 0); part(g, B(0.25,0.9,0.12), 0xd8d8d8, 0.6, 3.0, 0); },
+  phonecam(g){ part(g, Cy(0.4,46), 0x8a8f96, 0, 23, 0); part(g, B(0.8,0.8,17), 0x8a8f96, 0, 45.6, 8.5); part(g, B(7.2,0.8,15), 0x16181c, 0, 44.8, 17); },
+};
+/* [group position in its parent, exploded-view offset] */
+const PLACE = {
+  chassis:[[0,0,0],[0,-1.5,0]], motors:[[0,0,0],[0,-3,0]], caster:[[0,0,0],[0,-3,-1.5]], cliff:[[0,0,0],[0,-2,2.5]],
+  pca:[[-4.6,5.0,0.6],[-2.5,3,0]], drv:[[4.4,5.0,2.6],[2.5,3,0.5]], pcf:[[4.4,5.0,0.0],[2.5,4,0]], terminal:[[4.8,5.35,-3.4],[2.5,3.5,-0.5]],
+  cap:[[4.8,5.65,-5.6],[2.5,4.5,-1.5]], powerbank:[[0,5.65,-4.4],[0,4,-3]], bracket:[[0,0,5.6],[0,1.5,1]], shoulder:[[0,0,5.6],[-3.5,1.5,1]],
+  plate:[[0,0,0],[0,0.6,-1.4]], esp32:[[0,0,0],[0,2.5,0.4]], armlink:[[0,0,0],[0,-1.6,0]], gripper:[[0,0,0],[0,0.5,3]],
+  wrist:[[0,0,0],[0,2,0]], tof:[[0,0,0],[0,-2,2.5]], imu:[[-4.6,5.0,-4.8],[-2.5,3,-1]], laser:[[0,0,0],[0,2.5,0]],
+  cp2102:[[-31,0,-18],[0,2,0]], adapter1A:[[-25,0,-20],[0,2,0]], phonecam:[[0,0,-24],[0,0,0]],
+};
+COMPONENTS.forEach(c=>{
+  if (!c.parent) return;
+  const g = new THREE.Group(); const [p, ex] = PLACE[c.id];
+  g.userData.home = new THREE.Vector3(...p); g.userData.ex = new THREE.Vector3(...ex); g.position.copy(g.userData.home);
+  BUILD[c.id](g); PARENT[c.parent].add(g); groups[c.id] = g;
+  g.traverse(o=>{ if (o.isMesh) o.userData.comp = c.id; });
+});
+
+/* camera view cone: OV2640 ~50° vertical, 4:3 */
+const fovMat = new THREE.LineBasicMaterial({transparent:true, opacity:.55});
+const fovGroup = new THREE.Group(); fovGroup.position.set(0, 2.35, 2.3); groups.esp32.add(fovGroup);
+(function(){ const L = 16, hh = L*Math.tan(25*Math.PI/180), hw = hh*4/3, o = new THREE.Vector3();
+  const c = [[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]].map(([x,y])=>new THREE.Vector3(x,y,L)); const pts = [];
+  c.forEach((p,i)=>pts.push(o,p,p,c[(i+1)%4])); fovGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), fovMat)); })();
+
+/* task props */
+const eraser = new THREE.Mesh(B(2.2,0.6,3.6), new THREE.MeshStandardMaterial({color:0xf08aa8, roughness:.7}));
+eraser.position.set(14, 0.3, 8); scene.add(eraser);
+const TRAY = {x:-24, z:12};
+const trayGroup = new THREE.Group(); trayGroup.position.set(TRAY.x, 0, TRAY.z); scene.add(trayGroup);
+const trayMat = new THREE.MeshStandardMaterial({color:0x5f8fb0, roughness:.6});
+[[0,0.1,0,10,0.2,10],[0,0.7,4.9,10,1.4,0.2],[0,0.7,-4.9,10,1.4,0.2],[4.9,0.7,0,0.2,1.4,10],[-4.9,0.7,0,0.2,1.4,10]].forEach(([x,y,z,w,h,d])=>{ const m = new THREE.Mesh(B(w,h,d), trayMat); m.position.set(x,y,z); trayGroup.add(m); });
+
+/* ---------------- wiring, kept in rover space ---------------- */
+const WIRES = [
+  {a:'esp32.i2c', b:'pca.i2c', k:'i2c'}, {a:'pca.i2c', b:'pcf.i2c', k:'i2c'},
+  {a:'pca.ch0', b:'shoulder.sig', k:'sig'}, {a:'pca.ch1', b:'gripper.sig', k:'sig'}, {a:'pca.ch25', b:'drv.in', k:'sig'},
+  {a:'drv.outA', b:'motors.left', k:'pwr'}, {a:'drv.outB', b:'motors.right', k:'pwr'},
+  {a:'cliff.left', b:'pcf.p0', k:'sig'}, {a:'cliff.right', b:'pcf.p1', k:'sig'},
+  {a:'powerbank.out', b:'terminal.in', k:'cable'},
+  {a:'terminal.plus', b:'pca.vplus', k:'pwr'}, {a:'terminal.plus', b:'drv.vm', k:'pwr'}, {a:'terminal.plus', b:'esp32.v5', k:'pwr'},
+  {a:'terminal.minus', b:'esp32.gnd', k:'gnd'}, {a:'terminal.minus', b:'drv.gnd', k:'gnd'}, {a:'terminal.minus', b:'pca.gnd', k:'gnd'},
+  {a:'terminal.plus', b:'cap.plus', k:'pwr'}, {a:'terminal.minus', b:'cap.minus', k:'gnd'},
+  {a:'wrist.sig', b:'pca.ch6', k:'sig'}, {a:'laser.sig', b:'pca.ch7', k:'sig'}, {a:'tof.i2c', b:'pcf.i2c', k:'i2c'}, {a:'imu.i2c', b:'pca.i2c', k:'i2c'},
+];
+const wireGroup = new THREE.Group(); roverGroup.add(wireGroup);
+const wireMats = {};
+function buildWireMats(){ const col = {sig:css('--wire-sig'), pwr:css('--wire-pwr'), gnd:css('--wire-gnd'), i2c:css('--wire-i2c'), cable:'#2a2a2a'};
+  for (const k in col) wireMats[k] = new THREE.MeshStandardMaterial({color:new THREE.Color(col[k]), roughness:.5}); }
+let wiresDirty = true;
+
+/* ---------------- isolate & measure ---------------- */
+const dimGroup = new THREE.Group(); scene.add(dimGroup);
+const dimMat = new THREE.LineBasicMaterial({transparent:true});
+const dimTags = [0,1,2].map(()=>{ const t = document.createElement('div'); t.className = 'tag dim'; t.style.display = 'none'; $('#vp').appendChild(t); return t; });
+let dimMids = [];
+const tmp = new THREE.Vector3();
+function compBox(id){ const box = new THREE.Box3(); allMeshes.forEach(m=>{ if (m.userData.comp === id) box.expandByObject(m); }); return box; }
+function updateDims(){
+  dimGroup.children.slice().forEach(l=>{ l.geometry.dispose(); dimGroup.remove(l); });
+  dimMids = [];
+  if (!isolated) return;
+  const box = compBox(isolated), a = box.min, b = box.max, o = 0.7, k = 0.3, V = (x,y,z)=>new THREE.Vector3(x,y,z);
+  const segs = [
+    [V(a.x,a.y,b.z+o), V(b.x,a.y,b.z+o), V(a.x,a.y,b.z), V(a.x,a.y,b.z+o+k), V(b.x,a.y,b.z), V(b.x,a.y,b.z+o+k)],
+    [V(b.x+o,a.y,b.z), V(b.x+o,b.y,b.z), V(b.x,a.y,b.z), V(b.x+o+k,a.y,b.z), V(b.x,b.y,b.z), V(b.x+o+k,b.y,b.z)],
+    [V(b.x+o,a.y,a.z), V(b.x+o,a.y,b.z), V(b.x,a.y,a.z), V(b.x+o+k,a.y,a.z), V(b.x,a.y,b.z), V(b.x+o+k,a.y,b.z)],
+  ];
+  const size = box.getSize(new THREE.Vector3()), mm = [size.x, size.y, size.z].map(v=>(v*10).toFixed(1));
+  segs.forEach((s,i)=>{ dimGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(s), dimMat));
+    dimMids.push(s[0].clone().add(s[1]).multiplyScalar(.5)); dimTags[i].textContent = `${'WHD'[i]} ${mm[i]} mm`; });
+}
+function placeDims(){
+  const w = host.clientWidth, h = host.clientHeight;
+  dimTags.forEach((t,i)=>{ if (!dimMids[i]){ t.style.display = 'none'; return; }
+    tmp.copy(dimMids[i]).project(camera); t.style.display = ''; t.style.left = ((tmp.x+1)/2*w)+'px'; t.style.top = ((1-tmp.y)/2*h)+'px'; });
+}
+
+function rebuildWires(){
+  wireGroup.children.slice().forEach(m=>{ m.geometry.dispose(); wireGroup.remove(m); });
+  scene.updateMatrixWorld(true);
+  updateDims();
+  if ($('#wires').getAttribute('aria-pressed') !== 'true' || isolated) return;
+  const stage = assembly ? STEPS[step].w : 'all';
+  if (stage === 'none') return;
+  WIRES.forEach(w=>{
+    const ca = w.a.split('.')[0], cb = w.b.split('.')[0];
+    if (!shown.has(ca) || !shown.has(cb)) return;
+    if (stage === 'sig' && !(w.k === 'sig' || w.k === 'i2c' || w.k === 'pwr' && ca === 'drv')) return;
+    if ((w.k === 'sig' || w.k === 'i2c') && !active.has('jumpers')) return;
+    if (w.k === 'cable' && !active.has('usbcable')) return;
+    const p0 = roverGroup.worldToLocal(anchors[w.a].getWorldPosition(new THREE.Vector3()));
+    const p1 = roverGroup.worldToLocal(anchors[w.b].getWorldPosition(new THREE.Vector3()));
+    const d = p0.distanceTo(p1), mid = p0.clone().add(p1).multiplyScalar(.5);
+    const lowY = Math.max(5.0, Math.min(p0.y, p1.y) - 0.12*d);
+    const c1 = new THREE.Vector3().lerpVectors(p0, mid, .5).setY(lowY), c2 = new THREE.Vector3().lerpVectors(mid, p1, .5).setY(lowY);
+    wireGroup.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([p0, c1, c2, p1]), 40, w.k==='cable'?0.12:0.05, 6, false), wireMats[w.k]));
+  });
+}
+
+/* ---------------- theme + render mode ---------------- */
+function applyTheme(){
+  renderer.setClearColor(new THREE.Color(css('--sheet')));
+  if (grid) scene.remove(grid);
+  grid = new THREE.GridHelper(160, 80, new THREE.Color(css('--line')), new THREE.Color(css('--grid'))); grid.position.y = -3.02; scene.add(grid);
+  const accent = new THREE.Color(css('--accent'));
+  fovMat.color = accent; dimMat.color = accent.clone();
+  buildWireMats(); applyMode(); wiresDirty = true;
+}
+function applyMode(){
+  const ink = new THREE.Color(css('--ink')), accent = new THREE.Color(css('--accent'));
+  allMeshes.forEach(m=>{
+    const sel = (selected && m.userData.comp === selected) || hl.has(m.userData.comp);
+    m.material.color.copy(blueprint ? ink : m.userData.base);
+    m.material.opacity = blueprint ? (sel ? 0.35 : 0.08) : 1;
+    m.material.depthWrite = !blueprint;
+    m.material.emissive = sel ? accent.clone().multiplyScalar(blueprint ? 0.9 : 0.35) : new THREE.Color(0);
+    const e = m.children[0]; e.material.color.copy(sel ? accent : ink); e.material.opacity = blueprint ? 0.95 : 0.22;
+  });
+  deskMesh.material.opacity = blueprint ? 0.05 : 1; deskMesh.material.depthWrite = !blueprint;
+  deskEdges.material.color.copy(ink); deskEdges.material.opacity = blueprint ? 0.8 : 0.3;
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+new MutationObserver(applyTheme).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+
+/* ---------------- labels ---------------- */
+const tagsEl = $('#tags'), tagEls = {};
+COMPONENTS.forEach(c=>{ if (!c.parent) return; const t = document.createElement('div'); t.className = 'tag'; t.innerHTML = `<span class="no">${ITEMNO[c.id]}</span>${c.short}`; tagsEl.appendChild(t); tagEls[c.id] = t; });
+const LABEL_AT = {chassis:[-5.5,5,-7.5], motors:[7.45,6.8,2], caster:[0,1.2,-7.6], cliff:[-5.6,4.2,8.4], pca:[0,0.8,-2.6], drv:[0,0.6,0], pcf:[0,0.6,0],
+  terminal:[0,0.9,0], cap:[0,1.1,0], powerbank:[0,1.1,-2.5], bracket:[-1.8,8.2,0], shoulder:[2.3,8.8,0], plate:[1.7,3.8,1.35], esp32:[0,3.6,1.6], armlink:[0,-1.2,6.4],
+  gripper:[0,0.8,10.6], wrist:[0,0.8,6.2], tof:[0,4.1,8.2], imu:[0,0.5,0], laser:[0,4.6,1.75], cp2102:[0,0.6,0], adapter1A:[0,3.6,0], phonecam:[0,46,17]};
+function updateTags(){
+  if (tagsEl.hidden) return;
+  const w = host.clientWidth, h = host.clientHeight;
+  for (const id in tagEls){
+    const el = tagEls[id];
+    if (!shown.has(id)){ el.style.display = 'none'; continue; }
+    tmp.set(...LABEL_AT[id]); groups[id].localToWorld(tmp); tmp.project(camera);
+    if (tmp.z > 1 || Math.abs(tmp.x) > 1.05 || Math.abs(tmp.y) > 1.05){ el.style.display = 'none'; continue; }
+    el.style.display = ''; el.style.left = ((tmp.x+1)/2*w)+'px'; el.style.top = ((1-tmp.y)/2*h)+'px';
+    el.classList.toggle('sel', id === selected);
+  }
+}
+
+/* ---------------- picking ---------------- */
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let down = null;
+renderer.domElement.addEventListener('pointerdown', e=>{ down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e=>{
+  if (!down || Math.hypot(e.clientX-down[0], e.clientY-down[1]) > 5) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ptr.set((e.clientX-r.left)/r.width*2-1, -(e.clientY-r.top)/r.height*2+1); ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(allMeshes.filter(m=>shown.has(m.userData.comp)), false)[0];
+  select(hit ? hit.object.userData.comp : null);
+});
+
+/* ---------------- inspector, library, BOM ---------------- */
+const rupee = n => '₹' + n.toLocaleString('en-IN');
+const KIND = {kit:'in kit', buy:'buy', opt:'upgrade', diy:'DIY', own:'you own'};
+function priceText(c){ if (c.cat==='kit') return 'in kit'; if (c.cat==='own') return c.id==='powerbank' ? 'you own (≈ ₹700 if not)' : '₹0'; return rupee(c.price); }
+function renderInspector(){
+  const el = $('#insp');
+  if (assembly && !selected){
+    const st = STEPS[step];
+    el.innerHTML = `<div class="eyebrow">Assembly guide · step ${step+1} of ${STEPS.length}</div><h3>${st.t}</h3>
+      <div class="progress"><i style="width:${(step+1)/STEPS.length*100}%"></i></div><p class="steptext">${st.x}</p>
+      ${st.add.length ? `<div class="chips">${st.add.map(id=>`<button class="chip" data-sel="${id}"><b>${ITEMNO[id]}</b> ${BYID[id].short}</button>`).join('')}</div>` : ''}
+      <div class="step-nav"><span class="count">${String(step+1).padStart(2,'0')} / ${STEPS.length}</span>
+        <button data-act="prev" ${step===0?'disabled':''}>← Back</button><button data-act="next" ${step===STEPS.length-1?'disabled':''}>Next →</button></div>`;
+    return;
+  }
+  if (!selected){
+    el.innerHTML = `<div class="eyebrow">Assembly</div><h3>GazeMate rover, v2.0</h3>
+      <p class="role">A 13 × 16 cm rover. Two BO wheels steer it, the kit’s two servos lift an arm and close a gripper, and the ESP32-CAM rides on the arm. Every actuator hangs off one PCA9685 board on a 2-wire I²C bus, which is where new parts plug in.</p>
+      <dl class="specs"><dt>Reach</dt><dd>~17 cm ahead of the rover centre, desk level</dd><dt>Payload</dt><dd>20–30 g</dd><dt>Power</dt><dd>phone power bank, ~3–4 h</dd><dt>Brain</dt><dd>laptop over Wi-Fi; edge stop on the robot</dd></dl>
+      <div class="note good">The demo shows the target task: find the eraser, pick it up, drop it in the tray. Push the DRIVE slider toward the desk edge and the edge sensors stop it. <b>Isolate &amp; measure</b> shows any part in mm.</div>`;
+    return;
+  }
+  const c = BYID[selected], on = active.has(c.id);
+  el.innerHTML = `<div class="eyebrow">${KIND[c.cat]}${c.cat==='kit'?' · EB-KIT-085':''}</div><h3>${c.name}</h3><p class="role">${c.role}</p>
+    <dl class="specs">${c.specs.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}<dt>Price</dt><dd>${priceText(c)}</dd></dl>
+    ${c.note ? `<div class="note ${c.note.good?'good':''}">${c.note.t}</div>` : ''}
+    ${c.sw.length ? `<div class="chips">${c.sw.map(id=>`<button class="chip" data-node="${id}">${NODES.find(n=>n.id===id).t} →</button>`).join('')}</div>` : ''}
+    <div class="row-actions">
+      ${c.parent && on ? (isolated===c.id ? `<button aria-pressed="true" data-act="unisolate">Exit isolate</button>` : `<button data-act="isolate">Isolate &amp; measure</button>`) : ''}
+      ${on ? `<button class="danger" data-act="remove">Remove part</button>` : `<button class="go" data-act="add">Add part</button>`}
+      <button data-act="close">${assembly ? 'Back to step' : 'Deselect'}</button></div>`;
+}
+function renderLib(){
+  $('#lib').innerHTML = COMPONENTS.map(c=>`<li class="${active.has(c.id)?'on':'off'} ${selected===c.id?'sel':''}" data-id="${c.id}" role="button" tabindex="0">
+    <span class="dot"></span><span class="nm">${c.name}</span><span class="kind">${KIND[c.cat]}</span></li>`).join('');
+}
+function renderBOM(){
+  const rows = COMPONENTS.filter(c=>active.has(c.id));
+  const extras = rows.filter(c=>['buy','diy','opt'].includes(c.cat)).reduce((s,c)=>s+c.price, 0);
+  $('#costline').innerHTML = `<span>Kit (you have it) <b>${rupee(KIT_PRICE)}</b></span><span class="big">Extras to buy <b>${rupee(extras)}</b></span><span>Whole robot <b>${rupee(KIT_PRICE+extras)}</b></span><span>Shop prices vary ±20%</span>`;
+  $('#bom').innerHTML = `<thead><tr><th class="num">#</th><th>Part</th><th>Source</th><th>Job</th><th class="num">Price</th></tr></thead><tbody>${rows.map(c=>
+    `<tr><td class="num">${ITEMNO[c.id]}</td><td>${c.name}</td><td><span class="pill ${c.cat}">${KIND[c.cat]}</span></td><td>${c.role.split('. ')[0].replace(/\.$/,'')}.</td><td class="num">${priceText(c)}</td></tr>`).join('')}</tbody>`;
+}
+function renderAll(){ renderInspector(); renderLib(); renderBOM(); }
+
+function syncVisibility(){
+  if (isolated) shown = new Set([isolated]);
+  else if (assembly){ const upto = new Set(STEPS.slice(0, step+1).flatMap(x=>x.add)); shown = new Set([...active].filter(id=>upto.has(id))); }
+  else shown = new Set(active);
+  for (const id in groups) groups[id].visible = shown.has(id);
+  fovGroup.visible = shown.has('esp32') && !isolated && $('#fov').getAttribute('aria-pressed')==='true';
+  const props = !isolated && !assembly; eraser.visible = props; trayGroup.visible = props; deskMesh.visible = !isolated;
+  hl = assembly && !isolated ? new Set(STEPS[step].add) : new Set();
+  applyMode(); wiresDirty = true;
+}
+function setActive(id, on){ on ? active.add(id) : active.delete(id); store.set(STORE_KEY, [...active]); syncVisibility(); renderAll(); }
+function select(id){ if (isolated && id !== isolated){ isolated = null; syncVisibility(); } selected = id; applyMode(); renderAll(); }
+
+/* ---------------- controls ---------------- */
+function setArm(v){ shoulderDeg = v; $('#arm').value = Math.round(v); $('#armOut').textContent = v < 0 ? `${Math.round(-v)}° up` : `${Math.round(v)}° down`; }
+function setGrip(v){ gripDeg = v; $('#grip').value = Math.round(v); $('#gripOut').textContent = v < 2 ? 'closed' : `${Math.round(v)}° open`; }
+function setDrive(v, wDeg){ cmdV = v; cmdW = wDeg*Math.PI/180; $('#spd').value = v; $('#turn').value = wDeg; $('#spdOut').textContent = `${(+v).toFixed(1)} cm/s`; $('#turnOut').textContent = `${Math.round(wDeg)}°/s`; }
+function grabEraser(){ groups.gripper.attach(eraser); carrying = true; }
+function dropEraser(){ scene.attach(eraser); eraser.rotation.set(0, eraser.rotation.y, 0); eraser.position.y = 0.3; carrying = false; }
+function setDemo(v){ demo = v; $('#demo').setAttribute('aria-pressed', v); if (!v) setDrive(0, 0); else if (carrying) dropEraser(); phase = 'seek'; phaseT = 0; }
+function setFollow(v){ follow = v; $('#follow').setAttribute('aria-pressed', v); }
+function isolate(id){
+  if (id && !isolated) savedView = {p:camera.position.clone(), t:controls.target.clone()};
+  isolated = id; explodeTarget = 0; $('#explode').setAttribute('aria-pressed', false);
+  if (id){ setDemo(false); setFollow(false); }
+  syncVisibility();
+  if (id){ scene.updateMatrixWorld(true); const box = compBox(id);
+    const c = box.getCenter(new THREE.Vector3()), r = Math.max(3, box.getSize(new THREE.Vector3()).length());
+    controls.target.copy(c); camera.position.copy(c).add(new THREE.Vector3(1, 0.8, 1.1).normalize().multiplyScalar(r*2.1)); }
+  else if (savedView){ camera.position.copy(savedView.p); controls.target.copy(savedView.t); }
+  controls.update(); renderAll();
+}
+function toggle(btn, fn){ btn.addEventListener('click', ()=>{ const v = btn.getAttribute('aria-pressed') !== 'true'; btn.setAttribute('aria-pressed', v); fn(v); }); }
+toggle($('#demo'), v=>setDemo(v));
+toggle($('#assembly'), v=>{ assembly = v; step = 0; selected = null; if (isolated) isolate(null); if (v) setDemo(false); syncVisibility(); renderAll(); });
+toggle($('#bpMode'), v=>{ blueprint = v; applyMode(); });
+toggle($('#explode'), v=>{ explodeTarget = v ? 1 : 0; if (v) setDemo(false); });
+toggle($('#labels'), v=>{ tagsEl.hidden = !v; });
+toggle($('#wires'), ()=>{ wiresDirty = true; });
+toggle($('#fov'), ()=>syncVisibility());
+toggle($('#follow'), v=>{ follow = v; });
+$('#resetCam').addEventListener('click', resetCam);
+$('#resetParts').addEventListener('click', ()=>{ active = new Set(COMPONENTS.filter(c=>c.def).map(c=>c.id)); store.set(STORE_KEY,[...active]); syncVisibility(); renderAll(); });
+$('#spd').addEventListener('input', e=>{ setDemo(false); setDrive(+e.target.value, +$('#turn').value); });
+$('#turn').addEventListener('input', e=>{ setDemo(false); setDrive(+$('#spd').value, +e.target.value); });
+$('#arm').addEventListener('input', e=>{ setDemo(false); setArm(+e.target.value); });
+$('#grip').addEventListener('input', e=>{ setDemo(false); setGrip(+e.target.value); });
+$('#stop').addEventListener('click', ()=>{ setDemo(false); setDrive(0, 0); });
+$('#insp').addEventListener('click', e=>{
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.node){ highlightNode(b.dataset.node); $('#map').scrollIntoView({behavior:'smooth', block:'center'}); return; }
+  if (b.dataset.sel){ select(b.dataset.sel); return; }
+  const act = b.dataset.act;
+  if (act === 'remove'){ if (isolated) isolate(null); setActive(selected, false); }
+  if (act === 'add') setActive(selected, true);
+  if (act === 'close'){ if (isolated) isolate(null); select(null); }
+  if (act === 'isolate') isolate(selected);
+  if (act === 'unisolate') isolate(null);
+  if (act === 'prev' || act === 'next'){ step = Math.max(0, Math.min(STEPS.length-1, step + (act==='next'?1:-1))); syncVisibility(); renderAll(); }
+});
+$('#lib').addEventListener('click', e=>{ const li = e.target.closest('li'); if (li) select(li.dataset.id); });
+$('#lib').addEventListener('keydown', e=>{ if (e.key==='Enter'){ const li = e.target.closest('li'); if (li) select(li.dataset.id); } });
+
+/* ---------------- software map ---------------- */
+const svg = $('#map'), NS = 'http://www.w3.org/2000/svg';
+const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; };
+const mdefs = mk('defs',{},svg); const mkr = mk('marker',{id:'arr', viewBox:'0 0 8 8', refX:7, refY:4, markerWidth:7, markerHeight:7, orient:'auto-start-reverse'},mdefs);
+mk('path',{d:'M0,0 L8,4 L0,8 z', style:'fill:var(--ink-2)'},mkr);
+const nodePos = id => { const n = NODES.find(x=>x.id===id); return {x:COLX[n.col], y:n.y}; };
+COLNAMES.forEach((name,i)=>{ mk('text',{x:COLX[i], y:16, class:'colh'},svg).textContent = name; if (i) mk('line',{x1:COLX[i]-22, x2:COLX[i]-22, y1:6, y2:470, class:'colline'},svg); });
+const edgeEls = EDGES.map(([a,b,k])=>{
+  const A = nodePos(a), Bp = nodePos(b); let d;
+  if (Bp.x > A.x){ const x1 = A.x+NW, y1 = A.y+NH/2, x2 = Bp.x, y2 = Bp.y+NH/2, dx = (x2-x1)*.5; d = `M${x1},${y1} C${x1+dx},${y1} ${x2-dx},${y2} ${x2},${y2}`; }
+  else if (Bp.x < A.x){ const x1 = A.x, y1 = A.y+NH/2+8, x2 = Bp.x+NW, y2 = Bp.y+NH/2+8, dx = Math.max(40,(x1-x2)*.35); d = `M${x1},${y1} C${x1-dx},${y1+30} ${x2+dx},${y2+30} ${x2},${y2}`; }
+  else { const up = Bp.y < A.y, x1 = A.x+NW/2, y1 = up ? A.y : A.y+NH, x2 = Bp.x+NW/2, y2 = up ? Bp.y+NH : Bp.y; d = `M${x1},${y1} L${x2},${y2}`; }
+  const p = mk('path',{d, class:'edge'+(k?' '+k:''), 'marker-end':'url(#arr)'},svg); p.dataset.a = a; p.dataset.b = b; return p;
+});
+const nodeEls = {};
+NODES.forEach(n=>{
+  const g = mk('g',{class:'node'+(n.planned?' planned':''), transform:`translate(${COLX[n.col]},${n.y})`, tabindex:0, role:'button', 'aria-label':n.t},svg);
+  mk('rect',{width:NW, height:NH, rx:2},g);
+  mk('text',{x:10, y:20},g).textContent = n.t;
+  mk('text',{x:10, y:38, class:'sub'},g).textContent = n.s;
+  if (n.badge) mk('text',{x:NW-6, y:-5, 'text-anchor':'end', class:'badge', style:`fill:var(${n.planned?'--accent':'--ok'})`},g).textContent = n.badge;
+  g.addEventListener('click', ()=>highlightNode(n.id)); g.addEventListener('keydown', e=>{ if (e.key==='Enter') highlightNode(n.id); });
+  nodeEls[n.id] = g;
+});
+let hlNode = null;
+function highlightNode(id){
+  hlNode = hlNode === id ? null : id;
+  const linked = new Set([hlNode]);
+  edgeEls.forEach(p=>{ const on = hlNode && (p.dataset.a===hlNode || p.dataset.b===hlNode); p.classList.toggle('hl', !!on); p.classList.toggle('dim', !!hlNode && !on); if (on){ linked.add(p.dataset.a); linked.add(p.dataset.b); } });
+  NODES.forEach(n=>{ nodeEls[n.id].classList.toggle('hl', n.id===hlNode); nodeEls[n.id].classList.toggle('dim', !!hlNode && !linked.has(n.id)); });
+  const n = NODES.find(x=>x.id===hlNode);
+  $('#nodeinfo').innerHTML = n ? `<b>${n.t}</b> · ${n.d}${n.hw.length ? `<br>Parts: ${n.hw.map(h=>`<button class="chip" data-hw="${h}">${BYID[h].short}</button>`).join(' ')}` : ''}` : 'Click a box to see what it does.';
+}
+$('#nodeinfo').addEventListener('click', e=>{ const b = e.target.closest('[data-hw]'); if (b){ if (!active.has(b.dataset.hw)) setActive(b.dataset.hw, true); select(b.dataset.hw); $('#vp').scrollIntoView({behavior:'smooth', block:'center'}); } });
+
+/* ---------------- pick-and-place demo ---------------- */
+const REACH = 17.4;   // gripper centre ahead of the rover centre at the 28° grasp pose
+const approach = (cur, want, rate, dt) => cur + THREE.MathUtils.clamp(want-cur, -rate*dt, rate*dt);
+function steerTo(px, pz){
+  const dx = px - rover.x, dz = pz - rover.z, dist = Math.hypot(dx, dz);
+  let err = Math.atan2(dx, dz) - rover.h; err = Math.atan2(Math.sin(err), Math.cos(err));
+  const w = THREE.MathUtils.clamp(2.2*err, -1.4, 1.4);
+  const v = Math.abs(err) < 0.35 ? THREE.MathUtils.clamp(1.1*(dist-REACH), -6, 9) : 0;
+  setDrive(v, w*180/Math.PI);
+  return Math.abs(dist-REACH) < 0.5 && Math.abs(err) < 0.06;
+}
+function respawnEraser(){
+  for (let i=0; i<40; i++){ const x = THREE.MathUtils.randFloat(-28, 28), z = THREE.MathUtils.randFloat(-16, 16);
+    if (Math.hypot(x-TRAY.x, z-TRAY.z) > 16 && Math.hypot(x-rover.x, z-rover.z) > 18){ eraser.position.set(x, 0.3, z); eraser.rotation.set(0, Math.random()*3, 0); return; } }
+  eraser.position.set(14, 0.3, 8);
+}
+function runDemo(dt){
+  phaseT += dt;
+  if (phase === 'seek'){ setArm(approach(shoulderDeg, -10, 60, dt)); setGrip(approach(gripDeg, 30, 80, dt));
+    if (steerTo(eraser.position.x, eraser.position.z)){ setDrive(0,0); phase = 'lower'; phaseT = 0; } }
+  else if (phase === 'lower'){ setArm(approach(shoulderDeg, 28, 50, dt)); if (Math.abs(shoulderDeg-28) < 0.5){ phase = 'close'; phaseT = 0; } }
+  else if (phase === 'close'){ setGrip(approach(gripDeg, 0, 60, dt)); if (gripDeg < 6 && !carrying) grabEraser(); if (gripDeg < 0.5){ phase = 'lift'; phaseT = 0; } }
+  else if (phase === 'lift'){ setArm(approach(shoulderDeg, -15, 50, dt)); if (shoulderDeg < -14.5){ phase = 'carry'; phaseT = 0; } }
+  else if (phase === 'carry'){ if (steerTo(TRAY.x, TRAY.z)){ setDrive(0,0); phase = 'place'; phaseT = 0; } }
+  else if (phase === 'place'){ setArm(approach(shoulderDeg, 22, 50, dt));
+    if (Math.abs(shoulderDeg-22) < 0.5){ setGrip(approach(gripDeg, 30, 60, dt)); if (gripDeg > 12 && carrying) dropEraser(); if (gripDeg > 29.5){ phase = 'back'; phaseT = 0; } } }
+  else if (phase === 'back'){ setArm(approach(shoulderDeg, -10, 50, dt)); setDrive(phaseT < 1.6 ? -6 : 0, 0); if (phaseT > 2.2){ respawnEraser(); phase = 'seek'; phaseT = 0; } }
+}
+
+/* ---------------- loop ---------------- */
+function resize(){ const w = host.clientWidth, h = host.clientHeight; renderer.setSize(w, h, false); renderer.domElement.style.width = w+'px'; renderer.domElement.style.height = h+'px'; camera.aspect = w/h; camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(host);
+const TRACK = 14.9, WHEEL_R = 3.25, SENSORS = [[5.6, 8.1], [-5.6, 8.1]];
+function edgeHits(){
+  const c = Math.cos(rover.h), s = Math.sin(rover.h);
+  return SENSORS.map(([sx, sz])=>{ const wx = rover.x + sx*c + sz*s, wz = rover.z - sx*s + sz*c; return Math.abs(wx) > DESK.x || Math.abs(wz) > DESK.z; });
+}
+let last = performance.now(), prevPose = '';
+function tick(now){
+  const dt = Math.min(0.05, (now-last)/1000); last = now;
+  if (demo && !assembly && !isolated) runDemo(dt);
+  const hits = active.has('cliff') ? edgeHits() : [false, false], edge = hits[0] || hits[1];
+  let v = cmdV; const w = cmdW;
+  if (edge && v > 0) v = 0;   // firmware rule: no forward motion while an edge sensor sees no desk
+  const st = $('#status'); st.classList.toggle('edge', edge);
+  st.innerHTML = edge ? `Edge sensors: <b>EDGE ${hits[0]&&hits[1]?'both':hits[0]?'left':'right'} · forward blocked</b>` : `Edge sensors: <b>desk OK</b>${demo?` · task: <b>${phase}</b>`:''}`;
+  const px = rover.x, pz = rover.z;
+  rover.h += w*dt; rover.x += v*Math.sin(rover.h)*dt; rover.z += v*Math.cos(rover.h)*dt;
+  roverGroup.position.set(rover.x, 0, rover.z); roverGroup.rotation.y = rover.h;
+  wheels.forEach(({spin, side})=>{ spin.rotation.x += (v - side*w*TRACK/2)/WHEEL_R*dt; });
+  if (follow && (px !== rover.x || pz !== rover.z)){ const d = new THREE.Vector3(rover.x-px, 0, rover.z-pz); camera.position.add(d); controls.target.add(d); }
+  shoulderPivot.rotation.x = THREE.MathUtils.degToRad(shoulderDeg);
+  if (jawPivot) jawPivot.rotation.x = -THREE.MathUtils.degToRad(gripDeg);
+  exploded += (explodeTarget - exploded) * Math.min(1, dt*6);
+  for (const id in groups){ const g = groups[id]; g.position.copy(g.userData.home).addScaledVector(g.userData.ex, exploded); }
+  shoulderPivot.position.y = 7.45 + 3*exploded;
+  const pose = `${shoulderDeg.toFixed(1)}|${gripDeg.toFixed(1)}|${exploded.toFixed(3)}`;
+  if (pose !== prevPose){ prevPose = pose; wiresDirty = true; }
+  if (wiresDirty){ wiresDirty = false; rebuildWires(); }
+  controls.update(); renderer.render(scene, camera); updateTags(); placeDims();
+  requestAnimationFrame(tick);
+}
+resetCam(); setArm(-10); setGrip(0); applyTheme(); syncVisibility(); renderAll(); resize(); requestAnimationFrame(tick);
+})();
+</script>
+
+</body></html>
