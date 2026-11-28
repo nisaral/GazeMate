@@ -133,21 +133,21 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var
 <div class="wrap">
   <header class="titleblock">
     <div>
-      <div class="eyebrow">Drawing GM-003 · 8-servo desk quadruped · built from the EB-KIT-085 kit</div>
+      <div class="eyebrow">Drawing GM-004 · 4-servo desk biped · built from the EB-KIT-085 kit</div>
       <h1>GazeMate Blueprint</h1>
-      <p class="lede">GazeMate is now a small four-legged walker. It has 8 SG90 servos (2 from the kit, 6 bought), a camera head made from the kit bracket, and a distance sensor that watches for the table edge. The world model learns how this wobbly robot actually walks, and it learns to stop <em>before</em> the edge instead of relying on the last-moment reflex. About ₹1,270 of extra parts. Click any part to inspect, measure or remove it, follow the assembly guide, or watch it patrol the desk.</p>
+      <p class="lede">GazeMate is now a small two-legged walker. It has 4 SG90 servos (2 from the kit, 2 bought). Each leg has a hip that twists the leg and an ankle that tilts the body onto one foot. A camera head made from the kit bracket and a distance sensor watch for the table edge. The world model learns when this wobbly robot can safely lift a foot, and it learns to stop <em>before</em> the edge instead of relying on the last-moment reflex. About ₹1,000 of extra parts, and no soldering if you buy pre-soldered boards. Click any part to inspect, measure or remove it, follow the assembly guide, or watch it patrol the desk.</p>
     </div>
     <div class="tb-cells">
       <div><span class="eyebrow">Scale</span><b>1 grid = 1 cm</b></div>
-      <div><span class="eyebrow">Actuators</span><b>8 servos · 4 legs</b></div>
-      <div><span class="eyebrow">Rev</span><b>v3.0 walker</b></div>
+      <div><span class="eyebrow">Actuators</span><b>4 servos · 2 legs</b></div>
+      <div><span class="eyebrow">Rev</span><b>v3.1 biped</b></div>
       <div><span class="eyebrow">Author</span><b>K. Nisar</b></div>
     </div>
   </header>
 
   <div class="stage">
     <div class="viewport" id="vp">
-      <div id="three" aria-label="3D model of the GazeMate quadruped"></div>
+      <div id="three" aria-label="3D model of the GazeMate biped"></div>
       <div id="tags"></div>
       <div class="toolbar">
         <button id="demo" aria-pressed="true" title="Walk around the desk, stop before edges, turn away">Patrol demo</button>
@@ -171,7 +171,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var
     <aside class="panel">
       <section class="insp" id="insp"></section>
       <section>
-        <div class="libhead"><h2>Parts library</h2><button id="resetParts" title="Restore the v3.0 walker parts list">Reset to v3.0</button></div>
+        <div class="libhead"><h2>Parts library</h2><button id="resetParts" title="Restore the v3.1 biped parts list">Reset to v3.1</button></div>
         <ul class="lib" id="lib"></ul>
       </section>
     </aside>
@@ -182,7 +182,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var
       <div>
         <div class="eyebrow">Software ↔ hardware</div>
         <h2>How the code connects to the robot</h2>
-        <p>The ESP32-CAM streams video and runs a small gait engine. The laptop sends high-level commands (walk speed, turn), and the robot turns them into leg motion. Two safety reflexes run on the robot itself: an edge stop from the distance sensor and a fall stop from the IMU. The world model's job is to make those reflexes unnecessary. Dashed boxes are not built yet.</p>
+        <p>The ESP32-CAM streams video and runs a small gait engine. The laptop sends high-level commands (walk speed, turn), and the robot turns them into a shift-and-twist gait. Two safety reflexes run on the robot itself: an edge stop from the distance sensor and a fall stop from the IMU. The world model's job is to make those reflexes unnecessary. Dashed boxes are not built yet.</p>
       </div>
       <div class="legend"><span><i></i>data</span><span><i class="cmd"></i>motor commands</span><span><i class="off"></i>offline training</span></div>
     </div>
@@ -212,74 +212,72 @@ const $ = s => document.querySelector(s);
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const store = {get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
                set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const KIT_PRICE = 1499, STORE_KEY = 'gm-parts-v30';
+const KIT_PRICE = 1499, STORE_KEY = 'gm-parts-v31';
 
 /* ---------------- parts ---------------- */
-const legSpecs = (side, chs) => [['Servos','hip (swings the leg forward/back) + knee (lifts the foot)'],['Signals',`PCA9685 ch${chs}`],['Lower leg','5 cm ice-cream stick, hot-glue blob foot with a rubber cap'],['Side', side]];
+const legSpecs = (side, chs) => [['Servos','hip (twists the leg about a vertical axis) + ankle (tilts the foot sideways)'],['Signals',`PCA9685 hip ch${chs[0]}, ankle ch${chs[1]}`],['Leg','4.5 cm ice-cream stick strut from the ankle horn up to the hip horn'],['Foot','3.2 × 5.6 cm: two glued ice-cream sticks + foam, rubber pads cut from an old eraser'],['Side', side]];
 const COMPONENTS = [
   {id:'esp32', name:'ESP32-CAM (AI-Thinker, OV2640)', short:'ESP32-CAM', cat:'kit', parent:'head', def:true,
    role:'The eye, the Wi-Fi link and the gait engine. It looks forward and 25° down, so it sees the desk ahead and the edge coming.',
-   specs:[['Camera','OV2640 at QVGA 320×240, ~10–20 fps over Wi-Fi'],['Pins used','GPIO14 = I²C SCL, GPIO15 = I²C SDA, plus 5V and GND'],['Runs','gait engine (turns walk/turn commands into 8 servo angles) + reflexes'],['Why I²C','the camera leaves almost no free pins, so one 2-wire bus drives everything']]},
-  {id:'legFL', name:'Front-left leg (the kit’s 2 SG90s)', short:'Leg FL', cat:'kit', parent:'rover', def:true,
-   role:'One of four identical 2-servo legs. This one uses the two SG90s from the kit.', specs:legSpecs('front left','0–1')},
-  {id:'legFR', name:'Front-right leg (2× SG90)', short:'Leg FR', cat:'buy', price:150, parent:'rover', def:true,
-   role:'A 2-servo leg: hip and knee SG90 plus a stick lower leg.', specs:legSpecs('front right','2–3')},
-  {id:'legBL', name:'Back-left leg (2× SG90)', short:'Leg BL', cat:'buy', price:150, parent:'rover', def:true,
-   role:'A 2-servo leg: hip and knee SG90 plus a stick lower leg.', specs:legSpecs('back left','4–5')},
-  {id:'legBR', name:'Back-right leg (2× SG90)', short:'Leg BR', cat:'buy', price:150, parent:'rover', def:true,
-   role:'A 2-servo leg: hip and knee SG90 plus a stick lower leg.', specs:legSpecs('back right','6–7'),
-   note:{good:true, t:'SG90s have backlash and wobble, and every leg is a little different. A hand-tuned gait drifts and slips. The world model learns how this robot really moves, which is the point of the project.'}},
-  {id:'body', name:'Foam-board body 9 × 11 cm', short:'Body', cat:'diy', price:60, parent:'rover', def:true,
-   role:'Two glued layers of 5 mm foam board, with a hip-servo slot cut at each corner.', specs:[['Size','9 × 11 cm'],['Weight target','whole robot under 200 g']]},
+   specs:[['Camera','OV2640 at QVGA 320×240, ~10–20 fps over Wi-Fi'],['Pins used','GPIO14 = I²C SCL, GPIO15 = I²C SDA, plus 5V and GND'],['Runs','gait engine (turns walk/turn commands into 4 servo angles) + reflexes'],['Sway','the body rolls ±15–18° every step, so frames are also tagged with the gait phase']]},
+  {id:'legL', name:'Left leg (the kit’s 2 SG90s)', short:'Left leg', cat:'kit', parent:'rover', def:true,
+   role:'One of two identical 2-servo legs. This one uses the two SG90s from the kit.', specs:legSpecs('left', [0,2])},
+  {id:'legR', name:'Right leg (2× SG90)', short:'Right leg', cat:'buy', price:150, parent:'rover', def:true,
+   role:'A 2-servo leg: hip and ankle SG90, a stick strut and a flat foot.', specs:legSpecs('right', [1,3]),
+   note:{good:true, t:'How it walks: both ankles tilt the robot onto one foot, the hips twist so the lifted foot swings forward, then it shifts onto that foot and repeats. Big flat feet keep it statically stable, so it can stop and stand at any moment. SG90 backlash makes the right tilt slightly different for every robot. Learning that tilt is the world model’s first job.'}},
+  {id:'body', name:'Foam-board hip box 7.6 × 5.4 cm', short:'Hip box', cat:'diy', price:50, parent:'rover', def:true,
+   role:'Bottom plate holds both hip servos shaft-down, top deck carries the electronics. Two layers of 5 mm foam board and hot glue.', specs:[['Size','7.6 × 5.4 × 3.4 cm'],['Hip spacing','5.2 cm between hip shafts'],['Weight target','whole robot ~150 g']]},
   {id:'pca', name:'PCA9685 16-channel PWM board', short:'PCA9685', cat:'buy', price:250, parent:'rover', def:true,
-   role:'The expansion bus. It drives all 8 leg servos from two ESP32 pins, with channels 8–15 free for a neck, a gripper or a laser.',
-   specs:[['Bus','I²C 0x40'],['Used','ch0–7 legs (hip, knee per leg)'],['Free','ch8–15'],['Servo power','V+ from the terminal, not from the ESP32']]},
+   role:'The expansion bus. It drives the 4 leg servos from two ESP32 pins, with 12 channels free for a neck, arms or a laser.',
+   specs:[['Bus','I²C 0x40'],['Used','ch0/1 hips (L, R), ch2/3 ankles (L, R)'],['Free','ch4–15'],['Servo power','V+ from the terminal, not from the ESP32'],['Soldering','buy the “soldered” version (Robocraze lists one at ~₹249) or solder the 6-pin header']]},
   {id:'imu', name:'MPU6050 IMU', short:'IMU', cat:'buy', price:150, parent:'rover', def:true,
-   role:'Measures body tilt and shake. The world model uses it to learn balance, and the firmware relaxes all servos if the robot tips past 35°.',
-   specs:[['Bus','I²C 0x68'],['Mount','flat, at the body centre'],['Fall reflex','tilt > 35° → servos go limp']]},
+   role:'Measures body roll. On a biped this is the key signal: it shows whether the weight is really over the stance foot before the other foot lifts. The firmware relaxes all servos if the robot tips past 35°.',
+   specs:[['Bus','I²C 0x68'],['Mount','flat on the top deck, arrow forward'],['Fall reflex','tilt > 35° → servos go limp'],['Soldering','pre-soldered versions exist (Zbotic), otherwise 4 header pins']]},
   {id:'tof', name:'VL53L0X distance sensor (edge reflex)', short:'Edge sensor', cat:'buy', price:200, parent:'rover', def:true,
    role:'Looks 45° down and ahead at the desk. When the reading suddenly jumps, the floor is gone and the gait freezes. This is the last-moment backup.',
-   specs:[['Bus','I²C 0x29'],['Sees','desk ~13 cm ahead of the body centre'],['Reflex','distance jump > 4 cm → stop forward gait']],
-   note:{t:'Test it by hand first: hold the robot at the desk edge and check the legs freeze. The robot is too tall for IR edge sensors, which only work within ~2 cm.'}},
+   specs:[['Bus','I²C 0x29'],['Sees','desk ~10 cm ahead of the hips'],['Reflex','distance jump > 4 cm → stop forward gait'],['Soldering','check the listing: many ship with loose header pins']],
+   note:{t:'Test it by hand first: hold the robot at the desk edge and check the legs freeze. IR edge sensors (TCRT5000) only work within ~2 cm, and the body rocks too much for them.'}},
   {id:'bracket', name:'Kit U-bracket (neck)', short:'Neck bracket', cat:'kit', parent:'rover', def:true,
-   role:'The kit’s pan-tilt bracket stands at the front as a fixed neck. A neck servo can be added later.', specs:[['Tilt','camera fixed 25° down']]},
+   role:'The kit’s pan-tilt bracket stands on the top deck as a fixed neck. A neck servo can be added later.', specs:[['Tilt','camera fixed 25° down']]},
   {id:'plate', name:'Kit camera plate (head)', short:'Head plate', cat:'kit', parent:'head', def:true,
    role:'Holds the ESP32-CAM on the neck.', specs:[['Fixing','M2 screws or foam tape']]},
   {id:'terminal', name:'DC screw terminal (from kit)', short:'Power terminal', cat:'kit', parent:'rover', def:true,
-   role:'The power hub. The tether lands here and everything takes +5 V and GND from it.', specs:[['+','PCA9685 V+, ESP32 5V'],['−','every GND (common ground)']]},
+   role:'The power hub. The tether lands here, screwed down, with no soldering.', specs:[['+','to the breadboard + rail'],['−','to the breadboard − rail (common ground)']]},
+  {id:'breadboard', name:'Mini breadboard (170 points)', short:'Mini breadboard', cat:'buy', price:40, parent:'rover', def:true,
+   role:'The no-solder junction box. The I²C bus and the 5 V / GND lines are split here with jumpers instead of soldered splices.', specs:[['Size','4.6 × 3.4 cm, sticky back'],['Rails','I²C SDA, I²C SCL, 3.3 V, 5 V, GND']]},
   {id:'caps', name:'2× 1000 µF capacitors', short:'2× 1000 µF', cat:'buy', price:30, parent:'rover', def:true,
-   role:'Absorb the current spikes when several servos move at once, so the ESP32 doesn’t reset.', specs:[['Rating','≥10 V'],['Polarity','stripe to −']]},
+   role:'Absorb the current spikes when the servos move, so the ESP32 doesn’t reset.', specs:[['Rating','≥10 V'],['Polarity','stripe to −'],['Fixing','legs straight into the breadboard rails']]},
   {id:'tether', name:'2 m power tether to a phone charger', short:'Tether', cat:'buy', price:50, parent:'rover', def:true,
-   role:'Training power. Thin 2-core wire from your phone charger hangs from above. No battery weight and no charging breaks while the robot learns.',
-   specs:[['Charger','one you own, 5 V 2 A+ (the kit’s 1 A adapter is too weak for 8 servos)'],['Gait','creep gait moves one leg at a time, so peak current stays ~1 A'],['Cable','2-core, 0.5 mm², hung loosely from a shelf or lamp']]},
+   role:'Training power. Thin 2-core wire from your phone charger, hung from above so it never pulls the robot sideways. No battery weight high up on a robot that balances.',
+   specs:[['Charger','one you own, 5 V 2 A+'],['Peak current','~1–1.5 A (2 ankles holding + 1 hip moving + Wi-Fi)'],['Cable','2-core, 0.5 mm², hung loosely from a shelf or lamp']]},
   {id:'charger', name:'Phone charger 5 V 2 A+ (you own)', short:'Charger', cat:'own', price:0, parent:'bench', def:true,
-   role:'Powers the robot through the tether.', specs:[['Need','2 A or more; 3 A allows faster trot gaits']]},
-  {id:'jumpers', name:'Jumper wire pack (M-F, F-F)', short:'Jumpers', cat:'buy', price:80, parent:null, def:true,
-   role:'I²C and power leads. Servo leads plug straight into the PCA9685.', specs:[['Need','~10 leads']]},
+   role:'Powers the robot through the tether.', specs:[['Need','2 A or more']]},
+  {id:'jumpers', name:'Jumper wire pack (M-M, M-F, F-F)', short:'Jumpers', cat:'buy', price:80, parent:null, def:true,
+   role:'I²C and power leads. Servo leads plug straight into the PCA9685.', specs:[['Need','~12 leads']]},
   {id:'cp2102', name:'CP2102 USB programmer', short:'CP2102', cat:'kit', parent:'bench', def:true,
    role:'Flashes firmware from the laptop.', specs:[['Wiring','TX→U0R, RX→U0T, GND, 5V; IO0 to GND to flash']]},
   {id:'adapter1A', name:'5 V 1 A adapter (from kit)', short:'Kit adapter', cat:'kit', parent:'bench', def:false,
-   role:'Too weak for 8 servos. Use it only to bench-test the ESP32 and camera.', specs:[['Limit','~1 A']]},
-  {id:'battery', name:'2× 18650 cells + holder + 5 V 3 A buck', short:'Battery', cat:'opt', price:450, parent:'rover', def:false,
-   role:'Upgrade: cuts the tether once the gait is learned. It adds ~100 g, so retrain or fine-tune the world model after fitting it.', specs:[['Runtime','~1 h walking'],['Charge','2S charger/BMS board']]},
+   role:'Too weak when servos and Wi-Fi peak together. Use it only to bench-test the ESP32 and camera.', specs:[['Limit','~1 A']]},
+  {id:'battery', name:'2S 18650 pack + 5 V 3 A buck (low on the hips)', short:'Battery', cat:'opt', price:450, parent:'rover', def:false,
+   role:'Upgrade: cuts the tether once the gait is learned. It adds ~100 g, which is a lot for a 150 g biped, so mount it low and fine-tune the world model after fitting it.', specs:[['Runtime','~1 h walking'],['Charge','2S charger/BMS board']]},
   {id:'neck', name:'Neck servo (SG90)', short:'Neck servo', cat:'opt', price:70, parent:'rover', def:false,
    role:'Upgrade: nods the head to look further ahead or down at its feet.', specs:[['Signal','PCA9685 ch8']]},
   {id:'laser', name:'1 mW laser pointer + 2N2222', short:'Laser', cat:'opt', price:90, parent:'head', def:false,
-   role:'Upgrade: points at objects it finds.', specs:[['Signal','PCA9685 ch9 via transistor'],['Class','2 (≤1 mW) only']]},
+   role:'Upgrade: points at objects it finds.', specs:[['Signal','PCA9685 ch9 via transistor'],['Class','2 (≤1 mW) only'],['Soldering','the transistor needs 3 joints, or use a breadboard']]},
   {id:'phonecam', name:'Old phone as overhead camera', short:'Overhead phone', cat:'own', price:0, parent:'bench', def:false,
    role:'Upgrade at ₹0: a whole-desk view measures walking speed, drift and edge distance automatically, which serves as the reward signal for learning.', specs:[['App','any “IP Webcam” app'],['Mount','about 45 cm above the desk']]},
 ];
 const BYID = Object.fromEntries(COMPONENTS.map(c=>[c.id,c]));
 const ITEMNO = Object.fromEntries(COMPONENTS.map((c,i)=>[c.id,i+1]));
-const LEGS = ['legFL','legFR','legBL','legBR'];
+const LEGS = ['legL','legR'];
 
 /* ---------------- software map ---------------- */
 const NODES = [
   {id:'cam', col:0, y:40, t:'OV2640 camera', s:'25° down, sees the edge', hw:['esp32'], d:'Streams 320×240 frames. The tilted view shows the desk 10–40 cm ahead, so the edge is visible long before the robot reaches it.'},
-  {id:'fw', col:0, y:125, t:'Walker firmware', s:'gait engine + reflexes', hw:['esp32','pca'], planned:true, badge:'to write', d:'Turns /walk?v=&w= into 8 servo angles with a creep gait (one leg at a time). It runs the edge and fall reflexes and holds still if no command arrives for 0.5 s.'},
-  {id:'legs', col:0, y:210, t:'4 legs · 8 servos', s:'PCA9685 ch0–7', hw:['legFL','legFR','legBL','legBR','pca'], d:'Hip and knee SG90 per leg. Spare PCA channels take a neck, a gripper or a laser.'},
+  {id:'fw', col:0, y:125, t:'Walker firmware', s:'gait engine + reflexes', hw:['esp32','pca'], planned:true, badge:'to write', d:'Turns /walk?v=&w= into 4 servo angles with a shift-and-twist gait: two ankle oscillators tilt the weight onto one foot, two hip oscillators 90° later swing the lifted foot. It runs the edge and fall reflexes and holds still, standing on both feet, if no command arrives for 0.5 s.'},
+  {id:'legs', col:0, y:210, t:'2 legs · 4 servos', s:'PCA9685 ch0–3', hw:['legL','legR','pca'], d:'Hip (twist) and ankle (tilt) SG90 per leg. 12 spare PCA channels take a neck, arms or a laser.'},
   {id:'edge', col:0, y:295, t:'Edge reflex', s:'VL53L0X, 45° down', hw:['tof'], d:'Last-moment safety. A sudden jump in distance means no desk, and forward gait freezes. It never depends on Wi-Fi.'},
-  {id:'imu', col:0, y:380, t:'Balance + fall reflex', s:'MPU6050 tilt', hw:['imu'], d:'Tilt and shake go to the world model. The robot goes limp if it tips past 35°, to save the servos.'},
+  {id:'imu', col:0, y:380, t:'Balance + fall reflex', s:'MPU6050 roll', hw:['imu'], d:'Body roll tells the world model whether the weight is really over the stance foot. The robot goes limp if it tips past 35°, to save the servos.'},
   {id:'stream', col:1, y:60, t:'Video + sensors', s:':81 stream · /state', hw:['esp32'], d:'Frames plus IMU, distance and servo targets, about 15 times a second.'},
   {id:'api', col:1, y:240, t:'Control API', s:':80 /walk /pose /state', hw:['esp32'], d:'High-level commands: walk speed, turn rate, body height. The same pattern as the current /servo API, so mock_robot.py and the ROS bridge carry over.'},
   {id:'det', col:2, y:30, t:'Scene cues', s:'desk vs drop, objects', hw:[], d:'Segments desk surface from the drop beyond it, and later finds objects to walk to.'},
@@ -287,12 +285,12 @@ const NODES = [
   {id:'over', col:2, y:205, t:'Overhead phone cam', s:'measures speed + drift', hw:['phonecam'], planned:true, d:'Optional free upgrade. It measures how far and how straight the robot walked, which becomes the training reward with no human scoring.'},
   {id:'ros', col:2, y:310, t:'ROS 2 bridge', s:'cmd_vel · imu · range', hw:['esp32'], d:'Standard ROS messages: Twist for walking, Imu, Range for the edge sensor.'},
   {id:'face', col:2, y:395, t:'Browser face', s:'face_server.py :8090', hw:[], d:'Animated eyes on a phone: walking, careful, stopped at the edge.'},
-  {id:'cpg', col:3, y:30, t:'Scripted creep gait', s:'hand-tuned baseline', hw:[], badge:'baseline', d:'Fixed leg rhythm. It walks, but drifts sideways and only stops at the reflex. This is what the learned models must beat.'},
+  {id:'cpg', col:3, y:30, t:'Scripted oscillator gait', s:'hand-tuned baseline', hw:[], badge:'baseline', d:'Four sine waves with fixed amplitudes, like the classic Otto-style bipeds. It walks, but drifts, tips over when the tilt is mistuned, and only stops at the reflex. This is what the learned models must beat.'},
   {id:'ppo', col:3, y:115, t:'PPO policy', s:'model-free, trained in sim', hw:[], d:'Learns gait corrections in simulation. It reacts to what it sees now, with no imagination.'},
-  {id:'wm', col:3, y:205, t:'World model (RSSM)', s:'how this robot walks', hw:[], badge:'core', planned:true, d:'Predicts the next frame, tilt and distance from commands. It learns slip, drift and wobble, and imagines the edge before the reflex sees it. The pipeline is being validated on the head task first.'},
-  {id:'plan', col:3, y:290, t:'CEM planner', s:'imagines falls safely', hw:[], planned:true, d:'Tries 1000 command sequences in imagination and rejects any where the robot falls off or tips over. It executes the best safe first step.'},
-  {id:'ac', col:3, y:375, t:'Dream actor-critic', s:'learns gait in imagination', hw:[], planned:true, d:'Dreamer-style: practises walking inside the world model, so the real robot is only used to collect data. DayDreamer showed a real quadruped learning to walk in about 1 hour this way.'},
-  {id:'twin', col:4, y:30, t:'MuJoCo walker twin', s:'8 servos, desk, edge', hw:['legFL','legFR','legBL','legBR','body'], planned:true, badge:'next', d:'A digital copy with servo lag, backlash and foot slip, so training can start before any part arrives.'},
+  {id:'wm', col:3, y:205, t:'World model (RSSM)', s:'how this robot walks', hw:[], badge:'core', planned:true, d:'Predicts the next frame, body roll and distance from commands. It learns how far this robot must tilt before a foot can lift, how it drifts, and when it is about to tip, and it imagines the edge before the reflex sees it. The pipeline is being validated on the head task first.'},
+  {id:'plan', col:3, y:290, t:'CEM planner', s:'imagines falls safely', hw:[], planned:true, d:'Tries 1000 command sequences in imagination and rejects any where the robot walks off the desk or tips over sideways. It executes the best safe first step.'},
+  {id:'ac', col:3, y:375, t:'Dream actor-critic', s:'learns gait in imagination', hw:[], planned:true, d:'Dreamer-style: practises walking inside the world model, so the real robot is only used to collect data. DayDreamer showed a real quadruped learning to walk in about 1 hour this way. No one has published this on a ₹70-servo biped.'},
+  {id:'twin', col:4, y:30, t:'MuJoCo biped twin', s:'4 servos, desk, edge', hw:['legL','legR','body'], planned:true, badge:'next', d:'A digital copy with servo lag, backlash, foot slip and the real foot size, so training (and tipping over) can start before any part arrives.'},
   {id:'env', col:4, y:115, t:'Gym tasks', s:'walk · stop · patrol · go-to', hw:[], planned:true, d:'Walk straight, stop before the edge with no reflex triggers, patrol the desk, walk to an object. The real robot gets calibrated values from from_params().'},
   {id:'train', col:4, y:205, t:'Training on Colab', s:'PPO · world model', hw:[], d:'The same Colab CLI pipeline already used for the head task.'},
   {id:'collect', col:4, y:290, t:'Data collection', s:'sim + tethered real runs', hw:[], d:'Logs (frames, IMU, distance, commands). Tethered real runs fine-tune the world model on the actual robot.'},
@@ -311,26 +309,26 @@ COMPONENTS.forEach(c=>c.sw = NODES.filter(n=>n.hw.includes(c.id)).map(n=>n.id));
 /* ---------------- assembly guide ---------------- */
 const STEPS = [
   {t:'Bench-test the kit first', add:['cp2102'], w:'none', x:'Build the kit as its normal pan-tilt head (<code>docs/build_hardware.md</code>), flash it, and check the video and both servos. This proves the camera, Wi-Fi and the two kit servos before anything is cut.'},
-  {t:'Centre all 8 servos', add:['pca'], w:'none', x:'Plug all 8 SG90s into the PCA9685 and run the centring sketch so every servo sits at 90°. <b>Do this before fitting any horn</b>, otherwise the legs end up at random angles.'},
-  {t:'Body', add:['body'], w:'none', x:'Cut two 9 × 11 cm pieces of 5 mm foam board and glue them together. Cut a servo-sized slot at each corner, angled 45° outward.'},
-  {t:'Front legs', add:['legFL','legFR'], w:'none', x:'Push a hip servo into each front slot, shaft down. Fix a horn to the hip shaft and glue the knee servo onto it, pointing outward. Glue a 5 cm stick to the knee horn, pointing straight down, with a hot-glue blob and a rubber cap as the foot. The kit’s two servos make the front-left leg.'},
-  {t:'Back legs', add:['legBL','legBR'], w:'none', x:'Repeat for the back corners. Stand the robot up: all four feet should touch the desk with the body level. Re-seat horns one spline over to fix small differences.'},
-  {t:'Electronics deck', add:['imu'], w:'none', x:'Stick the PCA9685 on the top centre and the MPU6050 flat at the very centre of the body, with its arrow pointing forward. The world model relies on its orientation.'},
-  {t:'Neck and camera', add:['bracket','plate','esp32'], w:'none', x:'Glue the kit U-bracket at the front. Fix the camera plate in it, tilted 25° down, and mount the ESP32-CAM, lens forward.'},
-  {t:'Edge sensor', add:['tof'], w:'none', x:'Mount the VL53L0X at the front edge of the body, angled 45° down, so it sees the desk about 13 cm ahead of the body centre.'},
-  {t:'Power: terminal, capacitors, tether', add:['terminal','caps','tether','charger'], w:'none', x:'Fix the screw terminal at the back. Put both capacitors across it, <b>with the stripe to −</b>. Screw in the 2 m tether and hang it loosely from above so it never drags the robot.'},
-  {t:'Wiring', add:['jumpers'], w:'sig', x:'I²C: <code>GPIO14</code> → SCL and <code>GPIO15</code> → SDA on the PCA9685, MPU6050 and VL53L0X (all on one bus). Leg servos plug into the PCA9685: FL ch0/1, FR ch2/3, BL ch4/5, BR ch6/7 (hip, knee).'},
-  {t:'Power wiring', add:[], w:'all', x:'Terminal + goes to PCA9685 <code>V+</code> and ESP32 <code>5V</code>. Terminal − goes to every GND. The sensor boards take power from the ESP32’s 3.3 V pin.'},
-  {t:'First steps', add:[], w:'all', x:'Hold the robot in the air and run the gait test until the legs move in the right order. Then let it walk on the floor. Then test the edge reflex by hand at the desk edge. Only then let it walk on the desk.'},
+  {t:'Centre all 4 servos', add:['pca'], w:'none', x:'Plug the 4 SG90s into PCA9685 ch0–3 and run the centring sketch so every servo sits at 90°. <b>Do this before fitting any horn</b>, otherwise the legs end up twisted. No soldering if you bought the pre-soldered PCA9685.'},
+  {t:'Hip box', add:['body'], w:'none', x:'Cut a 7.6 × 5.4 cm bottom plate and top deck from 5 mm foam board. Cut two servo slots in the bottom plate, 5.2 cm apart centre to centre. Push both hip servos in <b>shaft down</b> and glue the back wall between the plates.'},
+  {t:'Feet', add:['legL'], w:'none', x:'Glue two ice-cream sticks side by side with a foam layer to make a 3.2 × 5.6 cm foot, and stick eraser rubber pads under it. Glue an ankle servo flat on top, near the inner edge, with its shaft pointing <b>forward</b> so it tilts sideways.'},
+  {t:'Legs', add:['legR'], w:'none', x:'Screw a horn onto each ankle shaft and glue a 4.5 cm stick to it, pointing straight up. Screw the top of the stick to the hip horn. Stand it up: both feet flat, hips level, feet parallel. Re-seat a horn one spline over to fix small errors.'},
+  {t:'Electronics deck', add:['imu','breadboard'], w:'none', x:'Glue the top deck on. Stick the PCA9685 across the back, the MPU6050 flat at the front right with its arrow pointing forward, and the mini breadboard under the deck at the back. Keep the heavy parts low and centred: a biped tips easily.'},
+  {t:'Neck and camera', add:['bracket','plate','esp32'], w:'none', x:'Glue the kit U-bracket at the front of the deck. Fix the camera plate in it, tilted 25° down, and mount the ESP32-CAM, lens forward.'},
+  {t:'Edge sensor', add:['tof'], w:'none', x:'Mount the VL53L0X under the front of the hip box, angled 45° down, so it sees the desk about 10 cm ahead of the hips.'},
+  {t:'Power: terminal, capacitors, tether', add:['terminal','caps','tether','charger'], w:'none', x:'Fix the screw terminal on the deck. Screw in the tether and run two jumpers to the breadboard rails. Push both capacitors into the rails, <b>stripe to −</b>. Hang the tether from above so it can’t pull the robot sideways.'},
+  {t:'Wiring (no soldering)', add:['jumpers'], w:'sig', x:'I²C: <code>GPIO14</code> → SCL rail and <code>GPIO15</code> → SDA rail on the breadboard, then one jumper from each rail to the PCA9685, MPU6050 and VL53L0X. Servos plug into the PCA9685: hips ch0 (L) / ch1 (R), ankles ch2 (L) / ch3 (R).'},
+  {t:'Power wiring', add:[], w:'all', x:'Breadboard 5 V rail goes to PCA9685 <code>V+</code> and ESP32 <code>5V</code>. The GND rail goes to every GND. The sensor boards take power from the ESP32’s 3.3 V pin via the 3.3 V rail.'},
+  {t:'First steps', add:[], w:'all', x:'Hold it in the air and check the ankles tilt the same way and the hips swing the lifted foot forward. Tune the tilt on the floor until one foot clearly lifts without tipping. Test both reflexes by hand. Only then let it walk on the desk.'},
 ];
 
 /* ---------------- state ---------------- */
 let active = new Set(store.get(STORE_KEY, COMPONENTS.filter(c=>c.def).map(c=>c.id)));
 let selected = null, exploded = 0, explodeTarget = 0, blueprint = false, demo = true, follow = true, wmOn = true;
 let assembly = false, step = 0, isolated = null, hl = new Set(), shown = new Set(active), savedView = null;
-let cmdV = 0, cmdW = 0, gaitPhase = 0, phase = 'walk', phaseT = 0, turnDir = 1, turnDur = 2, stuckT = 0, fallT = 0;
+let cmdV = 0, cmdW = 0, gaitPhase = 0, roll = 0, phase = 'walk', phaseT = 0, turnDir = 1, turnDur = 2, stuckT = 0, fallT = 0;
 const rover = {x:-6, z:-6, h:0.5};
-const MAXV = 3.0, MAXW = 0.45;   // cm/s, rad/s: an SG90 creep gait is slow
+const MAXV = 2.0, MAXW = 0.3;   // cm/s, rad/s: a 4-servo shift-and-twist biped is slow (Otto-class robots manage ~1-2 cm/s)
 
 /* ---------------- scene ---------------- */
 const host = $('#three');
@@ -341,7 +339,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(36, 1, 0.5, 400);
 const controls = new THREE.OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.minDistance = 10; controls.maxDistance = 160;
-function resetCam(){ camera.position.set(rover.x+30, 26, rover.z+34); controls.target.set(rover.x, 5, rover.z); controls.update(); }
+function resetCam(){ camera.position.set(rover.x+26, 24, rover.z+30); controls.target.set(rover.x, 6.5, rover.z); controls.update(); }
 scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 0.9));
 const sun = new THREE.DirectionalLight(0xffffff, 0.7); sun.position.set(20, 40, 25); scene.add(sun);
 
@@ -354,9 +352,12 @@ let grid;
 
 const allMeshes = [], groups = {}, anchors = {}, legRigs = [];
 const roverGroup = new THREE.Group(); scene.add(roverGroup);
-const headPivot = new THREE.Group(); headPivot.position.set(0, 10.45, 4.0); headPivot.rotation.x = 25*Math.PI/180; roverGroup.add(headPivot);
+/* everything above the feet rolls together when both ankles tilt; the stance foot stays flat on the desk */
+const upper = new THREE.Group(); roverGroup.add(upper);
+const TRACK = 2.6, ANKLE_Y = 1.0, HIP_Y = 5.75, DECK_Y = 8.95, HEAD_Z = 1.6, HEAD_Y = DECK_Y + 2.52;
+const headPivot = new THREE.Group(); headPivot.position.set(0, HEAD_Y, HEAD_Z); headPivot.rotation.x = 25*Math.PI/180; upper.add(headPivot);
 const benchGroup = new THREE.Group(); scene.add(benchGroup);
-const PARENT = {rover:roverGroup, head:headPivot, bench:benchGroup};
+const PARENT = {rover:upper, head:headPivot, bench:benchGroup};
 
 function part(g, geo, color, x, y, z, rot){
   const mat = new THREE.MeshStandardMaterial({color, roughness:.65, metalness:.08, transparent:true});
@@ -370,32 +371,36 @@ const B = (w,h,d)=>new THREE.BoxGeometry(w,h,d);
 const Cy = (r,h,s=24)=>new THREE.CylinderGeometry(r,r,h,s);
 function anchor(g, id, name, x, y, z){ const o = new THREE.Object3D(); o.position.set(x,y,z); g.add(o); anchors[id+'.'+name] = o; }
 
-/* one 2-DOF leg: hip servo in the body corner (yaw), knee servo on the hip horn (lift), 5 cm stick with a foot */
-const PHASE_OFF = {legFL:0, legBR:0.25, legFR:0.5, legBL:0.75};   // creep order: one leg in the air at a time
-function buildLeg(id, sx, sz){
+/* one 2-DOF leg: hip servo shaft-down in the hip box (twists the leg), stick strut, ankle servo lying on a flat foot (tilts sideways) */
+function buildLeg(id, sx){
   return g => {
-    part(g, B(1.3,2.3,2.3), 0x2c6fd6, 0, 6.2, 0, [0, Math.atan2(sx, sz), 0]);      // hip servo in the corner slot
-    const hip = new THREE.Group(); hip.position.set(0, 5.0, 0); g.add(hip);
-    const base = Math.atan2(sx, sz);
-    part(hip, B(0.6,0.2,1.4), 0xf0f0f0, 0, 0.0, 0.7);                              // horn link
-    part(hip, B(2.27,1.22,2.25), 0x2c6fd6, 0, 0, 1.9);                             // knee servo
-    const knee = new THREE.Group(); knee.position.set(0, 0, 3.0); hip.add(knee);
-    part(knee, B(0.9,4.6,0.9), 0xd9b98a, 0, -2.3, 0);                              // stick lower leg
-    part(knee, new THREE.SphereGeometry(0.45,12,10), 0x2a2a2a, 0, -4.55, 0);        // rubber foot
-    anchor(g, id, 'sig', -sx*0.9, 7.95, -sz*0.9);
-    legRigs.push({id, hip, knee, base, sx, sz, off:PHASE_OFF[id], sw:0, lift:0});
+    part(g, B(1.22,2.25,2.27), 0x2c6fd6, 0, 7.33, -0.55);                         // hip servo, shaft down through the bottom plate
+    part(g, B(1.22,0.25,3.2), 0x2c6fd6, 0, 8.0, -0.55);                           // its mounting tabs
+    const hip = new THREE.Group(); hip.position.set(0, HIP_Y, 0); g.add(hip);
+    part(hip, B(0.5,0.2,1.6), 0xf0f0f0, 0, 0, 0.45);                              // hip horn
+    part(hip, B(1.0,4.6,0.25), 0xd9b98a, 0, -2.4, 1.15);                           // 4.5 cm ice-cream-stick strut
+    part(hip, B(0.5,1.5,0.2), 0xf0f0f0, 0, ANKLE_Y-HIP_Y+0.55, 0.95);             // ankle horn (turns with the strut)
+    const ankle = new THREE.Group(); ankle.position.set(0, ANKLE_Y-HIP_Y, 0); hip.add(ankle);
+    part(ankle, B(2.27,1.22,2.25), 0x2c6fd6, -sx*0.55, 0, -0.4);                  // ankle servo, shaft pointing forward
+    part(ankle, B(3.2,0.4,5.6), 0xd9b98a, 0, -0.68, 0.2);                          // foot: sticks + foam
+    part(ankle, B(3.0,0.12,1.3), 0x2a2a2a, 0, -0.94, 2.2);                         // rubber pads
+    part(ankle, B(3.0,0.12,1.3), 0x2a2a2a, 0, -0.94, -1.8);
+    anchor(g, id, 'hip', sx*1.3, 8.3, -0.9); anchor(g, id, 'ank', sx*1.3, 7.1, 0.5);
+    legRigs.push({id, hip, ankle, sx, yaw:0});
   };
 }
 const BUILD = {
-  legFL: buildLeg('legFL', 1, 1), legFR: buildLeg('legFR', -1, 1), legBL: buildLeg('legBL', 1, -1), legBR: buildLeg('legBR', -1, -1),
-  body(g){ part(g, B(9,0.5,11), 0xe8e2d0, 0, 7.6, 0); },
-  pca(g){ part(g, B(2.5,0.16,6.2), 0x1f4fa8, 0,0,0); for (let i=0;i<8;i++) part(g, B(0.25,0.6,0.25), 0x111111, 0.9, 0.38, 2.6-i*0.7);
-    anchor(g,'pca','i2c', -1.0, 0.3, -2.6); anchor(g,'pca','ch01', 0.9, 0.7, 2.6); anchor(g,'pca','ch23', 0.9, 0.7, 1.2); anchor(g,'pca','ch45', 0.9, 0.7, -0.2); anchor(g,'pca','ch67', 0.9, 0.7, -1.6);
-    anchor(g,'pca','ch8', -0.9, 0.7, 2.4); anchor(g,'pca','ch9', -0.9, 0.7, 1.7); anchor(g,'pca','vplus', -1.0, 0.3, 2.9); anchor(g,'pca','gnd', -1.0, 0.3, 2.0); },
+  legL: buildLeg('legL', 1), legR: buildLeg('legR', -1),
+  body(g){ const c = 0xe8e2d0; part(g, B(7.6,0.4,5.4), c, 0, 6.0, 0); part(g, B(7.6,0.4,5.4), c, 0, DECK_Y-0.2, 0); part(g, B(7.6,2.35,0.4), c, 0, 7.375, -2.5); },
+  pca(g){ part(g, B(6.2,0.16,2.5), 0x1f4fa8, 0,0,0); for (let i=0;i<8;i++) part(g, B(0.25,0.6,0.25), 0x111111, -2.6+i*0.7, 0.38, 0.9);
+    anchor(g,'pca','i2c', 3.0, 0.3, 0); anchor(g,'pca','vplus', -3.0, 0.3, 0.4); anchor(g,'pca','gnd', -3.0, 0.3, -0.4);
+    ['ch0','ch1','ch2','ch3'].forEach((n,i)=>anchor(g,'pca',n, -2.6+i*0.7, 0.7, 0.9)); anchor(g,'pca','ch8', 1.2, 0.7, 0.9); anchor(g,'pca','ch9', 1.9, 0.7, 0.9); },
   imu(g){ part(g, B(1.6,0.16,2.0), 0x1f4fa8, 0,0,0); part(g, B(0.5,0.1,0.5), 0x111111, 0,0.12,0); anchor(g,'imu','i2c', 0, 0.3, -0.9); },
   tof(g){ const s = new THREE.Group(); s.rotation.x = Math.PI/4; g.add(s); part(s, B(1.3,0.15,1.8), 0x5a3fa0, 0,0,0); part(s, B(0.5,0.3,0.3), 0x111111, 0,-0.2,0.5);
     anchor(g,'tof','i2c', 0.4, 0.6, -0.4); },
-  bracket(g){ const c = 0xc9d1da; part(g, B(3.6,0.15,2.2), c, 0, 7.93, 0); part(g, B(0.15,3.0,2.2), c, 1.8, 9.45, 0); part(g, B(0.15,3.0,2.2), c, -1.8, 9.45, 0); },
+  breadboard(g){ part(g, B(4.6,3.4,0.85), 0xf3f3ee, 0,0,0); for (let i=0;i<5;i++) part(g, B(4.2,0.08,0.05), 0x9aa3ad, 0, 1.2-i*0.6, -0.44);
+    anchor(g,'breadboard','i2c', -1.5, 1.0, -0.5); anchor(g,'breadboard','plus', 1.5, 1.0, -0.5); anchor(g,'breadboard','minus', 1.5, 0.3, -0.5); },
+  bracket(g){ const c = 0xc9d1da; part(g, B(3.6,0.15,2.2), c, 0, 0.08, 0); part(g, B(0.15,3.0,2.2), c, 1.8, 1.6, 0); part(g, B(0.15,3.0,2.2), c, -1.8, 1.6, 0); },
   plate(g){ const c = 0xc9d1da; part(g, B(3.4,4.6,0.15), c, 0, 1.3, 1.35); part(g, B(0.15,1.0,1.5), c, 1.62, 0, 0.65); part(g, B(0.15,1.0,1.5), c, -1.62, 0, 0.65); },
   esp32(g){
     part(g, B(2.7,4.05,0.12), 0x1d2a24, 0, 1.3, 1.52);
@@ -405,12 +410,12 @@ const BUILD = {
     part(g, Cy(0.16,0.05), 0x4b8cff, 0, 2.35, 2.3, [Math.PI/2,0,0]);
     part(g, B(0.35,0.35,0.18), 0xfff4c2, -0.85, 1.6, 1.66);
     anchor(g,'esp32','i2c', -0.6, -0.8, 1.4); anchor(g,'esp32','v5', 1.0, -0.8, 1.4); anchor(g,'esp32','gnd', 0.6, -0.8, 1.4); },
-  terminal(g){ part(g, B(1.4,1.0,1.3), 0x2f7d45, 0,0,0); anchor(g,'terminal','in', 0, 0.2, -0.7); anchor(g,'terminal','plus', -0.7, 0.3, 0.3); anchor(g,'terminal','minus', -0.7, 0.3, -0.3); },
-  caps(g){ [-0.6,0.6].forEach(x=>{ part(g, Cy(0.5,1.6), 0x23356b, x,0,0); part(g, B(0.08,1.6,0.9), 0xd0d5dc, x+0.47,0,0); }); anchor(g,'caps','plus', 0, -0.6, 0.4); anchor(g,'caps','minus', 0, -0.6, -0.4); },
-  tether(g){ const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0,0.5,0), new THREE.Vector3(0,6,-3), new THREE.Vector3(0,13,-8), new THREE.Vector3(0,20,-12)]);
+  terminal(g){ part(g, B(1.4,1.0,1.3), 0x2f7d45, 0,0,0); anchor(g,'terminal','in', 0, 0.2, -0.7); anchor(g,'terminal','plus', -0.7, 0.3, -0.3); anchor(g,'terminal','minus', 0.7, 0.3, -0.3); },
+  caps(g){ [-0.6,0.6].forEach(x=>{ part(g, Cy(0.5,1.6), 0x23356b, x,0,0); part(g, B(0.08,1.6,0.9), 0xd0d5dc, x+0.47,0,0); }); anchor(g,'caps','plus', -0.6, -0.8, -0.2); anchor(g,'caps','minus', 0.6, -0.8, -0.2); },
+  tether(g){ const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0,0.5,0), new THREE.Vector3(0,6,-2), new THREE.Vector3(0,13,-6), new THREE.Vector3(0,20,-10)]);
     part(g, new THREE.TubeGeometry(curve, 40, 0.13, 6, false), 0x2a2a2a, 0,0,0); anchor(g,'tether','out', 0, 0.5, 0); },
-  battery(g){ part(g, B(3.9,1.9,6.6), 0x2f6b4a, 0,0,0); part(g, B(1.6,0.4,2.2), 0x1f4fa8, 3.0,-0.7,0); anchor(g,'battery','out', 2.2, -0.5, 1.0); },
-  neck(g){ const s = new THREE.Group(); s.position.set(0.2, 10.45, 0); s.rotation.z = -Math.PI/2; part(s, B(2.27,2.25,1.22), 0x2c6fd6, 0,0,0); g.add(s); anchor(g,'neck','sig', -0.9, 8.6, -0.7); },
+  battery(g){ part(g, B(3.6,1.9,6.6), 0x2f6b4a, 0,0,0); part(g, B(1.6,0.4,2.2), 0x1f4fa8, 0,1.1,-2.0); anchor(g,'battery','out', 0, 1.0, -3.2); },
+  neck(g){ const s = new THREE.Group(); s.position.set(0.2, HEAD_Y, 0); s.rotation.z = -Math.PI/2; part(s, B(2.27,2.25,1.22), 0x2c6fd6, 0,0,0); g.add(s); anchor(g,'neck','sig', -0.9, HEAD_Y-1.85, -0.7); },
   laser(g){ part(g, B(1.4,0.12,1.4), 0x1e5a3a, 0, 3.72, 1.55); part(g, Cy(0.3,1.3), 0xb9c0c8, 0, 4.05, 1.75, [Math.PI/2,0,0]); anchor(g,'laser','sig', 0.2, 3.8, 1.0); },
   charger(g){ part(g, B(3.4,3.0,2.4), 0xeeeeee, 0, 1.5, 0); part(g, B(0.25,0.9,0.12), 0xd8d8d8, -0.7, 3.45, 0); part(g, B(0.25,0.9,0.12), 0xd8d8d8, 0.7, 3.45, 0); },
   cp2102(g){ part(g, B(2.2,0.25,1.5), 0xc1272d, 0, 0.13, 0); part(g, B(0.9,0.5,0.8), 0xb7bcc2, -1.3, 0.25, 0); },
@@ -419,11 +424,11 @@ const BUILD = {
 };
 /* [group position in its parent, exploded-view offset] */
 const PLACE = {
-  legFL:[[3.6,0,4.2],[3,-1,3]], legFR:[[-3.6,0,4.2],[-3,-1,3]], legBL:[[3.6,0,-4.2],[3,-1,-3]], legBR:[[-3.6,0,-4.2],[-3,-1,-3]],
-  body:[[0,0,0],[0,0,0]], pca:[[-1.6,7.95,0.4],[-1,3,0]], imu:[[2.3,7.95,0.8],[1.5,3.5,0]], tof:[[0,7.0,5.7],[0,-1.5,2.5]],
-  bracket:[[0,0,4.0],[0,2,1.5]], plate:[[0,0,0],[0,0.6,-1.2]], esp32:[[0,0,0],[0,2.5,0.4]],
-  terminal:[[2.3,8.35,-3.8],[1.5,3,-1]], caps:[[-0.4,8.65,-4.4],[0,4,-1.5]], tether:[[2.3,8.85,-3.8],[1.5,4,-1]],
-  battery:[[-1.6,8.85,-2.6],[0,5,-1]], neck:[[0,0,4.0],[-3,2,1.5]], laser:[[0,0,0],[0,2.5,0]],
+  legL:[[TRACK,0,0],[3,-0.5,0]], legR:[[-TRACK,0,0],[-3,-0.5,0]],
+  body:[[0,0,0],[0,0,0]], pca:[[0,DECK_Y+0.08,-1.35],[0,3,-1]], imu:[[2.75,DECK_Y+0.08,1.5],[1.5,3.5,0.5]], tof:[[0,6.6,2.9],[0,-1.5,2]],
+  breadboard:[[0,7.4,-3.15],[0,0,-2.5]], bracket:[[0,DECK_Y,HEAD_Z],[0,2,1]], plate:[[0,0,0],[0,0.6,-1.2]], esp32:[[0,0,0],[0,2.5,0.4]],
+  terminal:[[-2.75,DECK_Y+0.5,1.5],[-1.5,3,0.5]], caps:[[0,9.95,-3.15],[0,3,-3.5]], tether:[[-2.75,DECK_Y+1.0,1.5],[-1.5,4,0.5]],
+  battery:[[0,4.3,-1.0],[0,-2,-3]], neck:[[0,0,HEAD_Z],[-3,2,1]], laser:[[0,0,0],[0,2.5,0]],
   charger:[[-30,0,-17],[0,2,0]], cp2102:[[-24,0,-19],[0,2,0]], adapter1A:[[-19,0,-19],[0,2,0]], phonecam:[[0,0,-21],[0,0,0]],
 };
 COMPONENTS.forEach(c=>{
@@ -441,21 +446,21 @@ const fovGroup = new THREE.Group(); fovGroup.position.set(0, 2.35, 2.3); groups.
   const c = [[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]].map(([x,y])=>new THREE.Vector3(x,y,L)); const pts = [];
   c.forEach((p,i)=>pts.push(o,p,p,c[(i+1)%4])); fovGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), fovMat)); })();
 const rayMat = new THREE.LineDashedMaterial({dashSize:0.6, gapSize:0.4, transparent:true});
-const tofRay = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,7.0,5.7), new THREE.Vector3(0,0,12.7)]), rayMat);
-tofRay.computeLineDistances(); roverGroup.add(tofRay);
+const tofRay = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,6.6,2.9), new THREE.Vector3(0,0,9.5)]), rayMat);
+tofRay.computeLineDistances(); upper.add(tofRay);
 const wmMarker = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.6, 32), new THREE.MeshBasicMaterial({transparent:true, opacity:.8, side:THREE.DoubleSide}));
 wmMarker.rotation.x = -Math.PI/2; wmMarker.visible = false; scene.add(wmMarker);
 
 /* ---------------- wiring, kept in robot space ---------------- */
 const WIRES = [
-  {a:'esp32.i2c', b:'pca.i2c', k:'i2c'}, {a:'pca.i2c', b:'imu.i2c', k:'i2c'}, {a:'imu.i2c', b:'tof.i2c', k:'i2c'},
-  {a:'legFL.sig', b:'pca.ch01', k:'sig'}, {a:'legFR.sig', b:'pca.ch23', k:'sig'}, {a:'legBL.sig', b:'pca.ch45', k:'sig'}, {a:'legBR.sig', b:'pca.ch67', k:'sig'},
-  {a:'terminal.plus', b:'pca.vplus', k:'pwr'}, {a:'terminal.plus', b:'esp32.v5', k:'pwr'},
-  {a:'terminal.minus', b:'esp32.gnd', k:'gnd'}, {a:'terminal.minus', b:'pca.gnd', k:'gnd'},
-  {a:'terminal.plus', b:'caps.plus', k:'pwr'}, {a:'terminal.minus', b:'caps.minus', k:'gnd'},
+  {a:'esp32.i2c', b:'breadboard.i2c', k:'i2c'}, {a:'breadboard.i2c', b:'pca.i2c', k:'i2c'}, {a:'breadboard.i2c', b:'imu.i2c', k:'i2c'}, {a:'breadboard.i2c', b:'tof.i2c', k:'i2c'},
+  {a:'legL.hip', b:'pca.ch0', k:'sig'}, {a:'legR.hip', b:'pca.ch1', k:'sig'}, {a:'legL.ank', b:'pca.ch2', k:'sig'}, {a:'legR.ank', b:'pca.ch3', k:'sig'},
+  {a:'terminal.plus', b:'breadboard.plus', k:'pwr'}, {a:'breadboard.plus', b:'pca.vplus', k:'pwr'}, {a:'breadboard.plus', b:'esp32.v5', k:'pwr'},
+  {a:'terminal.minus', b:'breadboard.minus', k:'gnd'}, {a:'breadboard.minus', b:'esp32.gnd', k:'gnd'}, {a:'breadboard.minus', b:'pca.gnd', k:'gnd'},
+  {a:'caps.plus', b:'breadboard.plus', k:'pwr'}, {a:'caps.minus', b:'breadboard.minus', k:'gnd'},
   {a:'battery.out', b:'terminal.in', k:'cable'}, {a:'neck.sig', b:'pca.ch8', k:'sig'}, {a:'laser.sig', b:'pca.ch9', k:'sig'},
 ];
-const wireGroup = new THREE.Group(); roverGroup.add(wireGroup);
+const wireGroup = new THREE.Group(); upper.add(wireGroup);
 const wireMats = {};
 function buildWireMats(){ const col = {sig:css('--wire-sig'), pwr:css('--wire-pwr'), gnd:css('--wire-gnd'), i2c:css('--wire-i2c'), cable:'#2a2a2a'};
   for (const k in col) wireMats[k] = new THREE.MeshStandardMaterial({color:new THREE.Color(col[k]), roughness:.5}); }
@@ -499,10 +504,10 @@ function rebuildWires(){
     if (!shown.has(ca) || !shown.has(cb)) return;
     if (stage === 'sig' && !(w.k === 'sig' || w.k === 'i2c')) return;
     if (w.k === 'i2c' && !active.has('jumpers')) return;
-    const p0 = roverGroup.worldToLocal(anchors[w.a].getWorldPosition(new THREE.Vector3()));
-    const p1 = roverGroup.worldToLocal(anchors[w.b].getWorldPosition(new THREE.Vector3()));
+    const p0 = upper.worldToLocal(anchors[w.a].getWorldPosition(new THREE.Vector3()));
+    const p1 = upper.worldToLocal(anchors[w.b].getWorldPosition(new THREE.Vector3()));
     const d = p0.distanceTo(p1), mid = p0.clone().add(p1).multiplyScalar(.5);
-    const lowY = Math.max(8.0, Math.min(p0.y, p1.y) - 0.12*d);
+    const lo = Math.min(p0.y, p1.y), lowY = lo < DECK_Y ? lo - 0.2 : Math.max(DECK_Y + 0.25, lo - 0.12*d);
     const c1 = new THREE.Vector3().lerpVectors(p0, mid, .5).setY(lowY), c2 = new THREE.Vector3().lerpVectors(mid, p1, .5).setY(lowY);
     wireGroup.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([p0, c1, c2, p1]), 40, w.k==='cable'?0.12:0.05, 6, false), wireMats[w.k]));
   });
@@ -537,8 +542,8 @@ new MutationObserver(applyTheme).observe(document.documentElement, {attributes:t
 const tagsEl = $('#tags'), tagEls = {};
 tagsEl.hidden = true;
 COMPONENTS.forEach(c=>{ if (!c.parent) return; const t = document.createElement('div'); t.className = 'tag'; t.innerHTML = `<span class="no">${ITEMNO[c.id]}</span>${c.short}`; tagsEl.appendChild(t); tagEls[c.id] = t; });
-const LABEL_AT = {legFL:[0,7.6,0], legFR:[0,7.6,0], legBL:[0,7.6,0], legBR:[0,7.6,0], body:[3.5,8.1,-5], pca:[0,0.8,-2.6], imu:[0,0.6,0], tof:[0,-0.6,1.2],
-  bracket:[1.8,11.3,0], plate:[1.7,3.8,1.35], esp32:[0,3.6,1.6], terminal:[0,0.9,0], caps:[0,1.1,0], tether:[0,20.5,-12], battery:[0,1.2,0], neck:[2.3,11.8,0],
+const LABEL_AT = {legL:[1.6,3.2,1.2], legR:[-1.6,3.2,1.2], body:[3.2,6.3,-2.7], pca:[0,0.6,-1], imu:[0,0.5,0], tof:[0,-0.6,1.2], breadboard:[0,1.9,-0.5],
+  bracket:[1.8,3.4,0], plate:[1.7,3.8,1.35], esp32:[0,3.6,1.6], terminal:[0,0.9,0], caps:[0,1.1,0], tether:[0,20.5,-10], battery:[0,-1.3,0], neck:[2.3,HEAD_Y+1.3,0],
   laser:[0,4.6,1.75], charger:[0,3.6,0], cp2102:[0,0.6,0], adapter1A:[0,3.0,0], phonecam:[0,46,17]};
 function updateTags(){
   if (tagsEl.hidden) return;
@@ -580,10 +585,10 @@ function renderInspector(){
     return;
   }
   if (!selected){
-    el.innerHTML = `<div class="eyebrow">Assembly</div><h3>GazeMate walker, v3.0</h3>
-      <p class="role">A 9 × 11 cm four-legged walker. Each leg has a hip servo (swing) and a knee servo (lift), and all 8 hang off one PCA9685 on a 2-wire I²C bus, together with the IMU and the edge sensor. A camera head made from the kit bracket looks ahead and down.</p>
-      <dl class="specs"><dt>Speed</dt><dd>~3 cm/s creep gait</dd><dt>Height</dt><dd>body ~7.5 cm above the desk</dd><dt>Power</dt><dd>2 m tether from a phone charger</dd><dt>Brain</dt><dd>laptop over Wi-Fi; gait engine + reflexes on the robot</dd></dl>
-      <div class="note good">The demo patrols the desk. With <b>World model</b> on, it sees the edge coming (green ring) and slows to a stop early. Switch it off and only the distance-sensor reflex stops it, much closer to the edge. Remove the edge sensor <i>and</i> switch the world model off to see why both exist.</div>`;
+    el.innerHTML = `<div class="eyebrow">Assembly</div><h3>GazeMate biped, v3.1</h3>
+      <p class="role">A ~16 cm tall two-legged walker with big flat feet. Each leg has a hip servo that twists the leg and an ankle servo that tilts the robot onto one foot. All 4 servos, the IMU and the edge sensor share one PCA9685 I²C bus, split on a mini breadboard so nothing needs soldering. A camera head made from the kit bracket looks ahead and down.</p>
+      <dl class="specs"><dt>Speed</dt><dd>~1–2 cm/s shift-and-twist gait</dd><dt>Size</dt><dd>8.4 × 5.6 cm footprint, ~16 cm tall, ~150 g</dd><dt>Power</dt><dd>2 m tether from a phone charger</dd><dt>Brain</dt><dd>laptop over Wi-Fi; gait engine + reflexes on the robot</dd></dl>
+      <div class="note good">Watch the body roll onto one foot before the other foot lifts and twists forward. With <b>World model</b> on, it sees the edge coming (green ring) and slows to a stop early. Switch it off and only the distance-sensor reflex stops it, much closer to the edge. Remove the edge sensor <i>and</i> switch the world model off to see why both exist.</div>`;
     return;
   }
   const c = BYID[selected], on = active.has(c.id);
@@ -706,7 +711,7 @@ $('#nodeinfo').addEventListener('click', e=>{ const b = e.target.closest('[data-
 function offDesk(d, lat){ const s = Math.sin(rover.h), c = Math.cos(rover.h);
   const px = rover.x + d*s + lat*c, pz = rover.z + d*c - lat*s; return Math.abs(px) > DESK.x || Math.abs(pz) > DESK.z; }
 const offAhead = d => offDesk(d, 0) || offDesk(d, 4) || offDesk(d, -4);
-const REFLEX_D = 12.7, WM_STOP = 18, WM_SLOW = 28;
+const REFLEX_D = 9.5, WM_STOP = 15, WM_SLOW = 24;
 function edgeDistance(){ for (let d = REFLEX_D; d <= 40; d += 0.5) if (offAhead(d)) return d; return Infinity; }
 
 /* ---------------- patrol demo ---------------- */
@@ -723,7 +728,7 @@ function runDemo(dt, blocked){
 function resize(){ const w = host.clientWidth, h = host.clientHeight; renderer.setSize(w, h, false); renderer.domElement.style.width = w+'px'; renderer.domElement.style.height = h+'px'; camera.aspect = w/h; camera.updateProjectionMatrix(); }
 new ResizeObserver(resize).observe(host);
 let last = performance.now(), prevPose = '', lastBlocked = false;
-const frac = x => x - Math.floor(x);
+const ROLL = 0.30, HIPA = 0.45;   // ~17° body roll lifts the free foot ~1.5 cm; ±26° hip twist
 function tick(now){
   const dt = Math.min(0.05, (now-last)/1000); last = now;
   const running = !assembly && !isolated && exploded < 0.02;
@@ -752,25 +757,24 @@ function tick(now){
   /* body motion */
   const px = rover.x, pz = rover.z;
   rover.h += wn*MAXW*dt; rover.x += vn*MAXV*Math.sin(rover.h)*dt; rover.z += vn*MAXV*Math.cos(rover.h)*dt;
-  if (fallT <= 0 && (Math.abs(rover.x) > DESK.x - 1.5 || Math.abs(rover.z) > DESK.z - 1.5)) fallT = 2.2;
+  if (fallT <= 0 && (Math.abs(rover.x) > DESK.x - 1.0 || Math.abs(rover.z) > DESK.z - 1.0)) fallT = 2.2;
   roverGroup.position.set(rover.x, fallT > 0 ? -Math.min(6, (2.2-fallT)*10) : 0, rover.z); roverGroup.rotation.y = rover.h;
   roverGroup.rotation.z = fallT > 0 ? Math.min(0.9, (2.2-fallT)*1.5) : 0;
   if (follow && (px !== rover.x || pz !== rover.z)){ const d = new THREE.Vector3(rover.x-px, 0, rover.z-pz); camera.position.add(d); controls.target.add(d); }
-  /* creep gait: one leg swings forward while three push back */
+  /* shift-and-twist gait: both ankles roll the body onto one foot (the other lifts), then both hips twist 90° later so the lifted foot swings forward */
   const act = Math.min(1, Math.abs(vn) + Math.abs(wn));
-  if (act > 0.02) gaitPhase += dt * 2*Math.PI * (0.45 + 0.7*act);
+  if (act > 0.02) gaitPhase += dt * 2*Math.PI * (0.5 + 0.35*act);
+  const k = Math.min(1, dt*10);
+  roll += ((act > 0.02 ? ROLL*Math.sin(gaitPhase) : 0) - roll) * k;
+  const px0 = roll > 0 ? -TRACK : TRACK, c = Math.cos(roll), sn = Math.sin(roll);   // pivot on the stance ankle
+  upper.rotation.z = roll; upper.position.set(px0 - (px0*c - ANKLE_Y*sn), ANKLE_Y - (px0*sn + ANKLE_Y*c), 0);
   legRigs.forEach(L=>{
-    const sLeg = act > 0.02 ? (vn*(-L.sx) + wn) / Math.max(1, Math.abs(vn)+Math.abs(wn)) : 0;
-    const A = 0.38*sLeg, p = frac(gaitPhase/(2*Math.PI) + L.off);
-    let sw, lift;
-    if (p < 0.25){ const s = p/0.25; sw = -A + 2*A*s; lift = act > 0.02 ? Math.sin(Math.PI*s)*0.55 : 0; }
-    else { const t = (p-0.25)/0.75; sw = A - 2*A*t; lift = 0; }
-    const k = Math.min(1, dt*14); L.sw += (sw - L.sw)*k; L.lift += (lift - L.lift)*k;
-    L.hip.rotation.y = L.base + L.sw; L.knee.rotation.x = -L.lift;
+    const yaw = act > 0.02 ? HIPA * (-Math.cos(gaitPhase)*vn + Math.sin(gaitPhase)*wn*L.sx) / Math.max(1, Math.abs(vn)+Math.abs(wn)) : 0;
+    L.yaw += (yaw - L.yaw)*k; L.hip.rotation.y = L.yaw; L.ankle.rotation.z = -roll;   // the ankle servo keeps each foot level
   });
   exploded += (explodeTarget - exploded) * Math.min(1, dt*6);
   for (const id in groups){ const g = groups[id]; g.position.copy(g.userData.home).addScaledVector(g.userData.ex, exploded); }
-  headPivot.position.y = 10.45 + 2*exploded;
+  headPivot.position.y = HEAD_Y + 2*exploded;
   const pose = exploded.toFixed(3);
   if (pose !== prevPose){ prevPose = pose; wiresDirty = true; }
   if (wiresDirty){ wiresDirty = false; rebuildWires(); }

@@ -1,0 +1,784 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
+<title>GazeMate Blueprint</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: drafting sheet. Title block, then the 3D model beside an inspector, then the software map, then the parts list. */
+:root{
+  --paper:#e9eff6; --sheet:#f5f8fb; --ink:#17365a; --ink-2:#4a6587; --line:#b9c9dc; --grid:#d3dfeb;
+  --accent:#d9831f; --ok:#2f8a57; --warn:#b5482f; --wire-sig:#d9831f; --wire-pwr:#c8372d; --wire-gnd:#3b3b3b; --wire-i2c:#2b8fb3;
+  --display:"Chakra Petch", "Bahnschrift", "Segoe UI", sans-serif;
+  --body:"IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#0b1a2b; --sheet:#0f2236; --ink:#bfe3ff; --ink-2:#7fa3c6; --line:#24476b; --grid:#16314d;
+  --accent:#f2a33a; --ok:#5cc98a; --warn:#ff7b5c; --wire-sig:#f2a33a; --wire-pwr:#ff5a4e; --wire-gnd:#9fb3c8; --wire-i2c:#5ac8ee; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#0b1a2b; --sheet:#0f2236; --ink:#bfe3ff; --ink-2:#7fa3c6; --line:#24476b; --grid:#16314d;
+  --accent:#f2a33a; --ok:#5cc98a; --warn:#ff7b5c; --wire-sig:#f2a33a; --wire-pwr:#ff5a4e; --wire-gnd:#9fb3c8; --wire-i2c:#5ac8ee; color-scheme:dark}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.5}
+.wrap{max-width:1320px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:22px}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:.01em}
+h1{font-size:clamp(26px,4vw,40px);font-weight:700}
+h2{font-size:20px;font-weight:600}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
+.titleblock{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:end;border:1.5px solid var(--ink);background:var(--sheet);padding:14px 16px}
+.tb-cells{display:grid;grid-template-columns:repeat(4,auto);border-left:1px solid var(--line)}
+.tb-cells div{padding:2px 12px;border-right:1px solid var(--line)}
+.tb-cells b{display:block;font-family:var(--mono);font-weight:500;font-size:13px;font-variant-numeric:tabular-nums}
+.lede{max-width:72ch;color:var(--ink-2);margin:6px 0 0}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px}
+.viewport{position:relative;min-height:580px;border:1.5px solid var(--ink);background:var(--sheet);overflow:hidden}
+#three{position:absolute;inset:0}
+#three canvas{display:block}
+.toolbar{position:absolute;left:10px;top:10px;right:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.toolbar>*{pointer-events:auto}
+.ctrls{position:absolute;left:10px;bottom:10px;right:10px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;background:color-mix(in srgb,var(--sheet) 90%,transparent);border:1px solid var(--line);padding:8px 12px}
+.ctrls label{font-family:var(--mono);font-size:12px;display:flex;align-items:center;gap:7px;color:var(--ink-2)}
+.ctrls output{font-variant-numeric:tabular-nums;min-width:4.5ch;color:var(--ink)}
+#status{font:500 11.5px var(--mono);color:var(--ink-2);margin-left:auto}
+#status b{color:var(--accent);font-weight:500}
+#status b.bad{color:var(--warn)}
+#status b.good{color:var(--ok)}
+input[type=range]{accent-color:var(--accent);width:110px}
+button{font:500 12px var(--mono);letter-spacing:.04em;color:var(--ink);background:var(--sheet);border:1px solid var(--ink-2);padding:6px 10px;cursor:pointer}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button:disabled{opacity:.4;cursor:default}
+button[aria-pressed="true"]{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,li:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.danger{border-color:var(--warn);color:var(--warn)}
+button.go{border-color:var(--ok);color:var(--ok)}
+.tag{position:absolute;transform:translate(-50%,-100%);font:500 10.5px var(--mono);color:var(--ink);background:var(--sheet);border:1px solid var(--line);padding:1px 5px;white-space:nowrap;pointer-events:none;letter-spacing:.03em}
+.tag.sel{border-color:var(--accent);color:var(--accent)}
+.tag .no{display:inline-block;min-width:1.5em;margin-right:4px;padding:0 3px;border-radius:50%;border:1px solid currentColor;text-align:center;font-size:9.5px}
+.tag.dim{background:var(--accent);color:var(--sheet);border-color:var(--accent);transform:translate(-50%,-50%);font-variant-numeric:tabular-nums}
+.panel{border:1.5px solid var(--ink);background:var(--sheet);display:flex;flex-direction:column;min-width:0;max-height:680px}
+.panel section{padding:14px 16px;border-bottom:1px solid var(--line)}
+.panel section:last-child{border-bottom:0;overflow:auto;flex:1}
+.insp h3{font-size:18px}
+.insp .role{color:var(--ink-2);margin:4px 0 10px}
+dl.specs{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0;font-size:13px}
+dl.specs dt{font-family:var(--mono);font-size:11.5px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em;padding-top:2px}
+dl.specs dd{margin:0;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.chip{font:500 11px var(--mono);border:1px solid var(--line);padding:2px 7px;cursor:pointer;background:transparent;color:var(--ink)}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.note{margin-top:10px;padding:8px 10px;border-left:3px solid var(--warn);background:color-mix(in srgb,var(--warn) 9%,transparent);font-size:12.5px}
+.note.good{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 9%,transparent)}
+.row-actions{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+.step-nav{display:flex;align-items:center;gap:8px;margin-top:12px}
+.step-nav .count{font:500 12px var(--mono);color:var(--ink-2);margin-right:auto;font-variant-numeric:tabular-nums}
+.progress{height:3px;background:var(--line);margin-top:10px}
+.progress i{display:block;height:100%;background:var(--accent);transition:width .25s}
+.steptext{margin:8px 0 0}
+code{font-family:var(--mono);font-size:12px;background:color-mix(in srgb,var(--ink) 8%,transparent);padding:0 3px}
+.lib{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:2px}
+.lib li{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:4px 6px;cursor:pointer}
+.lib li:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.lib li.sel{outline:1px solid var(--accent)}
+.lib .dot{width:9px;height:9px;border:1.5px solid var(--ink-2)}
+.lib li.on .dot{background:var(--ink);border-color:var(--ink)}
+.lib .nm{font-size:13px}
+.lib .kind{font:500 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+.lib li.off .nm{color:var(--ink-2);text-decoration:line-through}
+.libhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card{border:1.5px solid var(--ink);background:var(--sheet);padding:16px}
+.sechead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:10px;margin-bottom:12px}
+.sechead p{margin:4px 0 0;color:var(--ink-2);max-width:74ch}
+.mapscroll{overflow-x:auto;border:1px solid var(--line);background:var(--paper)}
+#map{display:block;min-width:980px;width:100%;height:auto}
+#map .node rect{fill:var(--sheet);stroke:var(--ink-2);stroke-width:1.2}
+#map .node text{fill:var(--ink);font-family:var(--body);font-size:12.5px;font-weight:600}
+#map .node text.sub{fill:var(--ink-2);font-family:var(--mono);font-size:10.5px;font-weight:400}
+#map .node{cursor:pointer}
+#map .node.hl rect{stroke:var(--accent);stroke-width:2.2}
+#map .node.dim{opacity:.35}
+#map .node.planned rect{stroke-dasharray:4 3}
+#map .edge{fill:none;stroke:var(--ink-2);stroke-width:1.3;opacity:.75}
+#map .edge.cmd{stroke:var(--wire-sig);stroke-dasharray:6 4}
+#map .edge.off{stroke-dasharray:2 4}
+#map .edge.hl{stroke:var(--accent);stroke-width:2.4;opacity:1}
+#map .edge.dim{opacity:.12}
+#map .colh{fill:var(--ink-2);font-family:var(--mono);font-size:10.5px;letter-spacing:.14em}
+#map .colline{stroke:var(--grid);stroke-width:1}
+#map .badge{font-family:var(--mono);font-size:10px;font-weight:500}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font:500 11.5px var(--mono);color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:26px;border-top:2px solid var(--ink-2)}
+.legend i.cmd{border-top:2px dashed var(--wire-sig)}
+.legend i.off{border-top:2px dotted var(--ink-2)}
+.legend i.sig{border-color:var(--wire-sig)} .legend i.pwr{border-color:var(--wire-pwr)} .legend i.gnd{border-color:var(--wire-gnd)} .legend i.i2c{border-color:var(--wire-i2c)}
+#nodeinfo{margin-top:10px;font-size:13px;min-height:2.6em;color:var(--ink-2)}
+#nodeinfo b{color:var(--ink)}
+.costline{display:flex;flex-wrap:wrap;gap:8px 22px;margin:0 0 12px;font-family:var(--mono);font-size:13px;color:var(--ink-2)}
+.costline b{font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
+.costline .big b{color:var(--accent);font-size:15px}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);text-align:left;border-bottom:1.5px solid var(--ink);padding:6px 8px}
+td{border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono)}
+.pill{font:500 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:1px 6px;border:1px solid currentColor;white-space:nowrap}
+.pill.kit{color:var(--ink-2)} .pill.buy{color:var(--accent)} .pill.opt{color:var(--ok)} .pill.diy{color:var(--ink-2)} .pill.own{color:var(--ink)}
+@media (max-width:980px){.stage{grid-template-columns:1fr}.panel{max-height:none}.viewport{min-height:520px}.titleblock{grid-template-columns:1fr}.tb-cells{grid-template-columns:repeat(2,auto)}}
+@media (max-width:520px){.ctrls{gap:6px 10px} input[type=range]{width:84px}#status{margin-left:0}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+</head><body>
+<div class="wrap">
+  <header class="titleblock">
+    <div>
+      <div class="eyebrow">Drawing GM-003 · 8-servo desk quadruped · built from the EB-KIT-085 kit</div>
+      <h1>GazeMate Blueprint</h1>
+      <p class="lede">GazeMate is now a small four-legged walker. It has 8 SG90 servos (2 from the kit, 6 bought), a camera head made from the kit bracket, and a distance sensor that watches for the table edge. The world model learns how this wobbly robot actually walks, and it learns to stop <em>before</em> the edge instead of relying on the last-moment reflex. About ₹1,270 of extra parts. Click any part to inspect, measure or remove it, follow the assembly guide, or watch it patrol the desk.</p>
+    </div>
+    <div class="tb-cells">
+      <div><span class="eyebrow">Scale</span><b>1 grid = 1 cm</b></div>
+      <div><span class="eyebrow">Actuators</span><b>8 servos · 4 legs</b></div>
+      <div><span class="eyebrow">Rev</span><b>v3.0 walker</b></div>
+      <div><span class="eyebrow">Author</span><b>K. Nisar</b></div>
+    </div>
+  </header>
+
+  <div class="stage">
+    <div class="viewport" id="vp">
+      <div id="three" aria-label="3D model of the GazeMate quadruped"></div>
+      <div id="tags"></div>
+      <div class="toolbar">
+        <button id="demo" aria-pressed="true" title="Walk around the desk, stop before edges, turn away">Patrol demo</button>
+        <button id="wm" aria-pressed="true" title="When off, only the last-moment distance-sensor reflex stops the robot">World model: anticipate edges</button>
+        <button id="assembly" aria-pressed="false">Assembly guide</button>
+        <button id="bpMode" aria-pressed="false">Blueprint</button>
+        <button id="explode" aria-pressed="false">Exploded view</button>
+        <button id="labels" aria-pressed="false">Labels</button>
+        <button id="wires" aria-pressed="true">Wiring</button>
+        <button id="fov" aria-pressed="true">Sensor views</button>
+        <button id="follow" aria-pressed="true">Follow</button>
+        <button id="resetCam">Reset view</button>
+      </div>
+      <div class="ctrls">
+        <label for="walk">WALK <input type="range" id="walk" min="-1" max="1" step="0.05" value="0"><output id="walkOut">0 cm/s</output></label>
+        <label for="turn">TURN <input type="range" id="turn" min="-1" max="1" step="0.05" value="0"><output id="turnOut">0°/s</output></label>
+        <button id="stop">Stop</button>
+        <span id="status">ready</span>
+      </div>
+    </div>
+    <aside class="panel">
+      <section class="insp" id="insp"></section>
+      <section>
+        <div class="libhead"><h2>Parts library</h2><button id="resetParts" title="Restore the v3.0 walker parts list">Reset to v3.0</button></div>
+        <ul class="lib" id="lib"></ul>
+      </section>
+    </aside>
+  </div>
+
+  <section class="card">
+    <div class="sechead">
+      <div>
+        <div class="eyebrow">Software ↔ hardware</div>
+        <h2>How the code connects to the robot</h2>
+        <p>The ESP32-CAM streams video and runs a small gait engine. The laptop sends high-level commands (walk speed, turn), and the robot turns them into leg motion. Two safety reflexes run on the robot itself: an edge stop from the distance sensor and a fall stop from the IMU. The world model's job is to make those reflexes unnecessary. Dashed boxes are not built yet.</p>
+      </div>
+      <div class="legend"><span><i></i>data</span><span><i class="cmd"></i>motor commands</span><span><i class="off"></i>offline training</span></div>
+    </div>
+    <div class="mapscroll"><svg id="map" viewBox="0 0 1080 480" role="img" aria-label="Software architecture map"></svg></div>
+    <div id="nodeinfo">Click a box to see what it does.</div>
+  </section>
+
+  <section class="card">
+    <div class="sechead">
+      <div>
+        <div class="eyebrow">Bill of materials</div>
+        <h2>What you have, what to buy</h2>
+        <p>Kit parts are reused, and only the buy, DIY and upgrade rows cost money. The total updates as you add or remove parts. Prices are typical Indian listings from late 2026 and vary by shop.</p>
+      </div>
+      <div class="legend"><span><i class="sig"></i>servo signal</span><span><i class="pwr"></i>+5 V</span><span><i class="gnd"></i>ground</span><span><i class="i2c"></i>I²C bus</span></div>
+    </div>
+    <div class="costline" id="costline"></div>
+    <div class="tablewrap"><table id="bom"></table></div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const store = {get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+               set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const KIT_PRICE = 1499, STORE_KEY = 'gm-parts-v30';
+
+/* ---------------- parts ---------------- */
+const legSpecs = (side, chs) => [['Servos','hip (swings the leg forward/back) + knee (lifts the foot)'],['Signals',`PCA9685 ch${chs}`],['Lower leg','5 cm ice-cream stick, hot-glue blob foot with a rubber cap'],['Side', side]];
+const COMPONENTS = [
+  {id:'esp32', name:'ESP32-CAM (AI-Thinker, OV2640)', short:'ESP32-CAM', cat:'kit', parent:'head', def:true,
+   role:'The eye, the Wi-Fi link and the gait engine. It looks forward and 25° down, so it sees the desk ahead and the edge coming.',
+   specs:[['Camera','OV2640 at QVGA 320×240, ~10–20 fps over Wi-Fi'],['Pins used','GPIO14 = I²C SCL, GPIO15 = I²C SDA, plus 5V and GND'],['Runs','gait engine (turns walk/turn commands into 8 servo angles) + reflexes'],['Why I²C','the camera leaves almost no free pins, so one 2-wire bus drives everything']]},
+  {id:'legFL', name:'Front-left leg (the kit’s 2 SG90s)', short:'Leg FL', cat:'kit', parent:'rover', def:true,
+   role:'One of four identical 2-servo legs. This one uses the two SG90s from the kit.', specs:legSpecs('front left','0–1')},
+  {id:'legFR', name:'Front-right leg (2× SG90)', short:'Leg FR', cat:'buy', price:150, parent:'rover', def:true,
+   role:'A 2-servo leg: hip and knee SG90 plus a stick lower leg.', specs:legSpecs('front right','2–3')},
+  {id:'legBL', name:'Back-left leg (2× SG90)', short:'Leg BL', cat:'buy', price:150, parent:'rover', def:true,
+   role:'A 2-servo leg: hip and knee SG90 plus a stick lower leg.', specs:legSpecs('back left','4–5')},
+  {id:'legBR', name:'Back-right leg (2× SG90)', short:'Leg BR', cat:'buy', price:150, parent:'rover', def:true,
+   role:'A 2-servo leg: hip and knee SG90 plus a stick lower leg.', specs:legSpecs('back right','6–7'),
+   note:{good:true, t:'SG90s have backlash and wobble, and every leg is a little different. A hand-tuned gait drifts and slips. The world model learns how this robot really moves, which is the point of the project.'}},
+  {id:'body', name:'Foam-board body 9 × 11 cm', short:'Body', cat:'diy', price:60, parent:'rover', def:true,
+   role:'Two glued layers of 5 mm foam board, with a hip-servo slot cut at each corner.', specs:[['Size','9 × 11 cm'],['Weight target','whole robot under 200 g']]},
+  {id:'pca', name:'PCA9685 16-channel PWM board', short:'PCA9685', cat:'buy', price:250, parent:'rover', def:true,
+   role:'The expansion bus. It drives all 8 leg servos from two ESP32 pins, with channels 8–15 free for a neck, a gripper or a laser.',
+   specs:[['Bus','I²C 0x40'],['Used','ch0–7 legs (hip, knee per leg)'],['Free','ch8–15'],['Servo power','V+ from the terminal, not from the ESP32']]},
+  {id:'imu', name:'MPU6050 IMU', short:'IMU', cat:'buy', price:150, parent:'rover', def:true,
+   role:'Measures body tilt and shake. The world model uses it to learn balance, and the firmware relaxes all servos if the robot tips past 35°.',
+   specs:[['Bus','I²C 0x68'],['Mount','flat, at the body centre'],['Fall reflex','tilt > 35° → servos go limp']]},
+  {id:'tof', name:'VL53L0X distance sensor (edge reflex)', short:'Edge sensor', cat:'buy', price:200, parent:'rover', def:true,
+   role:'Looks 45° down and ahead at the desk. When the reading suddenly jumps, the floor is gone and the gait freezes. This is the last-moment backup.',
+   specs:[['Bus','I²C 0x29'],['Sees','desk ~13 cm ahead of the body centre'],['Reflex','distance jump > 4 cm → stop forward gait']],
+   note:{t:'Test it by hand first: hold the robot at the desk edge and check the legs freeze. The robot is too tall for IR edge sensors, which only work within ~2 cm.'}},
+  {id:'bracket', name:'Kit U-bracket (neck)', short:'Neck bracket', cat:'kit', parent:'rover', def:true,
+   role:'The kit’s pan-tilt bracket stands at the front as a fixed neck. A neck servo can be added later.', specs:[['Tilt','camera fixed 25° down']]},
+  {id:'plate', name:'Kit camera plate (head)', short:'Head plate', cat:'kit', parent:'head', def:true,
+   role:'Holds the ESP32-CAM on the neck.', specs:[['Fixing','M2 screws or foam tape']]},
+  {id:'terminal', name:'DC screw terminal (from kit)', short:'Power terminal', cat:'kit', parent:'rover', def:true,
+   role:'The power hub. The tether lands here and everything takes +5 V and GND from it.', specs:[['+','PCA9685 V+, ESP32 5V'],['−','every GND (common ground)']]},
+  {id:'caps', name:'2× 1000 µF capacitors', short:'2× 1000 µF', cat:'buy', price:30, parent:'rover', def:true,
+   role:'Absorb the current spikes when several servos move at once, so the ESP32 doesn’t reset.', specs:[['Rating','≥10 V'],['Polarity','stripe to −']]},
+  {id:'tether', name:'2 m power tether to a phone charger', short:'Tether', cat:'buy', price:50, parent:'rover', def:true,
+   role:'Training power. Thin 2-core wire from your phone charger hangs from above. No battery weight and no charging breaks while the robot learns.',
+   specs:[['Charger','one you own, 5 V 2 A+ (the kit’s 1 A adapter is too weak for 8 servos)'],['Gait','creep gait moves one leg at a time, so peak current stays ~1 A'],['Cable','2-core, 0.5 mm², hung loosely from a shelf or lamp']]},
+  {id:'charger', name:'Phone charger 5 V 2 A+ (you own)', short:'Charger', cat:'own', price:0, parent:'bench', def:true,
+   role:'Powers the robot through the tether.', specs:[['Need','2 A or more; 3 A allows faster trot gaits']]},
+  {id:'jumpers', name:'Jumper wire pack (M-F, F-F)', short:'Jumpers', cat:'buy', price:80, parent:null, def:true,
+   role:'I²C and power leads. Servo leads plug straight into the PCA9685.', specs:[['Need','~10 leads']]},
+  {id:'cp2102', name:'CP2102 USB programmer', short:'CP2102', cat:'kit', parent:'bench', def:true,
+   role:'Flashes firmware from the laptop.', specs:[['Wiring','TX→U0R, RX→U0T, GND, 5V; IO0 to GND to flash']]},
+  {id:'adapter1A', name:'5 V 1 A adapter (from kit)', short:'Kit adapter', cat:'kit', parent:'bench', def:false,
+   role:'Too weak for 8 servos. Use it only to bench-test the ESP32 and camera.', specs:[['Limit','~1 A']]},
+  {id:'battery', name:'2× 18650 cells + holder + 5 V 3 A buck', short:'Battery', cat:'opt', price:450, parent:'rover', def:false,
+   role:'Upgrade: cuts the tether once the gait is learned. It adds ~100 g, so retrain or fine-tune the world model after fitting it.', specs:[['Runtime','~1 h walking'],['Charge','2S charger/BMS board']]},
+  {id:'neck', name:'Neck servo (SG90)', short:'Neck servo', cat:'opt', price:70, parent:'rover', def:false,
+   role:'Upgrade: nods the head to look further ahead or down at its feet.', specs:[['Signal','PCA9685 ch8']]},
+  {id:'laser', name:'1 mW laser pointer + 2N2222', short:'Laser', cat:'opt', price:90, parent:'head', def:false,
+   role:'Upgrade: points at objects it finds.', specs:[['Signal','PCA9685 ch9 via transistor'],['Class','2 (≤1 mW) only']]},
+  {id:'phonecam', name:'Old phone as overhead camera', short:'Overhead phone', cat:'own', price:0, parent:'bench', def:false,
+   role:'Upgrade at ₹0: a whole-desk view measures walking speed, drift and edge distance automatically, which serves as the reward signal for learning.', specs:[['App','any “IP Webcam” app'],['Mount','about 45 cm above the desk']]},
+];
+const BYID = Object.fromEntries(COMPONENTS.map(c=>[c.id,c]));
+const ITEMNO = Object.fromEntries(COMPONENTS.map((c,i)=>[c.id,i+1]));
+const LEGS = ['legFL','legFR','legBL','legBR'];
+
+/* ---------------- software map ---------------- */
+const NODES = [
+  {id:'cam', col:0, y:40, t:'OV2640 camera', s:'25° down, sees the edge', hw:['esp32'], d:'Streams 320×240 frames. The tilted view shows the desk 10–40 cm ahead, so the edge is visible long before the robot reaches it.'},
+  {id:'fw', col:0, y:125, t:'Walker firmware', s:'gait engine + reflexes', hw:['esp32','pca'], planned:true, badge:'to write', d:'Turns /walk?v=&w= into 8 servo angles with a creep gait (one leg at a time). It runs the edge and fall reflexes and holds still if no command arrives for 0.5 s.'},
+  {id:'legs', col:0, y:210, t:'4 legs · 8 servos', s:'PCA9685 ch0–7', hw:['legFL','legFR','legBL','legBR','pca'], d:'Hip and knee SG90 per leg. Spare PCA channels take a neck, a gripper or a laser.'},
+  {id:'edge', col:0, y:295, t:'Edge reflex', s:'VL53L0X, 45° down', hw:['tof'], d:'Last-moment safety. A sudden jump in distance means no desk, and forward gait freezes. It never depends on Wi-Fi.'},
+  {id:'imu', col:0, y:380, t:'Balance + fall reflex', s:'MPU6050 tilt', hw:['imu'], d:'Tilt and shake go to the world model. The robot goes limp if it tips past 35°, to save the servos.'},
+  {id:'stream', col:1, y:60, t:'Video + sensors', s:':81 stream · /state', hw:['esp32'], d:'Frames plus IMU, distance and servo targets, about 15 times a second.'},
+  {id:'api', col:1, y:240, t:'Control API', s:':80 /walk /pose /state', hw:['esp32'], d:'High-level commands: walk speed, turn rate, body height. The same pattern as the current /servo API, so mock_robot.py and the ROS bridge carry over.'},
+  {id:'det', col:2, y:30, t:'Scene cues', s:'desk vs drop, objects', hw:[], d:'Segments desk surface from the drop beyond it, and later finds objects to walk to.'},
+  {id:'obs', col:2, y:115, t:'Observation', s:'image + IMU + distance', hw:[], d:'Camera frame, body tilt, distance reading and the last command. Everything the policy and world model see.'},
+  {id:'over', col:2, y:205, t:'Overhead phone cam', s:'measures speed + drift', hw:['phonecam'], planned:true, d:'Optional free upgrade. It measures how far and how straight the robot walked, which becomes the training reward with no human scoring.'},
+  {id:'ros', col:2, y:310, t:'ROS 2 bridge', s:'cmd_vel · imu · range', hw:['esp32'], d:'Standard ROS messages: Twist for walking, Imu, Range for the edge sensor.'},
+  {id:'face', col:2, y:395, t:'Browser face', s:'face_server.py :8090', hw:[], d:'Animated eyes on a phone: walking, careful, stopped at the edge.'},
+  {id:'cpg', col:3, y:30, t:'Scripted creep gait', s:'hand-tuned baseline', hw:[], badge:'baseline', d:'Fixed leg rhythm. It walks, but drifts sideways and only stops at the reflex. This is what the learned models must beat.'},
+  {id:'ppo', col:3, y:115, t:'PPO policy', s:'model-free, trained in sim', hw:[], d:'Learns gait corrections in simulation. It reacts to what it sees now, with no imagination.'},
+  {id:'wm', col:3, y:205, t:'World model (RSSM)', s:'how this robot walks', hw:[], badge:'core', planned:true, d:'Predicts the next frame, tilt and distance from commands. It learns slip, drift and wobble, and imagines the edge before the reflex sees it. The pipeline is being validated on the head task first.'},
+  {id:'plan', col:3, y:290, t:'CEM planner', s:'imagines falls safely', hw:[], planned:true, d:'Tries 1000 command sequences in imagination and rejects any where the robot falls off or tips over. It executes the best safe first step.'},
+  {id:'ac', col:3, y:375, t:'Dream actor-critic', s:'learns gait in imagination', hw:[], planned:true, d:'Dreamer-style: practises walking inside the world model, so the real robot is only used to collect data. DayDreamer showed a real quadruped learning to walk in about 1 hour this way.'},
+  {id:'twin', col:4, y:30, t:'MuJoCo walker twin', s:'8 servos, desk, edge', hw:['legFL','legFR','legBL','legBR','body'], planned:true, badge:'next', d:'A digital copy with servo lag, backlash and foot slip, so training can start before any part arrives.'},
+  {id:'env', col:4, y:115, t:'Gym tasks', s:'walk · stop · patrol · go-to', hw:[], planned:true, d:'Walk straight, stop before the edge with no reflex triggers, patrol the desk, walk to an object. The real robot gets calibrated values from from_params().'},
+  {id:'train', col:4, y:205, t:'Training on Colab', s:'PPO · world model', hw:[], d:'The same Colab CLI pipeline already used for the head task.'},
+  {id:'collect', col:4, y:290, t:'Data collection', s:'sim + tethered real runs', hw:[], d:'Logs (frames, IMU, distance, commands). Tethered real runs fine-tune the world model on the actual robot.'},
+];
+const EDGES = [
+  ['cam','fw'],['fw','stream'],['fw','api'],['api','legs','cmd'],['edge','fw'],['imu','fw'],
+  ['stream','det'],['det','obs'],['obs','cpg'],['obs','ppo'],['stream','wm'],['wm','plan'],['wm','ac'],
+  ['cpg','api','cmd'],['ppo','api','cmd'],['plan','api','cmd'],['ac','api','cmd'],
+  ['over','env','off'],['twin','env','off'],['env','train','off'],['train','ppo','off'],['env','collect','off'],['collect','wm','off'],
+  ['stream','ros'],['ros','api','cmd'],['obs','face'],
+];
+const COLX = [20, 235, 450, 680, 890], NW = 172, NH = 50;
+const COLNAMES = ['ON THE ROBOT','WI-FI LINK','LAPTOP · PERCEPTION','LAPTOP · BRAINS','SIMULATION & TRAINING'];
+COMPONENTS.forEach(c=>c.sw = NODES.filter(n=>n.hw.includes(c.id)).map(n=>n.id));
+
+/* ---------------- assembly guide ---------------- */
+const STEPS = [
+  {t:'Bench-test the kit first', add:['cp2102'], w:'none', x:'Build the kit as its normal pan-tilt head (<code>docs/build_hardware.md</code>), flash it, and check the video and both servos. This proves the camera, Wi-Fi and the two kit servos before anything is cut.'},
+  {t:'Centre all 8 servos', add:['pca'], w:'none', x:'Plug all 8 SG90s into the PCA9685 and run the centring sketch so every servo sits at 90°. <b>Do this before fitting any horn</b>, otherwise the legs end up at random angles.'},
+  {t:'Body', add:['body'], w:'none', x:'Cut two 9 × 11 cm pieces of 5 mm foam board and glue them together. Cut a servo-sized slot at each corner, angled 45° outward.'},
+  {t:'Front legs', add:['legFL','legFR'], w:'none', x:'Push a hip servo into each front slot, shaft down. Fix a horn to the hip shaft and glue the knee servo onto it, pointing outward. Glue a 5 cm stick to the knee horn, pointing straight down, with a hot-glue blob and a rubber cap as the foot. The kit’s two servos make the front-left leg.'},
+  {t:'Back legs', add:['legBL','legBR'], w:'none', x:'Repeat for the back corners. Stand the robot up: all four feet should touch the desk with the body level. Re-seat horns one spline over to fix small differences.'},
+  {t:'Electronics deck', add:['imu'], w:'none', x:'Stick the PCA9685 on the top centre and the MPU6050 flat at the very centre of the body, with its arrow pointing forward. The world model relies on its orientation.'},
+  {t:'Neck and camera', add:['bracket','plate','esp32'], w:'none', x:'Glue the kit U-bracket at the front. Fix the camera plate in it, tilted 25° down, and mount the ESP32-CAM, lens forward.'},
+  {t:'Edge sensor', add:['tof'], w:'none', x:'Mount the VL53L0X at the front edge of the body, angled 45° down, so it sees the desk about 13 cm ahead of the body centre.'},
+  {t:'Power: terminal, capacitors, tether', add:['terminal','caps','tether','charger'], w:'none', x:'Fix the screw terminal at the back. Put both capacitors across it, <b>with the stripe to −</b>. Screw in the 2 m tether and hang it loosely from above so it never drags the robot.'},
+  {t:'Wiring', add:['jumpers'], w:'sig', x:'I²C: <code>GPIO14</code> → SCL and <code>GPIO15</code> → SDA on the PCA9685, MPU6050 and VL53L0X (all on one bus). Leg servos plug into the PCA9685: FL ch0/1, FR ch2/3, BL ch4/5, BR ch6/7 (hip, knee).'},
+  {t:'Power wiring', add:[], w:'all', x:'Terminal + goes to PCA9685 <code>V+</code> and ESP32 <code>5V</code>. Terminal − goes to every GND. The sensor boards take power from the ESP32’s 3.3 V pin.'},
+  {t:'First steps', add:[], w:'all', x:'Hold the robot in the air and run the gait test until the legs move in the right order. Then let it walk on the floor. Then test the edge reflex by hand at the desk edge. Only then let it walk on the desk.'},
+];
+
+/* ---------------- state ---------------- */
+let active = new Set(store.get(STORE_KEY, COMPONENTS.filter(c=>c.def).map(c=>c.id)));
+let selected = null, exploded = 0, explodeTarget = 0, blueprint = false, demo = true, follow = true, wmOn = true;
+let assembly = false, step = 0, isolated = null, hl = new Set(), shown = new Set(active), savedView = null;
+let cmdV = 0, cmdW = 0, gaitPhase = 0, phase = 'walk', phaseT = 0, turnDir = 1, turnDur = 2, stuckT = 0, fallT = 0;
+const rover = {x:-6, z:-6, h:0.5};
+const MAXV = 3.0, MAXW = 0.45;   // cm/s, rad/s: an SG90 creep gait is slow
+
+/* ---------------- scene ---------------- */
+const host = $('#three');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+host.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(36, 1, 0.5, 400);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.minDistance = 10; controls.maxDistance = 160;
+function resetCam(){ camera.position.set(rover.x+30, 26, rover.z+34); controls.target.set(rover.x, 5, rover.z); controls.update(); }
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 0.7); sun.position.set(20, 40, 25); scene.add(sun);
+
+const DESK = {x:36, z:22};
+const deskMesh = new THREE.Mesh(new THREE.BoxGeometry(DESK.x*2, 3, DESK.z*2), new THREE.MeshStandardMaterial({color:0xc9a77c, roughness:.85, transparent:true}));
+deskMesh.position.y = -1.5; scene.add(deskMesh);
+const deskEdges = new THREE.LineSegments(new THREE.EdgesGeometry(deskMesh.geometry), new THREE.LineBasicMaterial({transparent:true}));
+deskMesh.add(deskEdges);
+let grid;
+
+const allMeshes = [], groups = {}, anchors = {}, legRigs = [];
+const roverGroup = new THREE.Group(); scene.add(roverGroup);
+const headPivot = new THREE.Group(); headPivot.position.set(0, 10.45, 4.0); headPivot.rotation.x = 25*Math.PI/180; roverGroup.add(headPivot);
+const benchGroup = new THREE.Group(); scene.add(benchGroup);
+const PARENT = {rover:roverGroup, head:headPivot, bench:benchGroup};
+
+function part(g, geo, color, x, y, z, rot){
+  const mat = new THREE.MeshStandardMaterial({color, roughness:.65, metalness:.08, transparent:true});
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
+  if (rot) m.rotation.set(rot[0]||0, rot[1]||0, rot[2]||0);
+  m.userData.base = new THREE.Color(color);
+  m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), new THREE.LineBasicMaterial({transparent:true})));
+  g.add(m); allMeshes.push(m); return m;
+}
+const B = (w,h,d)=>new THREE.BoxGeometry(w,h,d);
+const Cy = (r,h,s=24)=>new THREE.CylinderGeometry(r,r,h,s);
+function anchor(g, id, name, x, y, z){ const o = new THREE.Object3D(); o.position.set(x,y,z); g.add(o); anchors[id+'.'+name] = o; }
+
+/* one 2-DOF leg: hip servo in the body corner (yaw), knee servo on the hip horn (lift), 5 cm stick with a foot */
+const PHASE_OFF = {legFL:0, legBR:0.25, legFR:0.5, legBL:0.75};   // creep order: one leg in the air at a time
+function buildLeg(id, sx, sz){
+  return g => {
+    part(g, B(1.3,2.3,2.3), 0x2c6fd6, 0, 6.2, 0, [0, Math.atan2(sx, sz), 0]);      // hip servo in the corner slot
+    const hip = new THREE.Group(); hip.position.set(0, 5.0, 0); g.add(hip);
+    const base = Math.atan2(sx, sz);
+    part(hip, B(0.6,0.2,1.4), 0xf0f0f0, 0, 0.0, 0.7);                              // horn link
+    part(hip, B(2.27,1.22,2.25), 0x2c6fd6, 0, 0, 1.9);                             // knee servo
+    const knee = new THREE.Group(); knee.position.set(0, 0, 3.0); hip.add(knee);
+    part(knee, B(0.9,4.6,0.9), 0xd9b98a, 0, -2.3, 0);                              // stick lower leg
+    part(knee, new THREE.SphereGeometry(0.45,12,10), 0x2a2a2a, 0, -4.55, 0);        // rubber foot
+    anchor(g, id, 'sig', -sx*0.9, 7.95, -sz*0.9);
+    legRigs.push({id, hip, knee, base, sx, sz, off:PHASE_OFF[id], sw:0, lift:0});
+  };
+}
+const BUILD = {
+  legFL: buildLeg('legFL', 1, 1), legFR: buildLeg('legFR', -1, 1), legBL: buildLeg('legBL', 1, -1), legBR: buildLeg('legBR', -1, -1),
+  body(g){ part(g, B(9,0.5,11), 0xe8e2d0, 0, 7.6, 0); },
+  pca(g){ part(g, B(2.5,0.16,6.2), 0x1f4fa8, 0,0,0); for (let i=0;i<8;i++) part(g, B(0.25,0.6,0.25), 0x111111, 0.9, 0.38, 2.6-i*0.7);
+    anchor(g,'pca','i2c', -1.0, 0.3, -2.6); anchor(g,'pca','ch01', 0.9, 0.7, 2.6); anchor(g,'pca','ch23', 0.9, 0.7, 1.2); anchor(g,'pca','ch45', 0.9, 0.7, -0.2); anchor(g,'pca','ch67', 0.9, 0.7, -1.6);
+    anchor(g,'pca','ch8', -0.9, 0.7, 2.4); anchor(g,'pca','ch9', -0.9, 0.7, 1.7); anchor(g,'pca','vplus', -1.0, 0.3, 2.9); anchor(g,'pca','gnd', -1.0, 0.3, 2.0); },
+  imu(g){ part(g, B(1.6,0.16,2.0), 0x1f4fa8, 0,0,0); part(g, B(0.5,0.1,0.5), 0x111111, 0,0.12,0); anchor(g,'imu','i2c', 0, 0.3, -0.9); },
+  tof(g){ const s = new THREE.Group(); s.rotation.x = Math.PI/4; g.add(s); part(s, B(1.3,0.15,1.8), 0x5a3fa0, 0,0,0); part(s, B(0.5,0.3,0.3), 0x111111, 0,-0.2,0.5);
+    anchor(g,'tof','i2c', 0.4, 0.6, -0.4); },
+  bracket(g){ const c = 0xc9d1da; part(g, B(3.6,0.15,2.2), c, 0, 7.93, 0); part(g, B(0.15,3.0,2.2), c, 1.8, 9.45, 0); part(g, B(0.15,3.0,2.2), c, -1.8, 9.45, 0); },
+  plate(g){ const c = 0xc9d1da; part(g, B(3.4,4.6,0.15), c, 0, 1.3, 1.35); part(g, B(0.15,1.0,1.5), c, 1.62, 0, 0.65); part(g, B(0.15,1.0,1.5), c, -1.62, 0, 0.65); },
+  esp32(g){
+    part(g, B(2.7,4.05,0.12), 0x1d2a24, 0, 1.3, 1.52);
+    part(g, B(2.5,1.6,0.25), 0x9aa3ad, 0, 0.55, 1.68);
+    part(g, B(0.85,0.85,0.35), 0x222222, 0, 2.35, 1.75);
+    part(g, Cy(0.3,0.38), 0x111111, 0, 2.35, 2.1, [Math.PI/2,0,0]);
+    part(g, Cy(0.16,0.05), 0x4b8cff, 0, 2.35, 2.3, [Math.PI/2,0,0]);
+    part(g, B(0.35,0.35,0.18), 0xfff4c2, -0.85, 1.6, 1.66);
+    anchor(g,'esp32','i2c', -0.6, -0.8, 1.4); anchor(g,'esp32','v5', 1.0, -0.8, 1.4); anchor(g,'esp32','gnd', 0.6, -0.8, 1.4); },
+  terminal(g){ part(g, B(1.4,1.0,1.3), 0x2f7d45, 0,0,0); anchor(g,'terminal','in', 0, 0.2, -0.7); anchor(g,'terminal','plus', -0.7, 0.3, 0.3); anchor(g,'terminal','minus', -0.7, 0.3, -0.3); },
+  caps(g){ [-0.6,0.6].forEach(x=>{ part(g, Cy(0.5,1.6), 0x23356b, x,0,0); part(g, B(0.08,1.6,0.9), 0xd0d5dc, x+0.47,0,0); }); anchor(g,'caps','plus', 0, -0.6, 0.4); anchor(g,'caps','minus', 0, -0.6, -0.4); },
+  tether(g){ const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0,0.5,0), new THREE.Vector3(0,6,-3), new THREE.Vector3(0,13,-8), new THREE.Vector3(0,20,-12)]);
+    part(g, new THREE.TubeGeometry(curve, 40, 0.13, 6, false), 0x2a2a2a, 0,0,0); anchor(g,'tether','out', 0, 0.5, 0); },
+  battery(g){ part(g, B(3.9,1.9,6.6), 0x2f6b4a, 0,0,0); part(g, B(1.6,0.4,2.2), 0x1f4fa8, 3.0,-0.7,0); anchor(g,'battery','out', 2.2, -0.5, 1.0); },
+  neck(g){ const s = new THREE.Group(); s.position.set(0.2, 10.45, 0); s.rotation.z = -Math.PI/2; part(s, B(2.27,2.25,1.22), 0x2c6fd6, 0,0,0); g.add(s); anchor(g,'neck','sig', -0.9, 8.6, -0.7); },
+  laser(g){ part(g, B(1.4,0.12,1.4), 0x1e5a3a, 0, 3.72, 1.55); part(g, Cy(0.3,1.3), 0xb9c0c8, 0, 4.05, 1.75, [Math.PI/2,0,0]); anchor(g,'laser','sig', 0.2, 3.8, 1.0); },
+  charger(g){ part(g, B(3.4,3.0,2.4), 0xeeeeee, 0, 1.5, 0); part(g, B(0.25,0.9,0.12), 0xd8d8d8, -0.7, 3.45, 0); part(g, B(0.25,0.9,0.12), 0xd8d8d8, 0.7, 3.45, 0); },
+  cp2102(g){ part(g, B(2.2,0.25,1.5), 0xc1272d, 0, 0.13, 0); part(g, B(0.9,0.5,0.8), 0xb7bcc2, -1.3, 0.25, 0); },
+  adapter1A(g){ part(g, B(2.6,2.6,2.0), 0x1b1b1b, 0, 1.3, 0); },
+  phonecam(g){ part(g, Cy(0.4,46), 0x8a8f96, 0, 23, 0); part(g, B(0.8,0.8,17), 0x8a8f96, 0, 45.6, 8.5); part(g, B(7.2,0.8,15), 0x16181c, 0, 44.8, 17); },
+};
+/* [group position in its parent, exploded-view offset] */
+const PLACE = {
+  legFL:[[3.6,0,4.2],[3,-1,3]], legFR:[[-3.6,0,4.2],[-3,-1,3]], legBL:[[3.6,0,-4.2],[3,-1,-3]], legBR:[[-3.6,0,-4.2],[-3,-1,-3]],
+  body:[[0,0,0],[0,0,0]], pca:[[-1.6,7.95,0.4],[-1,3,0]], imu:[[2.3,7.95,0.8],[1.5,3.5,0]], tof:[[0,7.0,5.7],[0,-1.5,2.5]],
+  bracket:[[0,0,4.0],[0,2,1.5]], plate:[[0,0,0],[0,0.6,-1.2]], esp32:[[0,0,0],[0,2.5,0.4]],
+  terminal:[[2.3,8.35,-3.8],[1.5,3,-1]], caps:[[-0.4,8.65,-4.4],[0,4,-1.5]], tether:[[2.3,8.85,-3.8],[1.5,4,-1]],
+  battery:[[-1.6,8.85,-2.6],[0,5,-1]], neck:[[0,0,4.0],[-3,2,1.5]], laser:[[0,0,0],[0,2.5,0]],
+  charger:[[-30,0,-17],[0,2,0]], cp2102:[[-24,0,-19],[0,2,0]], adapter1A:[[-19,0,-19],[0,2,0]], phonecam:[[0,0,-21],[0,0,0]],
+};
+COMPONENTS.forEach(c=>{
+  if (!c.parent) return;
+  const g = new THREE.Group(); const [p, ex] = PLACE[c.id];
+  g.userData.home = new THREE.Vector3(...p); g.userData.ex = new THREE.Vector3(...ex); g.position.copy(g.userData.home);
+  BUILD[c.id](g); PARENT[c.parent].add(g); groups[c.id] = g;
+  g.traverse(o=>{ if (o.isMesh) o.userData.comp = c.id; });
+});
+
+/* sensor views: camera frustum (OV2640 ~50° vertical) and the distance-sensor ray */
+const fovMat = new THREE.LineBasicMaterial({transparent:true, opacity:.5});
+const fovGroup = new THREE.Group(); fovGroup.position.set(0, 2.35, 2.3); groups.esp32.add(fovGroup);
+(function(){ const L = 26, hh = L*Math.tan(25*Math.PI/180), hw = hh*4/3, o = new THREE.Vector3();
+  const c = [[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]].map(([x,y])=>new THREE.Vector3(x,y,L)); const pts = [];
+  c.forEach((p,i)=>pts.push(o,p,p,c[(i+1)%4])); fovGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), fovMat)); })();
+const rayMat = new THREE.LineDashedMaterial({dashSize:0.6, gapSize:0.4, transparent:true});
+const tofRay = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,7.0,5.7), new THREE.Vector3(0,0,12.7)]), rayMat);
+tofRay.computeLineDistances(); roverGroup.add(tofRay);
+const wmMarker = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.6, 32), new THREE.MeshBasicMaterial({transparent:true, opacity:.8, side:THREE.DoubleSide}));
+wmMarker.rotation.x = -Math.PI/2; wmMarker.visible = false; scene.add(wmMarker);
+
+/* ---------------- wiring, kept in robot space ---------------- */
+const WIRES = [
+  {a:'esp32.i2c', b:'pca.i2c', k:'i2c'}, {a:'pca.i2c', b:'imu.i2c', k:'i2c'}, {a:'imu.i2c', b:'tof.i2c', k:'i2c'},
+  {a:'legFL.sig', b:'pca.ch01', k:'sig'}, {a:'legFR.sig', b:'pca.ch23', k:'sig'}, {a:'legBL.sig', b:'pca.ch45', k:'sig'}, {a:'legBR.sig', b:'pca.ch67', k:'sig'},
+  {a:'terminal.plus', b:'pca.vplus', k:'pwr'}, {a:'terminal.plus', b:'esp32.v5', k:'pwr'},
+  {a:'terminal.minus', b:'esp32.gnd', k:'gnd'}, {a:'terminal.minus', b:'pca.gnd', k:'gnd'},
+  {a:'terminal.plus', b:'caps.plus', k:'pwr'}, {a:'terminal.minus', b:'caps.minus', k:'gnd'},
+  {a:'battery.out', b:'terminal.in', k:'cable'}, {a:'neck.sig', b:'pca.ch8', k:'sig'}, {a:'laser.sig', b:'pca.ch9', k:'sig'},
+];
+const wireGroup = new THREE.Group(); roverGroup.add(wireGroup);
+const wireMats = {};
+function buildWireMats(){ const col = {sig:css('--wire-sig'), pwr:css('--wire-pwr'), gnd:css('--wire-gnd'), i2c:css('--wire-i2c'), cable:'#2a2a2a'};
+  for (const k in col) wireMats[k] = new THREE.MeshStandardMaterial({color:new THREE.Color(col[k]), roughness:.5}); }
+let wiresDirty = true;
+
+/* ---------------- isolate & measure ---------------- */
+const dimGroup = new THREE.Group(); scene.add(dimGroup);
+const dimMat = new THREE.LineBasicMaterial({transparent:true});
+const dimTags = [0,1,2].map(()=>{ const t = document.createElement('div'); t.className = 'tag dim'; t.style.display = 'none'; $('#vp').appendChild(t); return t; });
+let dimMids = [];
+const tmp = new THREE.Vector3();
+function compBox(id){ const box = new THREE.Box3(); allMeshes.forEach(m=>{ if (m.userData.comp === id) box.expandByObject(m); }); return box; }
+function updateDims(){
+  dimGroup.children.slice().forEach(l=>{ l.geometry.dispose(); dimGroup.remove(l); });
+  dimMids = [];
+  if (!isolated) return;
+  const box = compBox(isolated), a = box.min, b = box.max, o = 0.7, k = 0.3, V = (x,y,z)=>new THREE.Vector3(x,y,z);
+  const segs = [
+    [V(a.x,a.y,b.z+o), V(b.x,a.y,b.z+o), V(a.x,a.y,b.z), V(a.x,a.y,b.z+o+k), V(b.x,a.y,b.z), V(b.x,a.y,b.z+o+k)],
+    [V(b.x+o,a.y,b.z), V(b.x+o,b.y,b.z), V(b.x,a.y,b.z), V(b.x+o+k,a.y,b.z), V(b.x,b.y,b.z), V(b.x+o+k,b.y,b.z)],
+    [V(b.x+o,a.y,a.z), V(b.x+o,a.y,b.z), V(b.x,a.y,a.z), V(b.x+o+k,a.y,a.z), V(b.x,a.y,b.z), V(b.x+o+k,a.y,b.z)],
+  ];
+  const size = box.getSize(new THREE.Vector3()), mm = [size.x, size.y, size.z].map(v=>(v*10).toFixed(1));
+  segs.forEach((s,i)=>{ dimGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(s), dimMat));
+    dimMids.push(s[0].clone().add(s[1]).multiplyScalar(.5)); dimTags[i].textContent = `${'WHD'[i]} ${mm[i]} mm`; });
+}
+function placeDims(){
+  const w = host.clientWidth, h = host.clientHeight;
+  dimTags.forEach((t,i)=>{ if (!dimMids[i]){ t.style.display = 'none'; return; }
+    tmp.copy(dimMids[i]).project(camera); t.style.display = ''; t.style.left = ((tmp.x+1)/2*w)+'px'; t.style.top = ((1-tmp.y)/2*h)+'px'; });
+}
+function rebuildWires(){
+  wireGroup.children.slice().forEach(m=>{ m.geometry.dispose(); wireGroup.remove(m); });
+  scene.updateMatrixWorld(true);
+  updateDims();
+  if ($('#wires').getAttribute('aria-pressed') !== 'true' || isolated) return;
+  const stage = assembly ? STEPS[step].w : 'all';
+  if (stage === 'none') return;
+  WIRES.forEach(w=>{
+    const ca = w.a.split('.')[0], cb = w.b.split('.')[0];
+    if (!shown.has(ca) || !shown.has(cb)) return;
+    if (stage === 'sig' && !(w.k === 'sig' || w.k === 'i2c')) return;
+    if (w.k === 'i2c' && !active.has('jumpers')) return;
+    const p0 = roverGroup.worldToLocal(anchors[w.a].getWorldPosition(new THREE.Vector3()));
+    const p1 = roverGroup.worldToLocal(anchors[w.b].getWorldPosition(new THREE.Vector3()));
+    const d = p0.distanceTo(p1), mid = p0.clone().add(p1).multiplyScalar(.5);
+    const lowY = Math.max(8.0, Math.min(p0.y, p1.y) - 0.12*d);
+    const c1 = new THREE.Vector3().lerpVectors(p0, mid, .5).setY(lowY), c2 = new THREE.Vector3().lerpVectors(mid, p1, .5).setY(lowY);
+    wireGroup.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([p0, c1, c2, p1]), 40, w.k==='cable'?0.12:0.05, 6, false), wireMats[w.k]));
+  });
+}
+
+/* ---------------- theme + render mode ---------------- */
+function applyTheme(){
+  renderer.setClearColor(new THREE.Color(css('--sheet')));
+  if (grid) scene.remove(grid);
+  grid = new THREE.GridHelper(160, 80, new THREE.Color(css('--line')), new THREE.Color(css('--grid'))); grid.position.y = -3.02; scene.add(grid);
+  const accent = new THREE.Color(css('--accent'));
+  fovMat.color = accent; dimMat.color = accent.clone(); rayMat.color = new THREE.Color(css('--wire-i2c')); wmMarker.material.color = new THREE.Color(css('--ok'));
+  buildWireMats(); applyMode(); wiresDirty = true;
+}
+function applyMode(){
+  const ink = new THREE.Color(css('--ink')), accent = new THREE.Color(css('--accent'));
+  allMeshes.forEach(m=>{
+    const sel = (selected && m.userData.comp === selected) || hl.has(m.userData.comp);
+    m.material.color.copy(blueprint ? ink : m.userData.base);
+    m.material.opacity = blueprint ? (sel ? 0.35 : 0.08) : 1;
+    m.material.depthWrite = !blueprint;
+    m.material.emissive = sel ? accent.clone().multiplyScalar(blueprint ? 0.9 : 0.35) : new THREE.Color(0);
+    const e = m.children[0]; e.material.color.copy(sel ? accent : ink); e.material.opacity = blueprint ? 0.95 : 0.22;
+  });
+  deskMesh.material.opacity = blueprint ? 0.05 : 1; deskMesh.material.depthWrite = !blueprint;
+  deskEdges.material.color.copy(ink); deskEdges.material.opacity = blueprint ? 0.8 : 0.3;
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+new MutationObserver(applyTheme).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+
+/* ---------------- labels ---------------- */
+const tagsEl = $('#tags'), tagEls = {};
+tagsEl.hidden = true;
+COMPONENTS.forEach(c=>{ if (!c.parent) return; const t = document.createElement('div'); t.className = 'tag'; t.innerHTML = `<span class="no">${ITEMNO[c.id]}</span>${c.short}`; tagsEl.appendChild(t); tagEls[c.id] = t; });
+const LABEL_AT = {legFL:[0,7.6,0], legFR:[0,7.6,0], legBL:[0,7.6,0], legBR:[0,7.6,0], body:[3.5,8.1,-5], pca:[0,0.8,-2.6], imu:[0,0.6,0], tof:[0,-0.6,1.2],
+  bracket:[1.8,11.3,0], plate:[1.7,3.8,1.35], esp32:[0,3.6,1.6], terminal:[0,0.9,0], caps:[0,1.1,0], tether:[0,20.5,-12], battery:[0,1.2,0], neck:[2.3,11.8,0],
+  laser:[0,4.6,1.75], charger:[0,3.6,0], cp2102:[0,0.6,0], adapter1A:[0,3.0,0], phonecam:[0,46,17]};
+function updateTags(){
+  if (tagsEl.hidden) return;
+  const w = host.clientWidth, h = host.clientHeight;
+  for (const id in tagEls){
+    const el = tagEls[id];
+    if (!shown.has(id)){ el.style.display = 'none'; continue; }
+    tmp.set(...LABEL_AT[id]); groups[id].localToWorld(tmp); tmp.project(camera);
+    if (tmp.z > 1 || Math.abs(tmp.x) > 1.05 || Math.abs(tmp.y) > 1.05){ el.style.display = 'none'; continue; }
+    el.style.display = ''; el.style.left = ((tmp.x+1)/2*w)+'px'; el.style.top = ((1-tmp.y)/2*h)+'px';
+    el.classList.toggle('sel', id === selected);
+  }
+}
+
+/* ---------------- picking ---------------- */
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let down = null;
+renderer.domElement.addEventListener('pointerdown', e=>{ down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e=>{
+  if (!down || Math.hypot(e.clientX-down[0], e.clientY-down[1]) > 5) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ptr.set((e.clientX-r.left)/r.width*2-1, -(e.clientY-r.top)/r.height*2+1); ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(allMeshes.filter(m=>shown.has(m.userData.comp)), false)[0];
+  select(hit ? hit.object.userData.comp : null);
+});
+
+/* ---------------- inspector, library, BOM ---------------- */
+const rupee = n => '₹' + n.toLocaleString('en-IN');
+const KIND = {kit:'in kit', buy:'buy', opt:'upgrade', diy:'DIY', own:'you own'};
+function priceText(c){ if (c.cat==='kit') return 'in kit'; if (c.cat==='own') return '₹0'; return rupee(c.price); }
+function renderInspector(){
+  const el = $('#insp');
+  if (assembly && !selected){
+    const st = STEPS[step];
+    el.innerHTML = `<div class="eyebrow">Assembly guide · step ${step+1} of ${STEPS.length}</div><h3>${st.t}</h3>
+      <div class="progress"><i style="width:${(step+1)/STEPS.length*100}%"></i></div><p class="steptext">${st.x}</p>
+      ${st.add.length ? `<div class="chips">${st.add.map(id=>`<button class="chip" data-sel="${id}"><b>${ITEMNO[id]}</b> ${BYID[id].short}</button>`).join('')}</div>` : ''}
+      <div class="step-nav"><span class="count">${String(step+1).padStart(2,'0')} / ${STEPS.length}</span>
+        <button data-act="prev" ${step===0?'disabled':''}>← Back</button><button data-act="next" ${step===STEPS.length-1?'disabled':''}>Next →</button></div>`;
+    return;
+  }
+  if (!selected){
+    el.innerHTML = `<div class="eyebrow">Assembly</div><h3>GazeMate walker, v3.0</h3>
+      <p class="role">A 9 × 11 cm four-legged walker. Each leg has a hip servo (swing) and a knee servo (lift), and all 8 hang off one PCA9685 on a 2-wire I²C bus, together with the IMU and the edge sensor. A camera head made from the kit bracket looks ahead and down.</p>
+      <dl class="specs"><dt>Speed</dt><dd>~3 cm/s creep gait</dd><dt>Height</dt><dd>body ~7.5 cm above the desk</dd><dt>Power</dt><dd>2 m tether from a phone charger</dd><dt>Brain</dt><dd>laptop over Wi-Fi; gait engine + reflexes on the robot</dd></dl>
+      <div class="note good">The demo patrols the desk. With <b>World model</b> on, it sees the edge coming (green ring) and slows to a stop early. Switch it off and only the distance-sensor reflex stops it, much closer to the edge. Remove the edge sensor <i>and</i> switch the world model off to see why both exist.</div>`;
+    return;
+  }
+  const c = BYID[selected], on = active.has(c.id);
+  el.innerHTML = `<div class="eyebrow">${KIND[c.cat]}${c.cat==='kit'?' · EB-KIT-085':''}</div><h3>${c.name}</h3><p class="role">${c.role}</p>
+    <dl class="specs">${c.specs.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}<dt>Price</dt><dd>${priceText(c)}</dd></dl>
+    ${c.note ? `<div class="note ${c.note.good?'good':''}">${c.note.t}</div>` : ''}
+    ${c.sw.length ? `<div class="chips">${c.sw.map(id=>`<button class="chip" data-node="${id}">${NODES.find(n=>n.id===id).t} →</button>`).join('')}</div>` : ''}
+    <div class="row-actions">
+      ${c.parent && on ? (isolated===c.id ? `<button aria-pressed="true" data-act="unisolate">Exit isolate</button>` : `<button data-act="isolate">Isolate &amp; measure</button>`) : ''}
+      ${on ? `<button class="danger" data-act="remove">Remove part</button>` : `<button class="go" data-act="add">Add part</button>`}
+      <button data-act="close">${assembly ? 'Back to step' : 'Deselect'}</button></div>`;
+}
+function renderLib(){
+  $('#lib').innerHTML = COMPONENTS.map(c=>`<li class="${active.has(c.id)?'on':'off'} ${selected===c.id?'sel':''}" data-id="${c.id}" role="button" tabindex="0">
+    <span class="dot"></span><span class="nm">${c.name}</span><span class="kind">${KIND[c.cat]}</span></li>`).join('');
+}
+function renderBOM(){
+  const rows = COMPONENTS.filter(c=>active.has(c.id));
+  const extras = rows.filter(c=>['buy','diy','opt'].includes(c.cat)).reduce((s,c)=>s+c.price, 0);
+  $('#costline').innerHTML = `<span>Kit (you have it) <b>${rupee(KIT_PRICE)}</b></span><span class="big">Extras to buy <b>${rupee(extras)}</b></span><span>Whole robot <b>${rupee(KIT_PRICE+extras)}</b></span><span>Shop prices vary ±20%</span>`;
+  $('#bom').innerHTML = `<thead><tr><th class="num">#</th><th>Part</th><th>Source</th><th>Job</th><th class="num">Price</th></tr></thead><tbody>${rows.map(c=>
+    `<tr><td class="num">${ITEMNO[c.id]}</td><td>${c.name}</td><td><span class="pill ${c.cat}">${KIND[c.cat]}</span></td><td>${c.role.split('. ')[0].replace(/\.$/,'')}.</td><td class="num">${priceText(c)}</td></tr>`).join('')}</tbody>`;
+}
+function renderAll(){ renderInspector(); renderLib(); renderBOM(); }
+function syncVisibility(){
+  if (isolated) shown = new Set([isolated]);
+  else if (assembly){ const upto = new Set(STEPS.slice(0, step+1).flatMap(x=>x.add)); shown = new Set([...active].filter(id=>upto.has(id))); }
+  else shown = new Set(active);
+  for (const id in groups) groups[id].visible = shown.has(id);
+  const views = $('#fov').getAttribute('aria-pressed')==='true' && !isolated;
+  fovGroup.visible = views && shown.has('esp32'); tofRay.visible = views && shown.has('tof');
+  deskMesh.visible = !isolated;
+  hl = assembly && !isolated ? new Set(STEPS[step].add) : new Set();
+  applyMode(); wiresDirty = true;
+}
+function setActive(id, on){ on ? active.add(id) : active.delete(id); store.set(STORE_KEY, [...active]); syncVisibility(); renderAll(); }
+function select(id){ if (isolated && id !== isolated){ isolated = null; syncVisibility(); } selected = id; applyMode(); renderAll(); }
+
+/* ---------------- controls ---------------- */
+function setCmd(vn, wn){ cmdV = vn; cmdW = wn; $('#walk').value = vn; $('#turn').value = wn; $('#walkOut').textContent = `${(vn*MAXV).toFixed(1)} cm/s`; $('#turnOut').textContent = `${Math.round(wn*MAXW*180/Math.PI)}°/s`; }
+function setDemo(v){ demo = v; $('#demo').setAttribute('aria-pressed', v); if (!v) setCmd(0, 0); phase = 'walk'; phaseT = 0; }
+function setFollow(v){ follow = v; $('#follow').setAttribute('aria-pressed', v); }
+function isolate(id){
+  if (id && !isolated) savedView = {p:camera.position.clone(), t:controls.target.clone()};
+  isolated = id; explodeTarget = 0; $('#explode').setAttribute('aria-pressed', false);
+  if (id){ setDemo(false); setFollow(false); }
+  syncVisibility();
+  if (id){ scene.updateMatrixWorld(true); const box = compBox(id);
+    const c = box.getCenter(new THREE.Vector3()), r = Math.max(3, box.getSize(new THREE.Vector3()).length());
+    controls.target.copy(c); camera.position.copy(c).add(new THREE.Vector3(1, 0.8, 1.1).normalize().multiplyScalar(r*2.1)); }
+  else if (savedView){ camera.position.copy(savedView.p); controls.target.copy(savedView.t); }
+  controls.update(); renderAll();
+}
+function toggle(btn, fn){ btn.addEventListener('click', ()=>{ const v = btn.getAttribute('aria-pressed') !== 'true'; btn.setAttribute('aria-pressed', v); fn(v); }); }
+toggle($('#demo'), v=>setDemo(v));
+toggle($('#wm'), v=>{ wmOn = v; });
+toggle($('#assembly'), v=>{ assembly = v; step = 0; selected = null; if (isolated) isolate(null); if (v) setDemo(false); syncVisibility(); renderAll(); });
+toggle($('#bpMode'), v=>{ blueprint = v; applyMode(); });
+toggle($('#explode'), v=>{ explodeTarget = v ? 1 : 0; if (v) setDemo(false); });
+toggle($('#labels'), v=>{ tagsEl.hidden = !v; });
+toggle($('#wires'), ()=>{ wiresDirty = true; });
+toggle($('#fov'), ()=>syncVisibility());
+toggle($('#follow'), v=>{ follow = v; });
+$('#resetCam').addEventListener('click', resetCam);
+$('#resetParts').addEventListener('click', ()=>{ active = new Set(COMPONENTS.filter(c=>c.def).map(c=>c.id)); store.set(STORE_KEY,[...active]); syncVisibility(); renderAll(); });
+$('#walk').addEventListener('input', e=>{ setDemo(false); setCmd(+e.target.value, +$('#turn').value); });
+$('#turn').addEventListener('input', e=>{ setDemo(false); setCmd(+$('#walk').value, +e.target.value); });
+$('#stop').addEventListener('click', ()=>{ setDemo(false); setCmd(0, 0); });
+$('#insp').addEventListener('click', e=>{
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.node){ highlightNode(b.dataset.node); $('#map').scrollIntoView({behavior:'smooth', block:'center'}); return; }
+  if (b.dataset.sel){ select(b.dataset.sel); return; }
+  const act = b.dataset.act;
+  if (act === 'remove'){ if (isolated) isolate(null); setActive(selected, false); }
+  if (act === 'add') setActive(selected, true);
+  if (act === 'close'){ if (isolated) isolate(null); select(null); }
+  if (act === 'isolate') isolate(selected);
+  if (act === 'unisolate') isolate(null);
+  if (act === 'prev' || act === 'next'){ step = Math.max(0, Math.min(STEPS.length-1, step + (act==='next'?1:-1))); syncVisibility(); renderAll(); }
+});
+$('#lib').addEventListener('click', e=>{ const li = e.target.closest('li'); if (li) select(li.dataset.id); });
+$('#lib').addEventListener('keydown', e=>{ if (e.key==='Enter'){ const li = e.target.closest('li'); if (li) select(li.dataset.id); } });
+
+/* ---------------- software map ---------------- */
+const svg = $('#map'), NS = 'http://www.w3.org/2000/svg';
+const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; };
+const mdefs = mk('defs',{},svg); const mkr = mk('marker',{id:'arr', viewBox:'0 0 8 8', refX:7, refY:4, markerWidth:7, markerHeight:7, orient:'auto-start-reverse'},mdefs);
+mk('path',{d:'M0,0 L8,4 L0,8 z', style:'fill:var(--ink-2)'},mkr);
+const nodePos = id => { const n = NODES.find(x=>x.id===id); return {x:COLX[n.col], y:n.y}; };
+COLNAMES.forEach((name,i)=>{ mk('text',{x:COLX[i], y:16, class:'colh'},svg).textContent = name; if (i) mk('line',{x1:COLX[i]-22, x2:COLX[i]-22, y1:6, y2:470, class:'colline'},svg); });
+const edgeEls = EDGES.map(([a,b,k])=>{
+  const A = nodePos(a), Bp = nodePos(b); let d;
+  if (Bp.x > A.x){ const x1 = A.x+NW, y1 = A.y+NH/2, x2 = Bp.x, y2 = Bp.y+NH/2, dx = (x2-x1)*.5; d = `M${x1},${y1} C${x1+dx},${y1} ${x2-dx},${y2} ${x2},${y2}`; }
+  else if (Bp.x < A.x){ const x1 = A.x, y1 = A.y+NH/2+8, x2 = Bp.x+NW, y2 = Bp.y+NH/2+8, dx = Math.max(40,(x1-x2)*.35); d = `M${x1},${y1} C${x1-dx},${y1+30} ${x2+dx},${y2+30} ${x2},${y2}`; }
+  else { const up = Bp.y < A.y, x1 = A.x+NW/2, y1 = up ? A.y : A.y+NH, x2 = Bp.x+NW/2, y2 = up ? Bp.y+NH : Bp.y; d = `M${x1},${y1} L${x2},${y2}`; }
+  const p = mk('path',{d, class:'edge'+(k?' '+k:''), 'marker-end':'url(#arr)'},svg); p.dataset.a = a; p.dataset.b = b; return p;
+});
+const nodeEls = {};
+NODES.forEach(n=>{
+  const g = mk('g',{class:'node'+(n.planned?' planned':''), transform:`translate(${COLX[n.col]},${n.y})`, tabindex:0, role:'button', 'aria-label':n.t},svg);
+  mk('rect',{width:NW, height:NH, rx:2},g);
+  mk('text',{x:10, y:20},g).textContent = n.t;
+  mk('text',{x:10, y:38, class:'sub'},g).textContent = n.s;
+  if (n.badge) mk('text',{x:NW-6, y:-5, 'text-anchor':'end', class:'badge', style:`fill:var(${n.planned?'--accent':'--ok'})`},g).textContent = n.badge;
+  g.addEventListener('click', ()=>highlightNode(n.id)); g.addEventListener('keydown', e=>{ if (e.key==='Enter') highlightNode(n.id); });
+  nodeEls[n.id] = g;
+});
+let hlNode = null;
+function highlightNode(id){
+  hlNode = hlNode === id ? null : id;
+  const linked = new Set([hlNode]);
+  edgeEls.forEach(p=>{ const on = hlNode && (p.dataset.a===hlNode || p.dataset.b===hlNode); p.classList.toggle('hl', !!on); p.classList.toggle('dim', !!hlNode && !on); if (on){ linked.add(p.dataset.a); linked.add(p.dataset.b); } });
+  NODES.forEach(n=>{ nodeEls[n.id].classList.toggle('hl', n.id===hlNode); nodeEls[n.id].classList.toggle('dim', !!hlNode && !linked.has(n.id)); });
+  const n = NODES.find(x=>x.id===hlNode);
+  $('#nodeinfo').innerHTML = n ? `<b>${n.t}</b> · ${n.d}${n.hw.length ? `<br>Parts: ${n.hw.map(h=>`<button class="chip" data-hw="${h}">${BYID[h].short}</button>`).join(' ')}` : ''}` : 'Click a box to see what it does.';
+}
+$('#nodeinfo').addEventListener('click', e=>{ const b = e.target.closest('[data-hw]'); if (b){ if (!active.has(b.dataset.hw)) setActive(b.dataset.hw, true); select(b.dataset.hw); $('#vp').scrollIntoView({behavior:'smooth', block:'center'}); } });
+
+/* ---------------- edge sensing ---------------- */
+function offDesk(d, lat){ const s = Math.sin(rover.h), c = Math.cos(rover.h);
+  const px = rover.x + d*s + lat*c, pz = rover.z + d*c - lat*s; return Math.abs(px) > DESK.x || Math.abs(pz) > DESK.z; }
+const offAhead = d => offDesk(d, 0) || offDesk(d, 4) || offDesk(d, -4);
+const REFLEX_D = 12.7, WM_STOP = 18, WM_SLOW = 28;
+function edgeDistance(){ for (let d = REFLEX_D; d <= 40; d += 0.5) if (offAhead(d)) return d; return Infinity; }
+
+/* ---------------- patrol demo ---------------- */
+function runDemo(dt, blocked){
+  phaseT += dt;
+  if (phase === 'walk'){ setCmd(1, 0);
+    stuckT = blocked ? stuckT + dt : 0;
+    if (stuckT > 0.8){ phase = 'turn'; phaseT = 0; turnDir = Math.random() < 0.5 ? -1 : 1; turnDur = 2.2 + Math.random()*2.5; } }
+  else if (phase === 'turn'){ setCmd(0, turnDir);
+    if (phaseT > turnDur && edgeDistance() > WM_SLOW + 4){ phase = 'walk'; phaseT = 0; stuckT = 0; } }
+}
+
+/* ---------------- loop ---------------- */
+function resize(){ const w = host.clientWidth, h = host.clientHeight; renderer.setSize(w, h, false); renderer.domElement.style.width = w+'px'; renderer.domElement.style.height = h+'px'; camera.aspect = w/h; camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(host);
+let last = performance.now(), prevPose = '', lastBlocked = false;
+const frac = x => x - Math.floor(x);
+function tick(now){
+  const dt = Math.min(0.05, (now-last)/1000); last = now;
+  const running = !assembly && !isolated && exploded < 0.02;
+  if (demo && running) runDemo(dt, lastBlocked);
+  let vn = running ? cmdV : 0, wn = running ? cmdW : 0;
+  const legsOk = LEGS.every(id=>active.has(id));
+  if (!legsOk){ vn = 0; wn = 0; }
+  const dE = edgeDistance();
+  const reflex = active.has('tof') && offAhead(REFLEX_D);
+  const useWM = wmOn && active.has('esp32');
+  let wmScale = 1;
+  if (useWM && vn > 0) wmScale = THREE.MathUtils.clamp((dE - WM_STOP)/(WM_SLOW - WM_STOP), 0, 1);
+  if (vn > 0) vn *= wmScale;
+  if (reflex && vn > 0) vn = 0;
+  lastBlocked = (cmdV > 0) && vn < 0.05;
+  /* falling off: no sensing left */
+  const st = $('#status');
+  if (fallT > 0){ fallT -= dt; vn = 0; wn = 0; st.innerHTML = `<b class="bad">Fell off the desk</b> · nothing saw the edge`; if (fallT <= 0){ rover.x = 0; rover.z = 0; rover.h = Math.random()*6; resetCam(); } }
+  else {
+    const wmText = !useWM ? 'world model <b>off</b>' : dE === Infinity ? 'world model: <b class="good">no edge ahead</b>' : wmScale <= 0.01 ? `world model: <b class="good">stopped ${Math.round(dE)} cm from the edge</b>` : `world model: <b>edge in ${Math.round(dE)} cm, slowing</b>`;
+    const rfText = !active.has('tof') ? 'reflex <b class="bad">removed</b>' : reflex ? 'reflex: <b class="bad">EDGE, gait frozen</b>' : 'reflex: <b class="good">clear</b>';
+    st.innerHTML = `${legsOk ? '' : '<b class="bad">a leg is missing · </b>'}${wmText} · ${rfText}`;
+  }
+  wmMarker.visible = useWM && dE !== Infinity && running && fallT <= 0;
+  if (wmMarker.visible){ wmMarker.position.set(rover.x + dE*Math.sin(rover.h), 0.05, rover.z + dE*Math.cos(rover.h)); }
+  /* body motion */
+  const px = rover.x, pz = rover.z;
+  rover.h += wn*MAXW*dt; rover.x += vn*MAXV*Math.sin(rover.h)*dt; rover.z += vn*MAXV*Math.cos(rover.h)*dt;
+  if (fallT <= 0 && (Math.abs(rover.x) > DESK.x - 1.5 || Math.abs(rover.z) > DESK.z - 1.5)) fallT = 2.2;
+  roverGroup.position.set(rover.x, fallT > 0 ? -Math.min(6, (2.2-fallT)*10) : 0, rover.z); roverGroup.rotation.y = rover.h;
+  roverGroup.rotation.z = fallT > 0 ? Math.min(0.9, (2.2-fallT)*1.5) : 0;
+  if (follow && (px !== rover.x || pz !== rover.z)){ const d = new THREE.Vector3(rover.x-px, 0, rover.z-pz); camera.position.add(d); controls.target.add(d); }
+  /* creep gait: one leg swings forward while three push back */
+  const act = Math.min(1, Math.abs(vn) + Math.abs(wn));
+  if (act > 0.02) gaitPhase += dt * 2*Math.PI * (0.45 + 0.7*act);
+  legRigs.forEach(L=>{
+    const sLeg = act > 0.02 ? (vn*(-L.sx) + wn) / Math.max(1, Math.abs(vn)+Math.abs(wn)) : 0;
+    const A = 0.38*sLeg, p = frac(gaitPhase/(2*Math.PI) + L.off);
+    let sw, lift;
+    if (p < 0.25){ const s = p/0.25; sw = -A + 2*A*s; lift = act > 0.02 ? Math.sin(Math.PI*s)*0.55 : 0; }
+    else { const t = (p-0.25)/0.75; sw = A - 2*A*t; lift = 0; }
+    const k = Math.min(1, dt*14); L.sw += (sw - L.sw)*k; L.lift += (lift - L.lift)*k;
+    L.hip.rotation.y = L.base + L.sw; L.knee.rotation.x = -L.lift;
+  });
+  exploded += (explodeTarget - exploded) * Math.min(1, dt*6);
+  for (const id in groups){ const g = groups[id]; g.position.copy(g.userData.home).addScaledVector(g.userData.ex, exploded); }
+  headPivot.position.y = 10.45 + 2*exploded;
+  const pose = exploded.toFixed(3);
+  if (pose !== prevPose){ prevPose = pose; wiresDirty = true; }
+  if (wiresDirty){ wiresDirty = false; rebuildWires(); }
+  controls.update(); renderer.render(scene, camera); updateTags(); placeDims();
+  requestAnimationFrame(tick);
+}
+resetCam(); setCmd(0, 0); applyTheme(); syncVisibility(); renderAll(); resize(); requestAnimationFrame(tick);
+})();
+</script>
+
+</body></html>

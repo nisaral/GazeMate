@@ -1,25 +1,28 @@
-# GazeMate v3.0
+# GazeMate v3.1
 
 **Low-cost embodied AI · Active vision · World models · Reinforcement learning · ROS 2**
 
-GazeMate is a ~₹2,800 **four-legged desk walker**. It has 8 SG90 servos (2 from the Electrobot
-EB-KIT-085 kit, 6 bought), a camera head made from the kit's ESP32-CAM and bracket, an IMU, and a
-distance sensor watching for the table edge. All of it runs on one PCA9685 I²C bus that new parts
-plug into. The brain runs on a laptop using computer vision, RL, a learned world model and ROS 2.
-Plan, parts and wiring: [`docs/walker_plan.md`](docs/walker_plan.md).
+GazeMate is a ~₹2,500 **two-legged desk walker**. It has 4 SG90 servos (2 from the Electrobot
+EB-KIT-085 kit, 2 bought): a hip that twists each leg and an ankle that tilts the robot onto one
+foot. A camera head is made from the kit's ESP32-CAM and bracket. An IMU and a distance sensor
+watch balance and the table edge. All of it runs on one PCA9685 I²C bus, split on a mini
+breadboard, so it can be built **without soldering**. The brain runs on a laptop using computer
+vision, RL, a learned world model and ROS 2. Plan, feasibility, parts and wiring:
+[`docs/biped_plan.md`](docs/biped_plan.md).
 
-**What it learns first:** to walk on wobbly ₹70 servos, and to stop *before* the table ends. The
-world model sees the edge in the camera image and predicts the fall, instead of waiting for the
-last-moment distance-sensor reflex.
+**What it learns first:** to walk on two wobbly ₹70 servos without tipping over, and to stop
+*before* the table ends. The world model sees the edge in the camera image and predicts the fall,
+instead of waiting for the last-moment distance-sensor reflex.
 
-> **Research question:** Can a world model learned from camera + IMU data teach a ₹2,800
-> servo quadruped to walk and to anticipate table edges, compared with a scripted gait and
-> model-free RL (PPO)? DayDreamer showed this on an expensive robot dog; this project tests it
-> on cheap hardware.
+> **Research question:** Can a world model learned from camera + IMU data teach a ₹2,500
+> servo biped to walk and to anticipate table edges, compared with a scripted oscillator gait and
+> model-free RL (PPO)? DayDreamer showed world-model walking on an expensive robot dog; this
+> project tests it on hobby servos.
 
 ## Build it
 - **Interactive 3D blueprint:** open [`docs/blueprint/index.html`](docs/blueprint/index.html) in a browser. It has a 12-step assembly guide, isolate-and-measure in mm, live wiring, add/remove parts with a live parts list, a walking patrol demo (world-model anticipation vs reflex) and the software map.
-- **Walker plan (parts, wiring, sensors, learning plan, safety):** [`docs/walker_plan.md`](docs/walker_plan.md).
+- **Biped plan (feasibility, parts, soldering, wiring, learning plan, safety):** [`docs/biped_plan.md`](docs/biped_plan.md).
+- **Four-legged alternative:** [`docs/walker_quad_plan.md`](docs/walker_quad_plan.md), blueprint [`docs/blueprint/walker-quad-v3.html`](docs/blueprint/walker-quad-v3.html).
 - **Step 1, bench-test the kit as the v1 head:** [`docs/build_hardware.md`](docs/build_hardware.md). This proves the camera, servos and Wi-Fi before cutting anything.
 - **Software, from zero to policies:** [`docs/build_software.md`](docs/build_software.md). Works without hardware using the mock robot.
 
@@ -31,7 +34,8 @@ pipeline is developed and tested.
 
 | Path | What |
 |---|---|
-| [`docs/walker_plan.md`](docs/walker_plan.md) | v3.0 walker: kit reuse, buy list, wiring, sensors, learning plan, safety |
+| [`docs/biped_plan.md`](docs/biped_plan.md) | v3.1 biped: feasibility, kit reuse, buy list, no-solder build, wiring, learning plan |
+| [`docs/walker_quad_plan.md`](docs/walker_quad_plan.md) | v3.0 quadruped alternative |
 | [`docs/task.md`](docs/task.md) | v1 head: Find-and-Point task and benchmark protocol |
 | [`docs/build_hardware.md`](docs/build_hardware.md) / [`build_software.md`](docs/build_software.md) | Build guides |
 | [`docs/blueprint/`](docs/blueprint) | Interactive 3D CAD-style blueprint (single HTML file) |

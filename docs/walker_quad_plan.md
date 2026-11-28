@@ -4,8 +4,11 @@ GazeMate becomes a **small four-legged walker** that lives on your study table. 
 the Electrobot EB-KIT-085 kit plus about **₹1,270 of extras**. The world model's first job is
 the most basic one for a legged robot: **walk, and stop before the table ends**.
 
+> **Alternative design.** The current plan is the cheaper two-legged walker:
+> [`biped_plan.md`](biped_plan.md). Four legs is the easier, steadier option if the biped tips too much.
+
 Interactive 3D drawing with assembly guide, measurements, wiring and a patrol demo:
-[`blueprint/index.html`](blueprint/index.html). Earlier designs are kept in the same folder:
+[`blueprint/walker-quad-v3.html`](blueprint/walker-quad-v3.html). Earlier designs are kept in the same folder:
 the head ([`head-v1.html`](blueprint/head-v1.html)) and the wheeled rover
 ([`rover-wheels-v2.html`](blueprint/rover-wheels-v2.html)).
 
