@@ -1,0 +1,790 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
+<title>GazeMate Blueprint</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: drafting sheet. A title block on top, the 3D model beside an inspector, then the software map, then the parts list. */
+:root{
+  --paper:#e9eff6; --sheet:#f5f8fb; --ink:#17365a; --ink-2:#4a6587; --line:#b9c9dc; --grid:#d3dfeb;
+  --accent:#d9831f; --ok:#2f8a57; --warn:#b5482f; --wire-sig:#d9831f; --wire-pwr:#c8372d; --wire-gnd:#3b3b3b;
+  --display:"Chakra Petch", "Bahnschrift", "Segoe UI", sans-serif;
+  --body:"IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#0b1a2b; --sheet:#0f2236; --ink:#bfe3ff; --ink-2:#7fa3c6; --line:#24476b; --grid:#16314d;
+  --accent:#f2a33a; --ok:#5cc98a; --warn:#ff7b5c; --wire-sig:#f2a33a; --wire-pwr:#ff5a4e; --wire-gnd:#9fb3c8; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#0b1a2b; --sheet:#0f2236; --ink:#bfe3ff; --ink-2:#7fa3c6; --line:#24476b; --grid:#16314d;
+  --accent:#f2a33a; --ok:#5cc98a; --warn:#ff7b5c; --wire-sig:#f2a33a; --wire-pwr:#ff5a4e; --wire-gnd:#9fb3c8; color-scheme:dark}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.5}
+.wrap{max-width:1320px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:22px}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:.01em}
+h1{font-size:clamp(26px,4vw,40px);font-weight:700}
+h2{font-size:20px;font-weight:600}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
+.titleblock{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:end;border:1.5px solid var(--ink);background:var(--sheet);padding:14px 16px}
+.tb-cells{display:grid;grid-template-columns:repeat(4,auto);border-left:1px solid var(--line)}
+.tb-cells div{padding:2px 12px;border-right:1px solid var(--line)}
+.tb-cells b{display:block;font-family:var(--mono);font-weight:500;font-size:13px;font-variant-numeric:tabular-nums}
+.lede{max-width:70ch;color:var(--ink-2);margin:6px 0 0}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px}
+.viewport{position:relative;min-height:540px;border:1.5px solid var(--ink);background:var(--sheet);overflow:hidden}
+#three{position:absolute;inset:0}
+#three canvas{display:block}
+.toolbar{position:absolute;left:10px;top:10px;right:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.toolbar>*{pointer-events:auto}
+.ctrls{position:absolute;left:10px;bottom:10px;right:10px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;background:color-mix(in srgb,var(--sheet) 88%,transparent);border:1px solid var(--line);padding:8px 12px}
+.ctrls label{font-family:var(--mono);font-size:12px;display:flex;align-items:center;gap:8px;color:var(--ink-2)}
+.ctrls output{font-variant-numeric:tabular-nums;min-width:4ch;color:var(--ink)}
+input[type=range]{accent-color:var(--accent);width:130px}
+button,.btn{font:500 12px var(--mono);letter-spacing:.04em;color:var(--ink);background:var(--sheet);border:1px solid var(--ink-2);padding:6px 10px;cursor:pointer}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button[aria-pressed="true"]{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.danger{border-color:var(--warn);color:var(--warn)}
+button.go{border-color:var(--ok);color:var(--ok)}
+.tag{position:absolute;transform:translate(-50%,-100%);font:500 10.5px var(--mono);color:var(--ink);background:var(--sheet);border:1px solid var(--line);padding:1px 5px;white-space:nowrap;pointer-events:none;letter-spacing:.03em}
+.tag.sel{border-color:var(--accent);color:var(--accent)}
+.tag .no{display:inline-block;min-width:1.5em;margin-right:4px;padding:0 3px;border-radius:50%;border:1px solid currentColor;text-align:center;font-size:9.5px}
+.tag.dim{background:var(--accent);color:var(--sheet);border-color:var(--accent);transform:translate(-50%,-50%);font-variant-numeric:tabular-nums}
+.step-nav{display:flex;align-items:center;gap:8px;margin-top:12px}
+.step-nav .count{font:500 12px var(--mono);color:var(--ink-2);margin-right:auto;font-variant-numeric:tabular-nums}
+.progress{height:3px;background:var(--line);margin-top:10px}
+.progress i{display:block;height:100%;background:var(--accent);transition:width .25s}
+.steptext{margin:8px 0 0}
+.steptext code{font-family:var(--mono);font-size:12px;background:color-mix(in srgb,var(--ink) 8%,transparent);padding:0 3px}
+#tags[hidden]{display:none}
+.panel{border:1.5px solid var(--ink);background:var(--sheet);display:flex;flex-direction:column;min-width:0;max-height:640px}
+.panel section{padding:14px 16px;border-bottom:1px solid var(--line)}
+.panel section:last-child{border-bottom:0;overflow:auto;flex:1}
+.insp h3{font-size:18px}
+.insp .role{color:var(--ink-2);margin:4px 0 10px}
+dl.specs{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0;font-size:13px}
+dl.specs dt{font-family:var(--mono);font-size:11.5px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em;padding-top:2px}
+dl.specs dd{margin:0;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.chip{font:500 11px var(--mono);border:1px solid var(--line);padding:2px 7px;cursor:pointer;background:transparent;color:var(--ink)}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.note{margin-top:10px;padding:8px 10px;border-left:3px solid var(--warn);background:color-mix(in srgb,var(--warn) 9%,transparent);font-size:12.5px}
+.note.good{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 9%,transparent)}
+.row-actions{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+.lib{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:2px}
+.lib li{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:4px 6px;cursor:pointer}
+.lib li:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.lib li.sel{outline:1px solid var(--accent)}
+.lib .dot{width:9px;height:9px;border:1.5px solid var(--ink-2)}
+.lib li.on .dot{background:var(--ink);border-color:var(--ink)}
+.lib .nm{font-size:13px}
+.lib .kind{font:500 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+.lib li.off .nm{color:var(--ink-2);text-decoration:line-through}
+.libhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card{border:1.5px solid var(--ink);background:var(--sheet);padding:16px}
+.sechead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:10px;margin-bottom:12px}
+.sechead p{margin:4px 0 0;color:var(--ink-2);max-width:72ch}
+.mapscroll{overflow-x:auto;border:1px solid var(--line);background:var(--paper)}
+#map{display:block;min-width:980px;width:100%;height:auto}
+#map .node rect{fill:var(--sheet);stroke:var(--ink-2);stroke-width:1.2}
+#map .node text{fill:var(--ink);font-family:var(--body);font-size:12.5px;font-weight:600}
+#map .node text.sub{fill:var(--ink-2);font-family:var(--mono);font-size:10.5px;font-weight:400}
+#map .node{cursor:pointer}
+#map .node.hl rect{stroke:var(--accent);stroke-width:2.2}
+#map .node.dim{opacity:.35}
+#map .node.status-train rect{stroke-dasharray:4 3}
+#map .edge{fill:none;stroke:var(--ink-2);stroke-width:1.3;opacity:.75}
+#map .edge.cmd{stroke:var(--wire-sig);stroke-dasharray:6 4}
+#map .edge.off{stroke-dasharray:2 4}
+#map .edge.hl{stroke:var(--accent);stroke-width:2.4;opacity:1}
+#map .edge.dim{opacity:.12}
+#map .colh{fill:var(--ink-2);font-family:var(--mono);font-size:10.5px;letter-spacing:.14em}
+#map .colline{stroke:var(--grid);stroke-width:1}
+#map .badge{font-family:var(--mono);font-size:10px;font-weight:500}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font:500 11.5px var(--mono);color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:26px;border-top:2px solid var(--ink-2)}
+.legend i.cmd{border-top:2px dashed var(--wire-sig)}
+.legend i.off{border-top:2px dotted var(--ink-2)}
+.legend i.sig{border-color:var(--wire-sig)} .legend i.pwr{border-color:var(--wire-pwr)} .legend i.gnd{border-color:var(--wire-gnd)}
+#nodeinfo{margin-top:10px;font-size:13px;min-height:2.6em;color:var(--ink-2)}
+#nodeinfo b{color:var(--ink)}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);text-align:left;border-bottom:1.5px solid var(--ink);padding:6px 8px}
+td{border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono)}
+tfoot td{border-bottom:0;border-top:1.5px solid var(--ink);font-weight:600}
+.pill{font:500 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:1px 6px;border:1px solid currentColor}
+.pill.kit{color:var(--ink-2)} .pill.buy{color:var(--accent)} .pill.extra{color:var(--ok)} .pill.diy{color:var(--ink-2)}
+.hint{font:400 11.5px var(--mono);color:var(--ink-2)}
+@media (max-width:980px){.stage{grid-template-columns:1fr}.panel{max-height:none}.viewport{min-height:440px}.titleblock{grid-template-columns:1fr}.tb-cells{grid-template-columns:repeat(2,auto)}}
+@media (max-width:520px){.ctrls{gap:6px 12px} input[type=range]{width:96px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+</head><body>
+<div class="wrap">
+  <header class="titleblock">
+    <div>
+      <div class="eyebrow">Drawing GM-001 · 2-DOF pan/tilt vision head</div>
+      <h1>GazeMate Blueprint</h1>
+      <p class="lede">GazeMate v1.1 is a find-and-point desk assistant. Ask it for an object and it searches the desk, remembers where things are, and puts a laser dot on it. This drawing shows every part, where it sits and how it is wired. Click a part to inspect, measure or remove it, or follow the assembly guide.</p>
+    </div>
+    <div class="tb-cells">
+      <div><span class="eyebrow">Scale</span><b>1 grid = 1 cm</b></div>
+      <div><span class="eyebrow">DOF</span><b>2 (pan, tilt)</b></div>
+      <div><span class="eyebrow">Rev</span><b>v1.1</b></div>
+      <div><span class="eyebrow">Author</span><b>K. Nisar</b></div>
+    </div>
+  </header>
+
+  <div class="stage">
+    <div class="viewport" id="vp">
+      <div id="three" aria-label="3D model of the GazeMate head"></div>
+      <div id="tags"></div>
+      <div class="toolbar">
+        <button id="assembly" aria-pressed="false" title="Build the head step by step">Assembly guide</button>
+        <button id="bpMode" aria-pressed="true" title="Toggle blueprint wireframe or solid render">Blueprint</button>
+        <button id="explode" aria-pressed="false">Exploded view</button>
+        <button id="labels" aria-pressed="true">Labels</button>
+        <button id="wires" aria-pressed="true">Wiring</button>
+        <button id="fov" aria-pressed="true">Camera view cone</button>
+        <button id="demo" aria-pressed="false">Tracking demo</button>
+        <button id="resetCam">Reset view</button>
+      </div>
+      <div class="ctrls">
+        <label for="pan">PAN <input type="range" id="pan" min="-90" max="90" value="0"><output id="panOut">0°</output></label>
+        <label for="tilt">TILT <input type="range" id="tilt" min="30" max="150" value="90"><output id="tiltOut">90°</output></label>
+        <span class="hint">Drag to orbit · scroll to zoom · click a part</span>
+      </div>
+    </div>
+
+    <aside class="panel">
+      <section class="insp" id="insp"></section>
+      <section>
+        <div class="libhead"><h2>Parts library</h2><button id="resetParts" title="Restore the v1.1 parts list">Reset to v1.1</button></div>
+        <ul class="lib" id="lib"></ul>
+      </section>
+    </aside>
+  </div>
+
+  <section class="card">
+    <div class="sechead">
+      <div>
+        <div class="eyebrow">Software ↔ hardware</div>
+        <h2>How the code connects to the robot</h2>
+        <p>The ESP32 only streams camera frames and moves servos. All the intelligence runs on the laptop: the detector, the PPO policy and the world model all close the loop over Wi-Fi. Click a box to highlight its connections and the parts it drives.</p>
+      </div>
+      <div class="legend">
+        <span><i></i>data (pixels, observations)</span>
+        <span><i class="cmd"></i>motor commands</span>
+        <span><i class="off"></i>offline training</span>
+      </div>
+    </div>
+    <div class="mapscroll"><svg id="map" viewBox="0 0 1080 540" role="img" aria-label="Software architecture map"></svg></div>
+    <div id="nodeinfo">Click a box to see what it does.</div>
+  </section>
+
+  <section class="card">
+    <div class="sechead">
+      <div>
+        <div class="eyebrow">Bill of materials</div>
+        <h2>Parts list</h2>
+        <p>Updates as you add or remove parts. Prices are approximate Indian retail (₹). The Electrobot EB-KIT-085 kit covers the board, programmer, both servos, the bracket and a 1A adapter for ₹1,446.</p>
+      </div>
+      <div class="legend"><span><i class="sig"></i>signal</span><span><i class="pwr"></i>+5 V</span><span><i class="gnd"></i>ground</span></div>
+    </div>
+    <div class="tablewrap"><table id="bom"></table></div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const store = {get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+               set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------------- component catalogue ---------------- */
+const KIT = 'Electrobot EB-KIT-085';
+const COMPONENTS = [
+  {id:'esp32', name:'ESP32-CAM (AI-Thinker)', short:'ESP32-CAM', cat:'kit', price:1446, priceNote:'whole kit',
+   parent:'tilt', def:true,
+   role:'The robot’s eye and its only computer. It streams video over Wi-Fi and drives both servos.',
+   specs:[['MCU','ESP32 dual-core 240 MHz, 4 MB PSRAM'],['Camera','OV2640, streamed at QVGA 320×240'],['Wi-Fi','2.4 GHz, HTTP :80 control, :81 MJPEG'],['Power','5 V on the 5V pin, ~250 mA peak'],['Pins used','GPIO14 → pan, GPIO15 → tilt, GND common']],
+   note:{good:true,t:'Firmware: firmware/gazemate_esp32cam.ino. Servo PWM uses LEDC timers 1–2 because the camera holds timer 0.'}},
+  {id:'panServo', name:'SG90 servo (pan)', short:'Pan servo', cat:'kit', price:0, parent:'scene', def:true,
+   role:'Turns the whole head left and right around the vertical axis.',
+   specs:[['Range','−90° … +90° (software-limited)'],['Speed','~0.1 s / 60° at 5 V (calibrate.py measures it)'],['Torque','1.8 kg·cm'],['Wires','orange = signal (GPIO14), red = +5 V, brown = GND']]},
+  {id:'tiltServo', name:'SG90 servo (tilt)', short:'Tilt servo', cat:'kit', price:0, parent:'pan', def:true,
+   role:'Nods the camera up and down. It rides on the pan bracket, so it turns with the pan axis.',
+   specs:[['Range','30° … 150° (firmware clamps it)'],['Torque','1.8 kg·cm, enough for a 10 g board'],['Wires','orange = signal (GPIO15), red = +5 V, brown = GND']],
+   note:{t:'Keep tilt within 30–150°. Beyond that the board hits the bracket and the servo stalls and draws current.'}},
+  {id:'panBracket', name:'Pan bracket (U-frame)', short:'Pan bracket', cat:'kit', price:0, parent:'pan', def:true,
+   role:'Bolts to the pan servo horn and holds the tilt servo.', specs:[['Material','ABS / thin aluminium (kit)'],['Fixing','M2 screws + horn screw']]},
+  {id:'tiltBracket', name:'Camera mount plate', short:'Camera mount', cat:'kit', price:0, parent:'tilt', def:true,
+   role:'Holds the ESP32-CAM upright on the tilt axis, lens forward.', specs:[['Fixing','double-sided tape or M2 standoffs'],['Note','keep the antenna end clear of metal']]},
+  {id:'cp2102', name:'CP2102 USB-UART programmer', short:'CP2102', cat:'kit', price:0, parent:'scene', def:true,
+   role:'Only used to flash firmware from the laptop. It is unplugged during normal running.',
+   specs:[['Wiring','TX→U0R, RX→U0T, GND, 5V'],['Flash mode','GPIO0 to GND while resetting'],['Port','USB to laptop (Arduino IDE / PlatformIO)']]},
+  {id:'adapter1A', name:'5 V 1 A adapter (logic)', short:'5V 1A logic', cat:'kit', price:0, parent:'scene', def:true,
+   role:'Powers the ESP32-CAM only. Keep it separate from the servos so motor spikes don’t reset the board.',
+   specs:[['Output','5 V DC, 1 A'],['Goes to','ESP32 5V + GND']]},
+  {id:'terminal', name:'DC jack screw terminal', short:'DC terminal', cat:'kit', price:0, parent:'scene', def:true,
+   role:'Where the servo supply lands. Both servo power leads and the common ground meet here.',
+   specs:[['Rating','5.5×2.1 mm barrel, screw outputs'],['+','both servo red wires, + capacitor leg'],['−','both servo brown wires, ESP32 GND (common ground)']]},
+  {id:'adapter3A', name:'5 V 3 A adapter (servos)', short:'5V 3A servos', cat:'buy', price:250, parent:'scene', def:true,
+   role:'Dedicated servo supply. Two SG90s can pull over 1 A together when they start or stall.',
+   specs:[['Output','5 V DC, 3 A, 5.5×2.1 mm barrel'],['Why','the kit’s 1 A adapter browns out under servo load']]},
+  {id:'cap', name:'1000 µF electrolytic capacitor', short:'1000 µF cap', cat:'buy', price:15, parent:'scene', def:true,
+   role:'Sits across the servo + and −. It absorbs current spikes when the servos start moving.',
+   specs:[['Rating','1000 µF, ≥10 V'],['Polarity','long leg / unmarked side to +5 V']],
+   note:{t:'Polarised. Fitting it backwards can make it pop.'}},
+  {id:'jumpers', name:'Jumper wire pack (M-F, F-F)', short:'Jumpers', cat:'buy', price:80, parent:null, def:true,
+   role:'Signal and power leads. The kit includes only 3 jumpers, which is not enough.', specs:[['Need','about 10 (M-F and F-F)']]},
+  {id:'laser', name:'1 mW laser dot module (650 nm)', short:'Laser pointer', cat:'buy', price:80, parent:'tilt', def:true,
+   role:'The v1.1 “hand”. It puts a red dot on the object the robot found, so the task ends in a physical action the camera can verify.',
+   specs:[['Class','2 (≤1 mW). Do not buy 5 mW “KY-008” pens'],['Mount','above the lens, parallel to it (≈1.6 cm offset)'],['Drive','GPIO13 → 1 kΩ → 2N2222 → laser −'],['Safety','2 s auto-off, refused while tilted above the desk']],
+   note:{t:'Never point it at people or pets. The firmware interlock only allows it at or below desk level. Set LASER_TILT_LIMIT after assembly.'}},
+  {id:'transistor', name:'2N2222 NPN + 1 kΩ resistor', short:'2N2222', cat:'buy', price:10, parent:'scene', def:true,
+   role:'Switches the laser’s ~25 mA, because an ESP32 pin should not drive it directly.', specs:[['Base','1 kΩ from GPIO13'],['Collector','laser − lead'],['Emitter','GND']]},
+  {id:'base', name:'Base plate (MDF / cardboard)', short:'Base plate', cat:'diy', price:0, parent:'scene', def:true,
+   role:'Weighted base that keeps the head from tipping when it pans fast.', specs:[['Size','10 × 8 cm'],['Tip','hot-glue the pan servo tabs, or use M2 screws']]},
+  /* optional extras */
+  {id:'breadboard', name:'Mini breadboard (170 pt)', short:'Breadboard', cat:'extra', price:60, parent:'scene', def:false,
+   role:'Tidier power distribution than twisting wires in the terminal.', specs:[['Use','5 V and GND rails for servos + cap']]},
+  {id:'oled', name:'0.96" OLED (I²C SSD1306)', short:'OLED', cat:'extra', price:180, parent:'scene', def:false,
+   role:'A small screen for eyes. Not recommended for v1, because the browser face already does this.',
+   specs:[['Bus','I²C, needs 2 free GPIOs'],['Free pins','none safe: GPIO13 now drives the laser, and GPIO12 is a boot strapping pin']],
+   note:{t:'Conflicts with the laser on GPIO13. If GPIO12 is pulled high at boot, the ESP32 fails to start. Use face/face_server.py on a phone instead.'}},
+  {id:'powerbank', name:'USB power bank (5 V 2 A+)', short:'Power bank', cat:'extra', price:700, parent:'scene', def:false,
+   role:'A later upgrade so the head can run without a cable. It replaces both adapters.', specs:[['Need','≥2 A port, does not auto-sleep at low load'],['Runtime','≈ 6–8 h on 10 000 mAh']]},
+  {id:'led', name:'Status LED + 220 Ω', short:'Status LED', cat:'extra', price:5, parent:'scene', def:false,
+   role:'Shows Wi-Fi and tracking state. The on-board flash LED on GPIO4 can do this too.', specs:[['Pin','GPIO4 (flash LED) or GPIO2']]},
+];
+const BYID = Object.fromEntries(COMPONENTS.map(c=>[c.id,c]));
+
+/* ---------------- software map ---------------- */
+const NODES = [
+  {id:'cam', col:0, y:60, t:'OV2640 camera', s:'QVGA JPEG frames', hw:['esp32'], d:'Captures 320×240 JPEGs with CAMERA_GRAB_LATEST, so stale frames are dropped and latency stays low.'},
+  {id:'fw', col:0, y:160, t:'ESP32 firmware', s:'gazemate_esp32cam.ino', hw:['esp32'], d:'Two HTTP servers: :80 for control and the slider page, :81 for the MJPEG stream. It clamps servo angles and drives them with ESP32Servo.'},
+  {id:'servos', col:0, y:290, t:'Pan / tilt servos', s:'GPIO14 · GPIO15', hw:['panServo','tiltServo'], d:'Physical actuators. PWM comes from the firmware. Power comes from the separate 5 V 3 A rail.'},
+  {id:'stream', col:1, y:90, t:'Video stream', s:':81 /stream (MJPEG)', hw:['esp32'], d:'Frames reach the laptop over Wi-Fi. Measured round-trip latency feeds the simulator through calibrate.py.'},
+  {id:'api', col:1, y:240, t:'Control API', s:':80 /servo /state', hw:['esp32'], d:'/servo?pan=&tilt= moves the head and /state returns the current angles. mock_robot.py serves the same API from MuJoCo.'},
+  {id:'laser', col:0, y:390, t:'Laser pointer', s:'GPIO13 · 1 mW · v1.1', hw:['laser','transistor'], d:'/servo?…&laser=1 turns the dot on. The firmware turns it off after 2 s without a command and refuses it while the head looks above the desk. The camera sees its own dot, so pointing error is measured automatically.'},
+  {id:'det', col:2, y:50, t:'Object detector', s:'HSV now → YOLO-World next', hw:[], d:'Today: an HSV threshold gives (u, v, visible), and parse_instruction() maps “find the blue ball” to a colour. Next: an open-vocabulary detector (YOLO-World-S on laptop CPU) so any object name works.'},
+  {id:'obs', col:2, y:140, t:'ObsBuilder', s:'10-D observation', hw:[], d:'Rebuilds exactly what the sim gives the policy: u, v, visible, pan, tilt, previous action, last-seen memory and time since seen.'},
+  {id:'calib', col:2, y:250, t:'System ID', s:'sim2real/calibrate.py', hw:['panServo','tiltServo','esp32'], d:'Measures latency, servo speed and field of view on the real robot, then writes robot_params.json so the sim matches the hardware.'},
+  {id:'ros', col:2, y:370, t:'ROS 2 bridge', s:'camera · servo · policy nodes', hw:['esp32'], d:'gazemate_bridge publishes /gazemate/image and joint_states and accepts /gazemate/cmd. Tested in Docker on Jazzy.'},
+  {id:'face', col:2, y:460, t:'Browser face', s:'face_server.py :8090', hw:[], d:'Animated eyes on a phone that follow the target. This replaces the OLED.'},
+  {id:'pd', col:3, y:40, t:'PD baseline', s:'sweep + centre', hw:[], badge:'44% in view', d:'Classical controller: sweeps pan while the target is unseen, then centres it with PD on (u, v).'},
+  {id:'ppo', col:3, y:115, t:'PPO policy v2', s:'stable-baselines3 MLP', hw:[], badge:'68% sim · 84% HTTP', d:'Trained for 1M steps in MuJoCo with a difficulty curriculum and memory observations. Exported as a portable .pt file.'},
+  {id:'wm', col:3, y:205, t:'World model (RSSM)', s:'pixels → latent dreams', hw:[], badge:'retraining', status:'train', d:'Learns to predict the next camera frame and reward from actions. v2 adds a target-aware loss and an auxiliary (visible, u, v) head, because the target is only ~10 px. For find-and-point, its job is memory: it predicts what the robot would see if it looked elsewhere, so it can go straight back to an object seen earlier.'},
+  {id:'cem', col:3, y:290, t:'CEM planner', s:'plans in imagination', hw:[], badge:'v1: 6%', status:'train', d:'Samples 1000 action sequences, imagines each 15 steps ahead inside the world model, and executes the best first action.'},
+  {id:'ac', col:3, y:375, t:'Dream actor-critic', s:'train_actor.py', hw:[], badge:'next', status:'train', d:'Dreamer-style learning: the policy trains only on imagined rollouts and backpropagates through the learned dynamics.'},
+  {id:'mujoco', col:4, y:40, t:'MuJoCo twin', s:'sim/gazemate.xml', hw:['panServo','tiltServo','esp32'], d:'A digital copy of the head: same joint limits, camera FOV and servo gains, in a furnished room with a moving red target.'},
+  {id:'env', col:4, y:125, t:'Gym environment', s:'GazeMateEnv', hw:[], d:'Adds action latency, a servo speed limit, observation noise and curriculum. from_params() loads real measurements.'},
+  {id:'trainppo', col:4, y:210, t:'PPO training', s:'train_ppo.py (Colab)', hw:[], d:'Parallel envs, curriculum from 0 to 1 over 60% of training. On CPU it beats GPU for a small MLP.'},
+  {id:'collect', col:4, y:295, t:'Data + WM training', s:'collect.py → train_wm.py', hw:[], d:'Records pixel episodes (50% PPO-driven), then trains the RSSM on a Colab T4 with an open-loop imagination check.'},
+];
+const EDGES = [
+  ['cam','fw'],['fw','stream'],['fw','api'],['api','servos','cmd'],['api','laser','cmd'],
+  ['stream','det'],['det','obs'],['obs','pd'],['obs','ppo'],['stream','wm'],['wm','cem'],['wm','ac'],
+  ['pd','api','cmd'],['ppo','api','cmd'],['cem','api','cmd'],['ac','api','cmd'],
+  ['stream','calib'],['api','calib'],['calib','env','off'],
+  ['mujoco','env','off'],['env','trainppo','off'],['trainppo','ppo','off'],['env','collect','off'],['collect','wm','off'],
+  ['stream','ros'],['ros','api','cmd'],['obs','face'],
+];
+const COLX = [20, 235, 450, 680, 890], NW = 172, NH = 50;
+const COLNAMES = ['ON THE ROBOT','WI-FI LINK','LAPTOP · PERCEPTION','LAPTOP · BRAINS','SIMULATION & TRAINING'];
+COMPONENTS.forEach(c=>c.sw = NODES.filter(n=>n.hw.includes(c.id)).map(n=>n.id));
+
+const ITEMNO = Object.fromEntries(COMPONENTS.map((c,i)=>[c.id, i+1]));
+
+/* ---------------- assembly guide ---------------- */
+const STEPS = [
+  {t:'Make the base', add:['base'], w:'none', x:'Cut a 10 × 8 cm base from MDF, or glue three layers of cardboard. Mark the centre. A heavier base stops the head tipping during fast pans.'},
+  {t:'Centre the servos, fit the pan servo', add:['panServo'], w:'none', x:'<b>First</b> set both servos to 90°: flash the firmware (step 12) or use any servo tester, <b>before</b> fitting horns. Then screw or hot-glue the pan servo upright with its shaft on the centre mark.'},
+  {t:'Pan bracket on the horn', add:['panBracket'], w:'none', x:'Push the cross horn onto the pan shaft so the U-bracket faces straight forward at 90°. Fit the small horn screw. If the head is off-centre, lift the horn and re-seat it one spline over. Don’t fix it in software.'},
+  {t:'Tilt servo into the bracket', add:['tiltServo'], w:'none', x:'Slide the second SG90 into the U-bracket with its shaft to one side. Screw through the mounting tabs. Its cable should exit downward toward the base.'},
+  {t:'Camera mount plate', add:['tiltBracket'], w:'none', x:'Attach the mount plate to the tilt horn so the plate stands vertical at 90°. Rotate it by hand. It should swing from 30° to 150° without touching the bracket.'},
+  {t:'ESP32-CAM on the plate', add:['esp32'], w:'none', x:'Fix the board with double-sided foam tape, lens facing forward and the antenna end away from metal. Leave the ribbon cable loose.'},
+  {t:'Laser above the lens (v1.1)', add:['laser'], w:'none', x:'Tape the 1 mW laser on top of the plate, parallel to the lens. Rough alignment is fine. <code>calibrate.py</code> measures the dot offset later. Keep it unpowered until step 13.'},
+  {t:'Power terminal, capacitor, transistor', add:['terminal','cap','transistor'], w:'none', x:'Fix the DC screw terminal at the back right. Put the 1000 µF capacitor across + and −, <b>with the stripe to −</b>. Place the 2N2222 nearby: flat face toward you, the legs from left to right are E, B, C.'},
+  {t:'Signal wiring', add:['jumpers'], w:'sig', x:'Use jumpers: <code>GPIO14</code> → pan orange, <code>GPIO15</code> → tilt orange, <code>GPIO13</code> → 1 kΩ → transistor base. Shown in orange.'},
+  {t:'Power and ground wiring', add:[], w:'all', x:'Both servo reds go to terminal +, both browns to −. <b>ESP32 GND goes to terminal − (common ground)</b>. Laser + goes to +5 V, laser − to the collector, and the emitter to GND. Keep the servo + rail separate from the ESP32 5V pin.'},
+  {t:'Plug in the supplies', add:['adapter3A','adapter1A'], w:'all', x:'The 5 V 3 A adapter goes into the terminal, for the servos and laser. The kit’s 5 V 1 A adapter goes to the ESP32 <code>5V</code> and <code>GND</code> pins. Never run the servos from the ESP32’s 5V pin, because the board will brown out.'},
+  {t:'Flash the firmware', add:['cp2102'], w:'all', x:'CP2102: TX → U0R, RX → U0T, GND → GND, 5V → 5V. Jumper <code>IO0</code> to GND, press reset, then upload from Arduino IDE (board “AI Thinker ESP32-CAM”). Remove the IO0 jumper, reset, and read the IP at 115200 baud. Unplug the programmer afterwards.'},
+  {t:'Power-up test', add:[], w:'all', x:'Open <code>http://&lt;ip&gt;/</code> on your phone and check the video and both sliders. Then on the laptop run <code>calibrate.py --robot http://&lt;ip&gt;</code>, then <code>run_policy_http.py --policy ppo</code>. Last, set <code>LASER_TILT_LIMIT</code> so the dot is refused above desk level.'},
+];
+
+/* ---------------- state ---------------- */
+let active = new Set(store.get('gm-parts-v11', COMPONENTS.filter(c=>c.def).map(c=>c.id)));
+let selected = null, exploded = 0, explodeTarget = 0, blueprint = true, demo = false;
+let assembly = false, step = 0, isolated = null, hl = new Set(), shown = new Set(active), savedView = null;
+let pan = 0, tilt = 90;
+
+/* ---------------- three.js scene ---------------- */
+const host = $('#three');
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+host.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.target.set(0, 4, 0.5); controls.minDistance = 8; controls.maxDistance = 60;
+function resetCam(){ camera.position.set(17, 13, 20); controls.target.set(0.5, 4, 0.5); controls.update(); }
+resetCam();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 0.7); sun.position.set(8, 16, 10); scene.add(sun);
+
+let grid;
+const allMeshes = [], allEdges = [];
+const groups = {}; // component id -> THREE.Group
+const anchors = {}; // 'id.name' -> Object3D
+
+const root = new THREE.Group(); scene.add(root);
+const panGroup = new THREE.Group(); panGroup.position.set(0, 3.0, 0); root.add(panGroup);
+const tiltGroup = new THREE.Group(); tiltGroup.position.set(0, 2.6, 0); panGroup.add(tiltGroup);
+const PARENT = {scene:root, pan:panGroup, tilt:tiltGroup};
+
+function part(g, geo, color, x, y, z, rot){
+  const mat = new THREE.MeshStandardMaterial({color, roughness:.65, metalness:.08, transparent:true});
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
+  if (rot) m.rotation.set(rot[0]||0, rot[1]||0, rot[2]||0);
+  m.userData.base = new THREE.Color(color);
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), new THREE.LineBasicMaterial({transparent:true}));
+  m.add(e); g.add(m); allMeshes.push(m); allEdges.push(e); return m;
+}
+const B = (w,h,d)=>new THREE.BoxGeometry(w,h,d);
+const Cy = (r,h,s=24)=>new THREE.CylinderGeometry(r,r,h,s);
+function anchor(g, id, name, x, y, z){ const o = new THREE.Object3D(); o.position.set(x,y,z); g.add(o); anchors[id+'.'+name] = o; }
+
+function servo(g, id){
+  part(g, B(2.27, 2.25, 1.22), 0x2c6fd6, 0, 0, 0);
+  part(g, B(3.2, 0.25, 1.22), 0x2c6fd6, 0, 0.55, 0);
+  part(g, Cy(0.3, 0.45), 0xf0f0f0, -0.5, 1.33, 0);
+  part(g, Cy(0.55, 0.35), 0x2c6fd6, -0.5, 1.2, 0);
+}
+
+const BUILD = {
+  base(g){ part(g, B(10, 0.4, 8), 0xb08a5a, 0, 0.2, 0.5); },
+  panServo(g){ const s = new THREE.Group(); s.position.set(0.5, 1.53, 0); servo(s); g.add(s);
+    part(g, B(2.0, 0.14, 0.5), 0xf0f0f0, 0, 2.95, 0);
+    anchor(g,'panServo','sig', -1.1, 0.9, 0.62); anchor(g,'panServo','vcc', -1.1, 0.8, 0.62); anchor(g,'panServo','gnd', -1.1, 0.7, 0.62); },
+  panBracket(g){ const c = 0xc9d1da;
+    part(g, B(3.6, 0.15, 2.2), c, 0, 0.1, 0);
+    part(g, B(0.15, 3.0, 2.2), c, 1.8, 1.55, 0); part(g, B(0.15, 3.0, 2.2), c, -1.8, 1.55, 0); },
+  tiltServo(g){ const s = new THREE.Group(); s.position.set(0.15, 2.6, 0); s.rotation.z = -Math.PI/2; servo(s); g.add(s);
+    anchor(g,'tiltServo','sig', -0.7, 2.0, -0.62); anchor(g,'tiltServo','vcc', -0.7, 1.9, -0.62); anchor(g,'tiltServo','gnd', -0.7, 1.8, -0.62); },
+  tiltBracket(g){ const c = 0xc9d1da;
+    part(g, B(3.4, 4.6, 0.15), c, 0, 1.3, 1.35);
+    part(g, B(0.15, 1.0, 1.5), c, 1.62, 0, 0.65); part(g, B(0.15, 1.0, 1.5), c, -1.62, 0, 0.65); },
+  esp32(g){
+    part(g, B(2.7, 4.05, 0.12), 0x1d2a24, 0, 1.3, 1.52);              // PCB
+    part(g, B(2.5, 1.6, 0.25), 0x9aa3ad, 0, 0.55, 1.68);              // shield can
+    part(g, B(0.4, 0.5, 0.1), 0xf5f5f5, 0.95, 0.0, 1.62);             // SD slot hint
+    part(g, B(0.85, 0.85, 0.35), 0x222222, 0, 2.35, 1.75);            // camera module
+    part(g, Cy(0.3, 0.38), 0x111111, 0, 2.35, 2.1, [Math.PI/2,0,0]);  // lens
+    part(g, Cy(0.16, 0.05), 0x4b8cff, 0, 2.35, 2.3, [Math.PI/2,0,0]); // glass
+    part(g, B(0.35, 0.35, 0.18), 0xfff4c2, -0.85, 1.6, 1.66);         // flash LED
+    part(g, B(2.7, 0.5, 0.25), 0x101010, 0, -0.55, 1.4);              // header pins
+    anchor(g,'esp32','gpio14', -0.6, -0.8, 1.4); anchor(g,'esp32','gpio15', -0.25, -0.8, 1.4);
+    anchor(g,'esp32','gnd', 0.6, -0.8, 1.4); anchor(g,'esp32','v5', 1.0, -0.8, 1.4);
+    anchor(g,'esp32','i2c', -1.0, -0.8, 1.4); anchor(g,'esp32','uart', 0.2, -0.8, 1.4); anchor(g,'esp32','gpio4', -0.85, 1.6, 1.8);
+    anchor(g,'esp32','gpio13', -1.2, -0.8, 1.4); },
+  laser(g){
+    part(g, B(1.4, 0.12, 1.4), 0x1e5a3a, 0, 3.72, 1.55);                       // small PCB on the plate top
+    part(g, Cy(0.3, 1.3), 0xb9c0c8, 0, 4.05, 1.75, [Math.PI/2,0,0]);           // brass/steel barrel
+    part(g, Cy(0.18, 0.06), 0xff3b2f, 0, 4.05, 2.42, [Math.PI/2,0,0]);         // aperture
+    anchor(g,'laser','vcc', 0.25, 3.75, 1.0); anchor(g,'laser','gnd', -0.25, 3.75, 1.0); anchor(g,'laser','aperture', 0, 4.05, 2.45); },
+  transistor(g){
+    part(g, Cy(0.22, 0.5, 16), 0x161616, 0, 1.15, 0);
+    [-0.15, 0, 0.15].forEach(x=>part(g, B(0.04, 0.5, 0.04), 0xc8c8c8, x, 0.65, 0));
+    anchor(g,'transistor','b', 0, 0.45, 0); anchor(g,'transistor','c', -0.15, 0.45, 0); anchor(g,'transistor','e', 0.15, 0.45, 0); },
+  cp2102(g){ part(g, B(2.2, 0.25, 1.5), 0xc1272d, 0, 0.13, 0); part(g, B(0.9, 0.5, 0.8), 0xb7bcc2, -1.3, 0.25, 0);
+    anchor(g,'cp2102','pins', 1.1, 0.3, 0); },
+  adapter1A(g){ part(g, B(2.6, 2.6, 2.0), 0x1b1b1b, 0, 1.3, 0); part(g, B(0.25, 0.9, 0.12), 0xd8d8d8, -0.6, 3.0, 0); part(g, B(0.25, 0.9, 0.12), 0xd8d8d8, 0.6, 3.0, 0);
+    anchor(g,'adapter1A','out', -1.3, 0.5, 0); },
+  adapter3A(g){ part(g, B(3.4, 3.0, 2.4), 0x262626, 0, 1.5, 0); part(g, B(0.25, 0.9, 0.12), 0xd8d8d8, -0.7, 3.45, 0); part(g, B(0.25, 0.9, 0.12), 0xd8d8d8, 0.7, 3.45, 0);
+    anchor(g,'adapter3A','out', -1.7, 0.5, 0); },
+  terminal(g){ part(g, B(1.4, 1.0, 1.3), 0x2f7d45, 0, 0.9, 0); part(g, Cy(0.35, 1.0), 0x111111, 0.95, 0.9, 0, [0,0,Math.PI/2]);
+    anchor(g,'terminal','in', 1.5, 0.9, 0); anchor(g,'terminal','plus', -0.7, 1.15, 0.3); anchor(g,'terminal','minus', -0.7, 1.15, -0.3); },
+  cap(g){ part(g, Cy(0.5, 1.6), 0x23356b, 0, 1.2, 0); part(g, B(0.08, 1.6, 0.9), 0xd0d5dc, 0.47, 1.2, 0);
+    anchor(g,'cap','plus', 0, 0.45, 0.2); anchor(g,'cap','minus', 0, 0.45, -0.2); },
+  breadboard(g){ part(g, B(4.6, 0.85, 3.4), 0xf2f2ee, 0, 0.83, 0); part(g, B(4.4, 0.05, 0.25), 0xc8372d, 0, 1.27, 1.4); part(g, B(4.4, 0.05, 0.25), 0x3355aa, 0, 1.27, -1.4); },
+  oled(g){ const s = new THREE.Group(); s.rotation.x = -0.5; s.position.set(0, 1.4, 0); g.add(s);
+    part(s, B(2.7, 2.8, 0.15), 0x1e3a6e, 0, 0, 0); part(s, B(2.4, 1.3, 0.05), 0x0a0a0a, 0, 0.2, 0.1);
+    part(g, B(0.3, 1.2, 0.3), 0x666666, 0, 0.6, -0.3); anchor(g,'oled','pins', 0, 0.8, -0.3); },
+  powerbank(g){ part(g, B(6.5, 1.5, 3.2), 0x3d4652, 0, 0.75, 0); part(g, B(0.8, 0.35, 0.1), 0x111111, 3.1, 0.75, 1.0); anchor(g,'powerbank','out', 3.25, 0.75, 1.0); },
+  led(g){ part(g, new THREE.SphereGeometry(0.28, 16, 12), 0x52e08a, 0, 1.05, 0); part(g, Cy(0.28, 0.4), 0x52e08a, 0, 0.7, 0); anchor(g,'led','leg', 0, 0.5, 0); },
+};
+const PLACE = {
+  base:[[0,0,0],[0,-2.2,0]], panServo:[[0,0.4,0],[0,0,0]], panBracket:[[0,0,0],[0,1.6,0]], tiltServo:[[0,0,0],[-3,0,0]],
+  tiltBracket:[[0,0,0],[0,0,1.6]], esp32:[[0,0,0],[0,0,3.6]], cp2102:[[-7,0,-2.5],[-1.5,0,0]], adapter1A:[[7.6,0,-2.8],[2,0,0]],
+  adapter3A:[[7.8,0,3.4],[2,0,0]], terminal:[[3.8,0,2.9],[1.2,0,1.2]], cap:[[3.8,0,0.6],[1.4,0,0]],
+  laser:[[0,0,0],[0,1.6,1.2]], transistor:[[2.3,0.4,2.9],[0.6,0,1.6]],
+  breadboard:[[-3.0,0,2.8],[-1.2,0,1.5]], oled:[[-1.5,0.4,3.6],[0,0,2]], powerbank:[[0,0,-7.5],[0,0,-2]], led:[[2.4,0.4,3.9],[0,0,1.5]],
+};
+
+COMPONENTS.forEach(c=>{
+  if (!c.parent) return;
+  const g = new THREE.Group(); g.userData.id = c.id;
+  const [p, ex] = PLACE[c.id]; g.userData.home = new THREE.Vector3(...p); g.userData.ex = new THREE.Vector3(...ex);
+  g.position.copy(g.userData.home);
+  BUILD[c.id](g); PARENT[c.parent].add(g); groups[c.id] = g;
+  g.traverse(o=>{ if (o.isMesh) o.userData.comp = c.id; });
+});
+
+/* camera view cone (FOV 50° vertical, 4:3), attached at the lens */
+const fovGroup = new THREE.Group(); fovGroup.position.set(0, 2.35, 2.3); groups.esp32.add(fovGroup);
+const fovMat = new THREE.LineBasicMaterial({transparent:true, opacity:.55});
+(function(){ const L = 7, hh = L*Math.tan(25*Math.PI/180), hw = hh*4/3, o = new THREE.Vector3();
+  const c = [[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]].map(([x,y])=>new THREE.Vector3(x,y,L));
+  const pts = []; c.forEach((p,i)=>{ pts.push(o,p,p,c[(i+1)%4]); });
+  fovGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), fovMat)); })();
+
+/* demo laser beam: drawn only when the head is on target AND tilt passes the firmware interlock */
+const beamMat = new THREE.LineBasicMaterial({color:0xff2a1f});
+const beam = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), beamMat);
+beam.visible = false; beam.frustumCulled = false; scene.add(beam);
+const dot = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), new THREE.MeshBasicMaterial({color:0xff2a1f}));
+dot.visible = false; scene.add(dot);
+/* demo target */
+const target = new THREE.Mesh(new THREE.SphereGeometry(0.45, 24, 16), new THREE.MeshStandardMaterial({color:0xe23b2e, roughness:.4}));
+target.visible = false; scene.add(target);
+
+/* ---------------- wiring ---------------- */
+const WIRES = [
+  {a:'esp32.gpio14', b:'panServo.sig', k:'sig', t:'GPIO14 → pan signal'},
+  {a:'esp32.gpio15', b:'tiltServo.sig', k:'sig', t:'GPIO15 → tilt signal'},
+  {a:'terminal.plus', b:'panServo.vcc', k:'pwr', t:'+5 V servo rail → pan'},
+  {a:'terminal.plus', b:'tiltServo.vcc', k:'pwr', t:'+5 V servo rail → tilt'},
+  {a:'terminal.minus', b:'panServo.gnd', k:'gnd', t:'GND → pan'},
+  {a:'terminal.minus', b:'tiltServo.gnd', k:'gnd', t:'GND → tilt'},
+  {a:'terminal.minus', b:'esp32.gnd', k:'gnd', t:'common ground (required)'},
+  {a:'terminal.plus', b:'cap.plus', k:'pwr', t:'cap + leg'},
+  {a:'terminal.minus', b:'cap.minus', k:'gnd', t:'cap − leg'},
+  {a:'adapter3A.out', b:'terminal.in', k:'cable', t:'5 V 3 A barrel'},
+  {a:'adapter1A.out', b:'esp32.v5', k:'pwr', t:'5 V 1 A → ESP32 5V'},
+  {a:'cp2102.pins', b:'esp32.uart', k:'prog', t:'UART (flashing only)'},
+  {a:'oled.pins', b:'esp32.i2c', k:'i2c', t:'I²C on GPIO12/13 (boot risk)'},
+  {a:'powerbank.out', b:'terminal.in', k:'cable', t:'power bank → rail'},
+  {a:'led.leg', b:'esp32.gpio4', k:'sig', t:'GPIO4 LED'},
+  {a:'esp32.gpio13', b:'transistor.b', k:'sig', t:'GPIO13 → 1 kΩ → base'},
+  {a:'terminal.plus', b:'laser.vcc', k:'pwr', t:'+5 V → laser +'},
+  {a:'transistor.c', b:'laser.gnd', k:'gnd', t:'laser − → collector'},
+  {a:'transistor.e', b:'terminal.minus', k:'gnd', t:'emitter → GND'},
+];
+const wireGroup = new THREE.Group(); scene.add(wireGroup);
+const wireMats = {};
+function wireColor(k){ return {sig:css('--wire-sig'), pwr:css('--wire-pwr'), gnd:css('--wire-gnd'), cable:'#2a2a2a', prog:'#8a5cd6', i2c:'#3fa7c9'}[k]; }
+function buildWireMats(){ ['sig','pwr','gnd','cable','prog','i2c'].forEach(k=>{ wireMats[k] = new THREE.MeshStandardMaterial({color:new THREE.Color(wireColor(k)), roughness:.5}); }); }
+let wiresDirty = true;
+function rebuildWires(){
+  wireGroup.children.slice().forEach(m=>{ m.geometry.dispose(); wireGroup.remove(m); });
+  scene.updateMatrixWorld(true);
+  updateDims();
+  if (!$('#wires').getAttribute('aria-pressed').includes('true') || isolated) return;
+  const stage = assembly ? STEPS[step].w : 'all';
+  if (stage === 'none') return;
+  WIRES.forEach(w=>{
+    const ca = w.a.split('.')[0], cb = w.b.split('.')[0];
+    if (!shown.has(ca) || !shown.has(cb)) return;
+    if (stage === 'sig' && w.k !== 'sig') return;
+    if (w.k !== 'cable' && w.k !== 'prog' && !active.has('jumpers') && w.a !== 'adapter1A.out') return;
+    const p0 = anchors[w.a].getWorldPosition(new THREE.Vector3()), p1 = anchors[w.b].getWorldPosition(new THREE.Vector3());
+    const d = p0.distanceTo(p1), mid = p0.clone().add(p1).multiplyScalar(.5);
+    const lowY = Math.max(0.55, Math.min(p0.y, p1.y) - 0.15*d);
+    const c1 = new THREE.Vector3().lerpVectors(p0, mid, .5).setY(lowY), c2 = new THREE.Vector3().lerpVectors(mid, p1, .5).setY(lowY);
+    const curve = new THREE.CatmullRomCurve3([p0, c1, c2, p1]);
+    const r = w.k === 'cable' ? 0.11 : 0.05;
+    const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, r, 6, false), wireMats[w.k]);
+    m.userData.wire = w; wireGroup.add(m);
+  });
+}
+
+/* ---------------- theme ---------------- */
+function applyTheme(){
+  const bg = new THREE.Color(css('--sheet')), ink = new THREE.Color(css('--ink')), accent = new THREE.Color(css('--accent'));
+  renderer.setClearColor(bg);
+  if (grid) scene.remove(grid);
+  grid = new THREE.GridHelper(40, 40, new THREE.Color(css('--line')), new THREE.Color(css('--grid'))); scene.add(grid);
+  fovMat.color = accent; dimMat.color = accent.clone();
+  buildWireMats(); applyMode(); wiresDirty = true;
+}
+function applyMode(){
+  const ink = new THREE.Color(css('--ink')), accent = new THREE.Color(css('--accent'));
+  allMeshes.forEach(m=>{
+    const sel = (selected && m.userData.comp === selected) || hl.has(m.userData.comp);
+    m.material.color.copy(blueprint ? ink : m.userData.base);
+    m.material.opacity = blueprint ? 0.08 : 1;
+    m.material.depthWrite = !blueprint;
+    m.material.emissive = sel ? accent.clone().multiplyScalar(blueprint ? 0.9 : 0.35) : new THREE.Color(0);
+    if (sel && blueprint) m.material.opacity = 0.35;
+    const e = m.children[0];
+    e.material.color.copy(sel ? accent : ink);
+    e.material.opacity = blueprint ? 0.95 : 0.22;
+  });
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+new MutationObserver(applyTheme).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+
+/* ---------------- labels ---------------- */
+const tagsEl = $('#tags'); const tagEls = {};
+COMPONENTS.forEach(c=>{ if (!c.parent) return; const t = document.createElement('div'); t.className = 'tag'; t.innerHTML = `<span class="no">${ITEMNO[c.id]}</span>${c.short}`; tagsEl.appendChild(t); tagEls[c.id] = t; });
+
+/* ---------------- isolate & measure: bounding-box dimension lines in mm ---------------- */
+const dimGroup = new THREE.Group(); scene.add(dimGroup);
+const dimMat = new THREE.LineBasicMaterial({transparent:true});
+const dimTags = [0,1,2].map(()=>{ const t = document.createElement('div'); t.className = 'tag dim'; t.style.display = 'none'; $('#vp').appendChild(t); return t; });
+let dimMids = [];
+function updateDims(){
+  dimGroup.children.slice().forEach(l=>{ l.geometry.dispose(); dimGroup.remove(l); });
+  dimMids = [];
+  if (!isolated){ dimTags.forEach(t=>t.style.display='none'); return; }
+  const box = new THREE.Box3();
+  allMeshes.forEach(m=>{ if (m.userData.comp === isolated) box.expandByObject(m); });
+  const a = box.min, b = box.max, o = 0.6, k = 0.25, V = (x,y,z)=>new THREE.Vector3(x,y,z);
+  const segs = [
+    [V(a.x,a.y,b.z+o), V(b.x,a.y,b.z+o), V(a.x,a.y,b.z), V(a.x,a.y,b.z+o+k), V(b.x,a.y,b.z), V(b.x,a.y,b.z+o+k)],   // width (x)
+    [V(b.x+o,a.y,b.z), V(b.x+o,b.y,b.z), V(b.x,a.y,b.z), V(b.x+o+k,a.y,b.z), V(b.x,b.y,b.z), V(b.x+o+k,b.y,b.z)],   // height (y)
+    [V(b.x+o,a.y,a.z), V(b.x+o,a.y,b.z), V(b.x,a.y,a.z), V(b.x+o+k,a.y,a.z), V(b.x,a.y,b.z), V(b.x+o+k,a.y,b.z)],   // depth (z)
+  ];
+  const size = box.getSize(new THREE.Vector3()), mm = [size.x, size.y, size.z].map(v=>(v*10).toFixed(1));
+  const names = ['W', 'H', 'D'];
+  segs.forEach((s,i)=>{
+    dimGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([s[0],s[1],s[2],s[3],s[4],s[5]]), dimMat));
+    dimMids.push(s[0].clone().add(s[1]).multiplyScalar(.5));
+    dimTags[i].textContent = `${names[i]} ${mm[i]} mm`;
+  });
+}
+function placeDims(){
+  const w = host.clientWidth, h = host.clientHeight;
+  dimTags.forEach((t,i)=>{
+    if (!dimMids[i]){ t.style.display = 'none'; return; }
+    tmp.copy(dimMids[i]).project(camera);
+    t.style.display = ''; t.style.left = ((tmp.x+1)/2*w)+'px'; t.style.top = ((1-tmp.y)/2*h)+'px';
+  });
+}
+function isolate(id){
+  if (id && !isolated) savedView = {p:camera.position.clone(), t:controls.target.clone()};
+  isolated = id;
+  explodeTarget = 0; $('#explode').setAttribute('aria-pressed', false);
+  syncVisibility();
+  if (id){
+    scene.updateMatrixWorld(true);
+    const box = new THREE.Box3(); allMeshes.forEach(m=>{ if (m.userData.comp === id) box.expandByObject(m); });
+    const c = box.getCenter(new THREE.Vector3()), r = Math.max(2.5, box.getSize(new THREE.Vector3()).length());
+    controls.target.copy(c); camera.position.copy(c).add(new THREE.Vector3(1, 0.75, 1.1).normalize().multiplyScalar(r*2.1));
+  } else if (savedView){ camera.position.copy(savedView.p); controls.target.copy(savedView.t); }
+  controls.update(); renderAll();
+}
+const LABEL_AT = {esp32:[0,3.3,1.6], panServo:[0,2.6,0], tiltServo:[-1.4,2.6,0], panBracket:[1.8,3.1,0], tiltBracket:[1.7,3.7,1.35], base:[-4.4,0.5,-3.2],
+  laser:[0,4.6,1.75], transistor:[0,1.7,0],
+  cp2102:[0,0.5,0], adapter1A:[0,2.9,0], adapter3A:[0,3.4,0], terminal:[0,1.6,0], cap:[0,2.2,0], breadboard:[0,1.4,0], oled:[0,2.6,0], powerbank:[0,1.7,0], led:[0,1.5,0]};
+const tmp = new THREE.Vector3();
+function updateTags(){
+  if (tagsEl.hidden) return;
+  const w = host.clientWidth, h = host.clientHeight;
+  for (const id in tagEls){
+    const el = tagEls[id], g = groups[id];
+    if (!shown.has(id)){ el.style.display = 'none'; continue; }
+    tmp.set(...LABEL_AT[id]); g.localToWorld(tmp); tmp.project(camera);
+    if (tmp.z > 1){ el.style.display = 'none'; continue; }
+    el.style.display = ''; el.style.left = ((tmp.x+1)/2*w)+'px'; el.style.top = ((1-tmp.y)/2*h)+'px';
+    el.classList.toggle('sel', id === selected);
+  }
+}
+
+/* ---------------- picking ---------------- */
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let down = null;
+renderer.domElement.addEventListener('pointerdown', e=>{ down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e=>{
+  if (!down || Math.hypot(e.clientX-down[0], e.clientY-down[1]) > 5) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ptr.set((e.clientX-r.left)/r.width*2-1, -(e.clientY-r.top)/r.height*2+1);
+  ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(allMeshes.filter(m=>shown.has(m.userData.comp)), false)[0];
+  select(hit ? hit.object.userData.comp : null);
+});
+
+/* ---------------- UI: inspector, library, BOM ---------------- */
+const rupee = n => '₹' + n.toLocaleString('en-IN');
+const KIND = {kit:'in kit', buy:'buy', extra:'optional', diy:'DIY'};
+function renderInspector(){
+  const el = $('#insp');
+  if (assembly && !selected){
+    const st = STEPS[step];
+    el.innerHTML = `<div class="eyebrow">Assembly guide · step ${step+1} of ${STEPS.length}</div><h3>${st.t}</h3>
+      <div class="progress"><i style="width:${(step+1)/STEPS.length*100}%"></i></div>
+      <p class="steptext">${st.x}</p>
+      ${st.add.length ? `<div class="chips">${st.add.map(id=>`<button class="chip" data-sel="${id}"><b>${ITEMNO[id]}</b> ${BYID[id].short}</button>`).join('')}</div>` : ''}
+      <div class="step-nav"><span class="count">${String(step+1).padStart(2,'0')} / ${STEPS.length}</span>
+        <button data-act="prev" ${step===0?'disabled':''}>← Back</button><button data-act="next" ${step===STEPS.length-1?'disabled':''}>Next →</button></div>`;
+    return;
+  }
+  if (!selected){
+    const n = COMPONENTS.filter(c=>active.has(c.id)).length;
+    el.innerHTML = `<div class="eyebrow">Assembly</div><h3>GazeMate head, v1.1</h3>
+      <p class="role">${n} parts placed. The ESP32-CAM is the eye. Two SG90 servos give it pan and tilt. A 1 mW laser above the lens points at what it finds. The servos and laser have their own 5 V 3 A rail, and grounds are shared.</p>
+      <dl class="specs"><dt>Head mass</dt><dd>≈ 45 g on the pan servo</dd><dt>Pan pivot</dt><dd>3.0 cm above base</dd><dt>Tilt pivot</dt><dd>5.6 cm above base</dd><dt>Brain</dt><dd>Laptop over Wi-Fi (no compute on the robot)</dd></dl>
+      <div class="note good">Click a part to inspect it, or use <b>Isolate &amp; measure</b> to see its dimensions in mm. <b>Assembly guide</b> builds the head in 13 steps. Removed parts drop out of the wiring and the parts list.</div>`;
+    return;
+  }
+  const c = BYID[selected], on = active.has(c.id);
+  el.innerHTML = `<div class="eyebrow">${KIND[c.cat]}${c.cat==='kit'?' · '+KIT:''}</div><h3>${c.name}</h3>
+    <p class="role">${c.role}</p>
+    <dl class="specs">${c.specs.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}
+      <dt>Price</dt><dd>${c.price ? rupee(c.price)+(c.priceNote?' ('+c.priceNote+')':'') : (c.cat==='kit'?'included in kit':'free / scrap')}</dd></dl>
+    ${c.note ? `<div class="note ${c.note.good?'good':''}">${c.note.t}</div>` : ''}
+    ${c.sw.length ? `<div class="chips">${c.sw.map(id=>`<button class="chip" data-node="${id}">${NODES.find(n=>n.id===id).t} →</button>`).join('')}</div>` : ''}
+    <div class="row-actions">
+      ${c.parent && on ? (isolated===c.id ? `<button aria-pressed="true" data-act="unisolate">Exit isolate</button>` : `<button data-act="isolate">Isolate &amp; measure</button>`) : ''}
+      ${on ? `<button class="danger" data-act="remove">Remove part</button>` : `<button class="go" data-act="add">Add part</button>`}
+      <button data-act="close">${assembly ? 'Back to step' : 'Deselect'}</button>
+    </div>`;
+}
+$('#insp').addEventListener('click', e=>{
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.node){ highlightNode(b.dataset.node); document.querySelector('#map').scrollIntoView({behavior:'smooth', block:'center'}); return; }
+  if (b.dataset.sel){ select(b.dataset.sel); return; }
+  const act = b.dataset.act;
+  if (act === 'remove'){ if (isolated) isolated = null; setActive(selected, false); }
+  if (act === 'add') setActive(selected, true);
+  if (act === 'close'){ if (isolated) isolate(null); select(null); }
+  if (act === 'isolate') isolate(selected);
+  if (act === 'unisolate') isolate(null);
+  if (act === 'prev' || act === 'next'){ step = Math.max(0, Math.min(STEPS.length-1, step + (act==='next'?1:-1))); syncVisibility(); renderAll(); }
+});
+function renderLib(){
+  $('#lib').innerHTML = COMPONENTS.map(c=>`<li class="${active.has(c.id)?'on':'off'} ${selected===c.id?'sel':''}" data-id="${c.id}" role="button" tabindex="0">
+    <span class="dot"></span><span class="nm">${c.name}</span><span class="kind">${KIND[c.cat]}</span></li>`).join('');
+}
+$('#lib').addEventListener('click', e=>{ const li = e.target.closest('li'); if (li) select(li.dataset.id); });
+$('#lib').addEventListener('keydown', e=>{ if (e.key==='Enter'){ const li = e.target.closest('li'); if (li) select(li.dataset.id); } });
+function renderBOM(){
+  const rows = COMPONENTS.filter(c=>active.has(c.id));
+  const kitParts = rows.filter(c=>c.cat==='kit');
+  let total = 0;
+  const body = rows.map(c=>{
+    let price;
+    if (c.cat==='kit'){ price = c.id==='esp32' ? rupee(1446) : '—'; if (c.id==='esp32') total += 1446; }
+    else { price = c.price ? rupee(c.price) : '—'; total += c.price; }
+    return `<tr><td class="num">${ITEMNO[c.id]}</td><td>${c.name}</td><td><span class="pill ${c.cat}">${KIND[c.cat]}</span></td><td>${c.role.split('.')[0]}.</td><td class="num">${price}</td></tr>`;
+  }).join('');
+  const kitNote = kitParts.length && !active.has('esp32') ? '<tr><td colspan="5" class="hint">Kit price is counted on the ESP32-CAM row. Add it back to include the kit.</td></tr>' : '';
+  $('#bom').innerHTML = `<thead><tr><th class="num">#</th><th>Part</th><th>Source</th><th>Job</th><th class="num">Price</th></tr></thead><tbody>${body}${kitNote}</tbody>
+    <tfoot><tr><td colspan="4">Total for selected parts</td><td class="num">${rupee(total)}</td></tr></tfoot>`;
+}
+function setActive(id, on){
+  on ? active.add(id) : active.delete(id);
+  store.set('gm-parts-v11', [...active]);
+  syncVisibility(); renderAll();
+}
+function syncVisibility(){
+  if (isolated) shown = new Set([isolated]);
+  else if (assembly){ const upto = new Set(STEPS.slice(0, step+1).flatMap(x=>x.add)); shown = new Set([...active].filter(id=>upto.has(id))); }
+  else shown = new Set(active);
+  for (const id in groups) groups[id].visible = shown.has(id);
+  fovGroup.visible = shown.has('esp32') && !isolated && $('#fov').getAttribute('aria-pressed')==='true';
+  hl = assembly && !isolated ? new Set(STEPS[step].add) : new Set();
+  applyMode(); wiresDirty = true;
+}
+function select(id){ if (isolated && id !== isolated){ isolated = null; syncVisibility(); } selected = id; applyMode(); renderAll(); }
+function renderAll(){ renderInspector(); renderLib(); renderBOM(); }
+
+/* ---------------- toolbar ---------------- */
+function toggle(btn, fn){ btn.addEventListener('click', ()=>{ const v = btn.getAttribute('aria-pressed') !== 'true'; btn.setAttribute('aria-pressed', v); fn(v); }); }
+toggle($('#assembly'), v=>{ assembly = v; step = 0; selected = null; if (isolated) isolate(null); syncVisibility(); renderAll(); });
+toggle($('#bpMode'), v=>{ blueprint = v; applyMode(); });
+toggle($('#explode'), v=>{ explodeTarget = v ? 1 : 0; });
+toggle($('#labels'), v=>{ tagsEl.hidden = !v; });
+toggle($('#wires'), ()=>{ wiresDirty = true; });
+toggle($('#fov'), ()=>syncVisibility());
+toggle($('#demo'), v=>{ demo = v; target.visible = v; });
+$('#resetCam').addEventListener('click', resetCam);
+$('#resetParts').addEventListener('click', ()=>{ active = new Set(COMPONENTS.filter(c=>c.def).map(c=>c.id)); store.set('gm-parts-v11',[...active]); syncVisibility(); renderAll(); });
+function setPan(v){ pan = v; $('#pan').value = Math.round(v); $('#panOut').textContent = Math.round(v)+'°'; }
+function setTilt(v){ tilt = v; $('#tilt').value = Math.round(v); $('#tiltOut').textContent = Math.round(v)+'°'; }
+$('#pan').addEventListener('input', e=>setPan(+e.target.value));
+$('#tilt').addEventListener('input', e=>setTilt(+e.target.value));
+
+/* ---------------- software map ---------------- */
+const svg = $('#map'), NS = 'http://www.w3.org/2000/svg';
+const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; };
+const nodePos = id => { const n = NODES.find(x=>x.id===id); return {x:COLX[n.col], y:n.y}; };
+COLNAMES.forEach((name,i)=>{ mk('text',{x:COLX[i], y:20, class:'colh'},svg).textContent = name; if (i) mk('line',{x1:COLX[i]-22, x2:COLX[i]-22, y1:8, y2:530, class:'colline'},svg); });
+const edgeEls = EDGES.map(([a,b,k])=>{
+  const A = nodePos(a), Bp = nodePos(b); let d;
+  if (Bp.x > A.x){ const x1 = A.x+NW, y1 = A.y+NH/2, x2 = Bp.x, y2 = Bp.y+NH/2, dx = (x2-x1)*.5; d = `M${x1},${y1} C${x1+dx},${y1} ${x2-dx},${y2} ${x2},${y2}`; }
+  else if (Bp.x < A.x){ const x1 = A.x, y1 = A.y+NH/2+8, x2 = Bp.x+NW, y2 = Bp.y+NH/2+8, dx = Math.max(40,(x1-x2)*.35); d = `M${x1},${y1} C${x1-dx},${y1+30} ${x2+dx},${y2+30} ${x2},${y2}`; }
+  else { const x1 = A.x+NW/2, y1 = A.y+NH, x2 = Bp.x+NW/2, y2 = Bp.y; d = `M${x1},${y1} L${x2},${y2}`; }
+  const p = mk('path',{d, class:'edge'+(k?' '+k:''), 'marker-end':'url(#arr)'},svg); p.dataset.a = a; p.dataset.b = b; return p;
+});
+const defs = mk('defs',{},svg); const mkr = mk('marker',{id:'arr', viewBox:'0 0 8 8', refX:7, refY:4, markerWidth:7, markerHeight:7, orient:'auto-start-reverse'},defs);
+mk('path',{d:'M0,0 L8,4 L0,8 z', fill:'currentColor', style:'color:var(--ink-2)'},mkr);
+const nodeEls = {};
+NODES.forEach(n=>{
+  const g = mk('g',{class:'node'+(n.status==='train'?' status-train':''), transform:`translate(${COLX[n.col]},${n.y})`, tabindex:0, role:'button', 'aria-label':n.t},svg);
+  mk('rect',{width:NW, height:NH, rx:2},g);
+  mk('text',{x:10, y:20},g).textContent = n.t;
+  mk('text',{x:10, y:38, class:'sub'},g).textContent = n.s;
+  if (n.badge){ const t = mk('text',{x:NW-6, y:-5, 'text-anchor':'end', class:'badge', fill: n.status==='train' ? 'var(--accent)' : 'var(--ok)'},g); t.textContent = n.badge; }
+  g.addEventListener('click', ()=>highlightNode(n.id));
+  g.addEventListener('keydown', e=>{ if (e.key==='Enter') highlightNode(n.id); });
+  nodeEls[n.id] = g;
+});
+let hlNode = null, hwHighlight = new Set();
+function highlightNode(id){
+  hlNode = hlNode === id ? null : id;
+  const linked = new Set([hlNode]);
+  edgeEls.forEach(p=>{ const on = hlNode && (p.dataset.a===hlNode || p.dataset.b===hlNode); p.classList.toggle('hl', !!on); p.classList.toggle('dim', !!hlNode && !on); if (on){ linked.add(p.dataset.a); linked.add(p.dataset.b); } });
+  NODES.forEach(n=>{ nodeEls[n.id].classList.toggle('hl', n.id===hlNode); nodeEls[n.id].classList.toggle('dim', !!hlNode && !linked.has(n.id)); });
+  const n = NODES.find(x=>x.id===hlNode);
+  $('#nodeinfo').innerHTML = n ? `<b>${n.t}</b> · ${n.d}${n.hw.length ? ` <br>Drives / reads: ${n.hw.map(h=>`<button class="chip" data-hw="${h}">${BYID[h].short}</button>`).join(' ')}` : ''}` : 'Click a box to see what it does.';
+  hwHighlight = new Set(n ? n.hw : []);
+  if (n && n.hw.length) select(n.hw[0]);
+}
+$('#nodeinfo').addEventListener('click', e=>{ const b = e.target.closest('[data-hw]'); if (b){ select(b.dataset.hw); $('#vp').scrollIntoView({behavior:'smooth', block:'center'}); } });
+
+/* ---------------- loop ---------------- */
+function resize(){ const w = host.clientWidth, h = host.clientHeight; renderer.setSize(w, h, false); renderer.domElement.style.width = w+'px'; renderer.domElement.style.height = h+'px'; camera.aspect = w/h; camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(host);
+const PIVOT = new THREE.Vector3(0, 5.6, 0); let tt = 0, last = performance.now(), prevPose = '';
+function tick(now){
+  const dt = Math.min(0.05, (now-last)/1000); last = now;
+  if (demo){
+    tt += dt;
+    target.position.set(5.5*Math.sin(tt*0.45)+1.5*Math.sin(tt*1.3), 3.4+2.6*Math.sin(tt*0.7+1), 9+1.5*Math.cos(tt*0.35));
+    const d = target.position.clone().sub(PIVOT);
+    const wantPan = THREE.MathUtils.radToDeg(Math.atan2(d.x, d.z));
+    const wantTilt = 90 + THREE.MathUtils.radToDeg(Math.atan2(d.y, Math.hypot(d.x, d.z)));
+    const maxStep = 129*dt;  // measured-in-sim servo speed, deg/s
+    setPan(THREE.MathUtils.clamp(pan + THREE.MathUtils.clamp(wantPan-pan, -maxStep, maxStep), -90, 90));
+    setTilt(THREE.MathUtils.clamp(tilt + THREE.MathUtils.clamp(wantTilt-tilt, -maxStep, maxStep), 30, 150));
+    const onTarget = Math.abs(wantPan-pan) < 4 && Math.abs(wantTilt-tilt) < 4;
+    const laserOk = shown.has('laser') && onTarget && tilt <= 90;
+    beam.visible = dot.visible = laserOk;
+    if (laserOk){ scene.updateMatrixWorld(true); const a = anchors['laser.aperture'].getWorldPosition(new THREE.Vector3());
+      beam.geometry.setFromPoints([a, target.position]); dot.position.copy(target.position).addScaledVector(target.position.clone().sub(a).normalize(), -0.45); }
+  } else { beam.visible = dot.visible = false; }
+  panGroup.rotation.y = THREE.MathUtils.degToRad(pan);
+  tiltGroup.rotation.x = -THREE.MathUtils.degToRad(tilt-90);
+  exploded += (explodeTarget - exploded) * Math.min(1, dt*6);
+  for (const id in groups){ const g = groups[id]; g.position.copy(g.userData.home).addScaledVector(g.userData.ex, exploded); }
+  const pose = `${pan.toFixed(1)}|${tilt.toFixed(1)}|${exploded.toFixed(3)}`;
+  if (pose !== prevPose){ prevPose = pose; wiresDirty = true; }
+  if (wiresDirty){ wiresDirty = false; rebuildWires(); }
+  controls.update(); renderer.render(scene, camera); updateTags(); placeDims();
+  requestAnimationFrame(tick);
+}
+applyTheme(); syncVisibility(); renderAll(); resize(); requestAnimationFrame(tick);
+})();
+</script>
+
+</body></html>

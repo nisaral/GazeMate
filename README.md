@@ -1,30 +1,36 @@
-# GazeMate v1.1
+# GazeMate v2.0
 
 **Low-cost embodied AI · Active vision · World models · Reinforcement learning · ROS 2**
 
-GazeMate is a ~₹2,000 desktop robot head: an ESP32-CAM "eye" on a 2-axis pan/tilt "neck", with
-a 1 mW laser pointer. Its brain runs on a laptop and uses computer vision, RL, a learned world
-model and ROS 2.
+GazeMate is a ~₹2,400 **desk rover with an arm and a gripper**. It is built from the Electrobot
+EB-KIT-085 kit (ESP32-CAM, 2× SG90, bracket) plus about ₹900 of extras (BO wheels, a PCA9685
+expansion bus, edge sensors). The camera rides on the arm, and the brain runs on a laptop using
+computer vision, RL, a learned world model and ROS 2. Plan, parts and wiring:
+[`docs/rover_plan.md`](docs/rover_plan.md).
 
-**The task it does: Find-and-Point.** Say "point at my keys". GazeMate searches the desk, finds
-the object, and holds a laser dot on it. If it saw the object earlier, it goes straight back to
-it from memory. The camera sees its own dot, so success and pointing error are measured
-automatically. Benchmark protocol (tiers T1–T4, metrics, safety): [`docs/task.md`](docs/task.md).
+**What it does:** pick-and-place ("put the eraser in the tray"), pushing objects to a goal,
+fetching, and never driving off the desk. Cheap motors slip and cheap servos wobble, so the
+robot has to *learn* how it really moves. That is the job of the world model.
 
-> **Research question:** Does a learned world model (memory + imagination) find and point at
-> objects faster and more reliably than classical control (PD) and model-free RL (PPO),
-> especially for objects that are out of view?
+> **Research question:** Can a world model learned from pixels make sloppy ₹2,400 hardware do
+> precise desk tasks, compared with scripted control and model-free RL (PPO)?
 
 ## Build it
-- **Hardware, step by step:** [`docs/build_hardware.md`](docs/build_hardware.md). 13 steps, pin map, troubleshooting.
+- **Interactive 3D blueprint:** open [`docs/blueprint/index.html`](docs/blueprint/index.html) in a browser. It has a 13-step assembly guide, isolate-and-measure in mm, live wiring, add/remove parts with a live parts list, a pick-and-place demo with edge-stop, and the software map.
+- **Rover plan (parts, wiring, safety, tasks):** [`docs/rover_plan.md`](docs/rover_plan.md).
+- **Step 1, bench-test the kit as the v1 head:** [`docs/build_hardware.md`](docs/build_hardware.md). This proves the camera, servos and Wi-Fi before cutting anything.
 - **Software, from zero to policies:** [`docs/build_software.md`](docs/build_software.md). Works without hardware using the mock robot.
-- **Interactive 3D blueprint:** open [`docs/blueprint/index.html`](docs/blueprint/index.html) in a browser. You can orbit the model, follow the assembly guide, isolate and measure parts, see the wiring, add or remove parts, and see how the software connects.
+
+The v1 pan-tilt head (find-and-point task, [`docs/task.md`](docs/task.md); blueprint
+[`docs/blueprint/head-v1.html`](docs/blueprint/head-v1.html)) is where the PPO and world-model
+pipeline is developed and tested.
 
 ## Repository layout
 
 | Path | What |
 |---|---|
-| [`docs/task.md`](docs/task.md) | The Find-and-Point task and benchmark protocol |
+| [`docs/rover_plan.md`](docs/rover_plan.md) | v2.0 rover: kit reuse, buy list, wiring, safety, target tasks |
+| [`docs/task.md`](docs/task.md) | v1 head: Find-and-Point task and benchmark protocol |
 | [`docs/build_hardware.md`](docs/build_hardware.md) / [`build_software.md`](docs/build_software.md) | Build guides |
 | [`docs/blueprint/`](docs/blueprint) | Interactive 3D CAD-style blueprint (single HTML file) |
 | [`docs/hardware.md`](docs/hardware.md) | Parts list (India prices), power design, wiring, soldering notes |
