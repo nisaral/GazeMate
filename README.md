@@ -44,7 +44,8 @@ pipeline is developed and tested.
 | [`docs/roadmap.md`](docs/roadmap.md) | 9 phases, deliverables, evaluation protocol |
 | [`firmware/gazemate_esp32cam/`](firmware/gazemate_esp32cam) | ESP32-CAM firmware: MJPEG stream, HTTP servo control, interlocked laser |
 | [`ros2_ws/src/gazemate_bridge/`](ros2_ws/src/gazemate_bridge) | ROS 2 Jazzy nodes: camera bridge, servo bridge, teleop |
-| [`sim/`](sim) | MuJoCo pan-tilt digital twin + Gymnasium env for PPO |
+| [`sim/biped/`](sim/biped) | **v3.1 biped twin**: MuJoCo model, SG90 servo model, gait engine + reflexes (firmware reference), Gym tasks walk/edge/patrol, PPO trainer |
+| [`sim/`](sim) | MuJoCo pan-tilt (v1 head) digital twin + Gymnasium env for PPO |
 | [`world_model/`](world_model) | RSSM world model, CEM planner, Dreamer-style actor-critic (Phase 7) |
 | [`perception/`](perception) | Colour detector + language-to-colour parser |
 | [`sim2real/`](sim2real) | HTTP policy runner, system identification, portable policy export |
@@ -59,6 +60,13 @@ pipeline is developed and tested.
 4. Serial monitor (115200) prints the IP. Open `http://<ip>/` on your phone → live view + sliders.
 
 ### 2. Run the simulator (any OS, no hardware needed)
+```bash
+pip install -r requirements.txt
+python sim/biped/view_biped.py                    # drive the biped twin with the arrow keys
+python sim/biped/check_twin.py --n 20             # gait, tipping and edge-task checks
+python sim/biped/train_ppo_biped.py --task walk --mode gait --steps 400000
+```
+v1 head simulator:
 ```bash
 pip install -r requirements.txt
 python sim/view_sim.py           # look at the digital twin
@@ -96,7 +104,7 @@ docker run --rm -it gazemate-ros bash
 - [ ] Phase 2 — Firmware on device
 - [ ] Phase 3 — ROS 2 nodes + logging
 - [ ] Phase 4 — Perception + PID baseline
-- [ ] Phase 5 — MuJoCo digital twin calibrated
+- [ ] Phase 5 — MuJoCo digital twin calibrated (biped twin built; PPO walks straighter and faster than the scripted gait in sim. Calibration on real hardware pending)
 - [x] Phase 6 — PPO search/tracking in sim (PPO 68% vs PD 44% target-in-view)
 - [ ] Phase 7 — World model + imagined planning (v2 retraining; v1 CEM was only 6%)
 - [ ] Phase 8 — Evaluation: PID vs PPO vs world model

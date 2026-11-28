@@ -1,0 +1,14 @@
+{
+  "period": 1.0,
+  "hip_amp": 0.52,
+  "ankle_amp": 0.3,
+  "ankle_phase": -1.5707963267948966,
+  "hip_sign": [
+    1,
+    1
+  ],
+  "ankle_sign": [
+    1,
+    1
+  ]
+}

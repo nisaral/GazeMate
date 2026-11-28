@@ -54,3 +54,14 @@ Pixel → HTTP runner (no ROS), 8 episodes × 10 s: PPO 84%, PD 38%.
 About as good as random search. The model reconstructs frames, but its reward head barely sees a visible target,
 because positive-reward frames are rare in the data. Next: recollect in the textured room, use more
 PPO-driven episodes so targets are visible, oversample reward>0 sequences, and use a longer planning horizon.
+
+### 2026-11-28 — Biped twin (v3.1), sim, 20 held-out randomised robots
+Walk straight, 15 s:
+| Controller | Speed | Drift per 30 cm | Heading change | Tip-overs |
+|---|---|---|---|---|
+| Scripted oscillator gait (tuned in sim) | 2.66 cm/s | 17.9 cm | 58° | 0/20 |
+| **PPO** (gait mode, 400k steps, CPU ~7 min) | **4.08 cm/s** | **3.8 cm** | **10°** | 1/20 |
+
+Edge task (stop 7–12 cm from the edge): no reflex 18/20 falls; reflex only 3/20 falls, 7/20 in band;
+oracle distance 2/20 falls, 17/20 in band. Remaining reflex falls are all oblique approaches (single beam).
+Details: docs/biped_plan.md, "Digital twin results".

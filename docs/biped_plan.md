@@ -121,11 +121,7 @@ arms or a laser.
 
 ## Learning plan
 1. **Scripted oscillator gait (baseline).** Hand-tuned amplitudes. It walks, drifts, sometimes tips, and only stops at the reflex.
-2. **MuJoCo biped twin.** Real foot size, servo lag, backlash, foot slip and a desk with edges. Gym tasks:
-   - Walk straight without tipping.
-   - Stop before the edge.
-   - Patrol.
-   - Walk to an object.
+2. **MuJoCo biped twin: built**, see [`sim/biped/`](../sim/biped) and the results below. Tasks: `walk` (straight, no tipping), `edge` (stop before the edge), `patrol`. Walking to an object comes later.
 3. **World model** (the RSSM already in `world_model/`) trained on frames, IMU roll, distance, gait phase and commands, from sim plus tethered real runs.
    - **CEM planning** rejects imagined tip-overs and imagined walks off the edge.
    - Then the **Dreamer-style actor-critic** practises inside the model.
@@ -137,11 +133,49 @@ arms or a laser.
 | Straightness | sideways drift per 30 cm walked |
 | Speed | cm/s over a 30 cm walk |
 | Early stops | % of edge approaches stopped before the reflex triggers |
-| Stop margin | toe-to-edge distance when stopped (target 3–6 cm) |
+| Stop margin | toe-to-edge distance when stopped (target 7–12 cm, i.e. before the reflex zone at ~6.5 cm) |
 | Falls off the desk | must be 0 (tether + reflexes) |
 | Real-world practice needed | minutes of tethered data to reach the above |
 
+## Digital twin results (sim, 2026-11-28)
+
+The twin ([`sim/biped/`](../sim/biped)):
+- **Model:** 150.5 g, hip-yaw + ankle-roll legs, the real foot size, and an IMU, VL53L0X and camera at the real heights and angles.
+- **Servo model:** SG90 torque limit, speed, deadband, backlash and trimmed horn offsets.
+- **Randomization:** every robot gets a different torso mass, foot friction, and per-servo gain and torque.
+- **Timing:** Wi-Fi latency of 0–200 ms on commands. The gait engine and reflexes run in [`gait.py`](../sim/biped/gait.py), which is the reference the firmware will copy.
+
+Reproduce with `python sim/biped/check_twin.py --n 20` and `python sim/biped/train_ppo_biped.py --task walk --mode gait --steps 400000`.
+
+**Gait.** The tuner (`tune_gait.py`) searched servo signs, ankle phase, amplitudes and period on randomized robots. The result: ankles tilt 0.30 rad (17°), hips twist 0.52 rad (30°), 1.0 s period, ankles 90° behind the hips. A foot is in the air ~65% of the time, lifting ~12 mm, with body tilt up to ~12°. Scaling the ankle tilt by 1.5× tips 10/10 robots over, so tipping is real and learnable in the twin.
+
+**Walk straight** (20 held-out randomized robots, 15 s each):
+
+| Controller | Speed | Sideways drift per 30 cm | Heading change | Tip-overs |
+|---|---|---|---|---|
+| Scripted oscillator gait | 2.66 cm/s | 17.9 cm | 58° | 0/20 |
+| **PPO**, `gait` mode, 400k steps (~7 min CPU, not converged) | **4.08 cm/s** | **3.8 cm** | **10°** | 1/20 |
+
+- **Why the scripted gait curves:** a perfect, identical-servo robot walks straight. On randomized robots, each servo difference (gain, backlash, mass, friction, ±1° offsets) adds 10–70° of drift by itself, and together they make some robots walk in circles. That is the cheap-servo problem the learned controllers exist to fix.
+- **What PPO used:** gyro-integrated heading (with a realistic bias), IMU roll and the gait phase. With those it learned to correct the drift and stretch the stride.
+
+**Edge task** (20 runs, start 18–40 cm from an edge, heading within ±25°):
+
+| Controller | Falls off | Reflex fired | Stops in the 7–12 cm band |
+|---|---|---|---|
+| No edge reflex, walk forward | 18/20 | — | 0/20 |
+| Edge reflex only (stop when it fires) | 3/20 | 19/20 | 7/20 |
+| Oracle (knows the true distance; a stand-in for a perfect world model) | 2/20 | 3/20 | 17/20 |
+
+What the twin taught us about the hardware:
+- **The edge reflex must latch and freeze fast.** The ±30° hip twist sweeps the beam sideways, so the raw "no desk" flag flickers. The firmware now latches it, freezes to standing in 0.15 s, and only unlatches after 1 s of turning or backing with the desk in view. These fixes cut reflex-only falls from 5/20 to 3/20.
+- **One forward beam only protects head-on approaches.** All remaining falls were oblique crossings, 43–89° away from head-on. Geometrically the beam covers about ±57° of head-on, less during the hip twist. Side approaches need vision, or a second VL53L0X (upgrade below).
+- **The camera loses the edge about 11 cm before reaching it** (25° tilt, 48° vertical field of view). Stopping 7–12 cm out therefore means acting on what it saw a moment earlier. That is a memory and prediction job for the world model, not a reactive policy. See [`img/biped_twin_camera.png`](img/biped_twin_camera.png).
+
+Caveat: contact on small, light feet is usually optimistic in simulation, so expect real speeds lower and slip higher. Calibrate through `BipedEnv.from_params()` before trusting absolute numbers.
+
 ## Upgrades (same bus, no redesign)
+- **Second VL53L0X (~₹200):** angled 30° left/right to cover oblique edge approaches. Two of them need one free GPIO on XSHUT to give the second sensor its own I²C address.
 - **Neck servo (ch8, ~₹70):** nods to look further ahead.
 - **Two arm servos (ch4/5, ~₹150):** shift weight for balance, and help it stand up after a tip-over.
 - **Hip-roll servos (+2, ~₹150):** a 6-servo biped with a cleaner weight shift.
