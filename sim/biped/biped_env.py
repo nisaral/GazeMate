@@ -12,7 +12,7 @@ Tasks
     step    (steps world) a drop of 0.5-6 cm or a cliff ahead. Walk down drops up to STEP_SAFE; for bigger
             ones stop 2-12 cm before the edge, which raises the warning (the firmware's latched edge reflex).
     patrol  cover as much of the surface as possible: no falls, no tip-overs, few reflex triggers.
-    goto    (study_table) walk to the red mug and stop within 6 cm of it.
+    goto    (study_table) walk to the red mug and stop within 8 cm of it, facing it (the body meets the mug at ~6 cm).
 
 Action modes
     command  [v, w]                         walk speed and turn rate in [-1, 1] (what /walk?v=&w= sends)
@@ -79,8 +79,16 @@ class BipedEnv(gym.Env):
 
     def __init__(self, task="walk", world=None, action_mode="command", control_hz=10, gait_hz=50, randomize=True,
                  edge_reflex=True, latency_steps=(0, 2), render_mode=None, render_size=(120, 160), camera_fx=True,
-                 detector=False, episode_s=None, model_params=None, gait_params=None, world_params=None):
-        assert task in ("walk", "edge", "step", "patrol", "goto") and action_mode in ("command", "gait", "joint")
+                 detector=False, episode_s=None, model_params=None, gait_params=None, world_params=None,
+                 obs_mode="full", tof_grid=False, v_cmd=1.0):
+        """obs_mode "mcu": only signals the ESP32 itself has (no foot-contact flag), and no Wi-Fi delay, because the
+        policy runs on the chip. action_mode "residual": [speed, turn, tilt, period] corrections on top of the tuned
+        gait; zero output = the plain gait walking at v_cmd. tof_grid: add a VL53L5CX 8x8 zone grid (16 pooled zones)."""
+        assert task in ("walk", "edge", "step", "patrol", "goto") and action_mode in ("command", "gait", "joint", "residual")
+        assert obs_mode in ("full", "mcu")
+        self.obs_mode, self.tof_grid, self.v_cmd = obs_mode, tof_grid, v_cmd
+        if obs_mode == "mcu" and latency_steps == (0, 2):
+            latency_steps = (0, 0)
         self.task, self.action_mode, self.randomize, self.edge_reflex = task, action_mode, randomize, edge_reflex
         self.world = world or DEFAULT_WORLD[task]
         self.world_params = dict(world_params or {})
@@ -89,6 +97,8 @@ class BipedEnv(gym.Env):
             self.world_params.setdefault("desk_y", 1.6)
         self.latency_range = latency_steps
         self.model_params = dict(model_params or {})
+        if tof_grid:
+            self.model_params["tof_grid"] = True
         self.gait_hz, self.control_hz = gait_hz, control_hz
         self.gait_ticks = gait_hz // control_hz
         self.episode_len = int((episode_s or {"walk": 15, "edge": 25, "step": 25, "patrol": 60, "goto": 45}[task]) * control_hz)
@@ -97,9 +107,10 @@ class BipedEnv(gym.Env):
         self.renderer = None
         self._det = None
         self.recorder = None          # callable(env) called at every gait tick (50 Hz); used by benchmark.py
-        na = {"command": 2, "gait": 5, "joint": 6}[action_mode]
+        na = {"command": 2, "gait": 5, "joint": 6, "residual": 4}[action_mode]
         self.action_space = gym.spaces.Box(-1, 1, (na,), np.float32)
-        self.observation_space = gym.spaces.Box(-5, 5, (17 + na + (4 if detector else 0),), np.float32)
+        nobs = (17 if obs_mode == "full" else 16 + 5) + na + (4 if detector else 0) + (16 if tof_grid else 0)
+        self.observation_space = gym.spaces.Box(-5, 5, (nobs,), np.float32)
         self._build(np.random.default_rng(0))
 
     # ---------------- model / world ----------------
@@ -115,6 +126,8 @@ class BipedEnv(gym.Env):
         self.sole_sites = [m.site("sole_L").id, m.site("sole_R").id]
         self.sole_geoms = {m.geom("sole_L").id, m.geom("sole_R").id}
         self.joint_qadr = [m.joint(n).qposadr[0] for n in ("hip_L", "hip_R", "ankle_L", "ankle_R")]
+        if self.tof_grid:
+            self.grid_adr = np.array([m.sensor_adr[m.sensor(f"tg{r}{c}").id] for r in range(8) for c in range(8)])
         self.robot_geoms = set(np.where(m.geom_group == 1)[0].tolist())
         if self.render_mode or self.detector:
             if self.renderer is not None:
@@ -201,9 +214,14 @@ class BipedEnv(gym.Env):
         if tof < 0:
             tof = 2.0
         rng = self.np_random
-        return dict(roll=r + rng.normal(0, 0.01), pitch=p + rng.normal(0, 0.01), yaw=yaw,
-                    gyro=d.sensor("imu_gyro").data.copy() + rng.normal(0, 0.02, 3),
-                    tof=tof * (1 + rng.normal(0, 0.03)) if tof < 1.2 else 2.0)
+        out = dict(roll=r + rng.normal(0, 0.01), pitch=p + rng.normal(0, 0.01), yaw=yaw,
+                   gyro=d.sensor("imu_gyro").data.copy() + rng.normal(0, 0.02, 3),
+                   tof=tof * (1 + rng.normal(0, 0.03)) if tof < 1.2 else 2.0)
+        if self.tof_grid:
+            g = d.sensordata[self.grid_adr]
+            g = np.where((g < 0) | (g > 1.2), 2.0, g * (1 + rng.normal(0, 0.03, g.shape)))
+            out["grid"] = g.reshape(8, 8)
+        return out
 
     def _foot_in_air(self):
         touching = set()
@@ -232,9 +250,17 @@ class BipedEnv(gym.Env):
         g = self.gait
         o = [s["roll"], s["pitch"], *(np.asarray(s["gyro"]) / 5.0), min(s["tof"], 0.5) / 0.5, float(g.edge),
              math.sin(g.phase), math.cos(g.phase), g.act, *(np.asarray(self.targets) / 0.7),
-             float(np.clip(s["roll"] * 5, -1, 1)), self._foot_in_air(), self._heading_est(s) / math.pi, *self.prev_action]
+             float(np.clip(s["roll"] * 5, -1, 1))]
+        if self.obs_mode == "full":
+            o.append(self._foot_in_air())                  # privileged: the real robot has no foot switches
+        else:                                              # the chip knows which mode it was told to run
+            o += [1.0 if self.task == t else 0.0 for t in ("walk", "edge", "step", "patrol", "goto")]
+        o += [self._heading_est(s) / math.pi, *self.prev_action]
         if self.detector:
             o += self.detect()
+        if self.tof_grid:                                  # 4x4 min-pooled zones, relative to the calibrated desk
+            rel = np.clip((s["grid"] - self.grid0) / 0.1, -1.0, 3.0)
+            o += rel.reshape(4, 2, 4, 2).min(axis=(1, 3)).ravel().tolist()
         return np.asarray(o, dtype=np.float32)
 
     # ---------------- spawn ----------------
@@ -289,6 +315,8 @@ class BipedEnv(gym.Env):
         for _ in range(400):                               # settle 0.4 s (soft surfaces sink in)
             mujoco.mj_step(self.model, d)
         self.gait.calibrate([self._sense()["tof"] for _ in range(5)])   # like the firmware at power-up
+        if self.tof_grid:
+            self.grid0 = np.median([self._sense()["grid"] for _ in range(5)], axis=0)
         lat = self.np_random.integers(self.latency_range[0], self.latency_range[1] + 1)
         self.queue = deque([np.zeros(self.action_space.shape)] * int(lat))
         self.prev_action = np.zeros(self.action_space.shape, dtype=np.float32)
@@ -309,6 +337,13 @@ class BipedEnv(gym.Env):
         return self._obs(s), self.last_info
 
     def _apply_action(self, a):
+        if self.action_mode == "residual":
+            b = self.gait_base
+            v = self.v_cmd * float(np.clip(1.0 + a[0], 0.0, 1.0))   # a0 >= 0: full commanded speed; -1: stop
+            w = 0.6 * float(a[1])
+            self.gait.p["ankle_amp"] = b["ankle_amp"] * (1 + 0.3 * a[2])
+            self.gait.p["period"] = b["period"] * (1 + 0.3 * a[3])
+            return v, w, np.zeros(4)
         v, w = float(a[0]), float(a[1])
         if self.action_mode == "gait":
             b = self.gait_base
@@ -366,16 +401,18 @@ class BipedEnv(gym.Env):
         x, y, z = float(d.qpos[0]), float(d.qpos[1]), float(d.qpos[2])
         sup = self._support()
         drop, drop_h, big, rise = self._profile(x, y, s["yaw"], sup)
-        tdist = None
+        tdist = tbrg = None
         if self.target is not None:
             tx, ty, _ = self.target
             c, sn = math.cos(s["yaw"]), math.sin(s["yaw"])
             tdist = max(0.0, math.hypot(x + TOE_X * c - tx, y + TOE_X * sn - ty) - 0.04)   # toe to mug surface
+            a = math.atan2(ty - y, tx - x) - s["yaw"]
+            tbrg = math.atan2(math.sin(a), math.cos(a))                                   # + = mug to the left
         return dict(x=x, y=y, z=z, yaw=s["yaw"], roll=s["roll"], pitch=s["pitch"], tof=s["tof"],
                     toe_to_edge=big if big is not None else 0.6, drop_ahead=drop, drop_h=drop_h, rise_ahead=rise,
                     support=sup, tipped=self.tipped, fell_off=self.fell_off, reflex_events=self.gait.edge_events,
                     warning=bool(self.gait.edge and self.gait.act < 0.3), stopped=self.stop_t > 1.0,
-                    target_dist=tdist, step_h=self.step_h, outcome=self.outcome)
+                    target_dist=tdist, target_bearing=tbrg, step_h=self.step_h, outcome=self.outcome)
 
     def _reward(self, info, dx, dy, a, new_reflex):
         dt = 1.0 / self.control_hz
@@ -420,7 +457,7 @@ class BipedEnv(gym.Env):
             r = 20 * (self.prev_target_dist - td)
             self.prev_target_dist = td
             r -= 1.0 * new_reflex
-            if td < 0.06 and self.stop_t > 0.5:
+            if td < 0.08 and self.stop_t > 0.5 and abs(info["target_bearing"]) < 0.4:   # arrived: close, stopped, facing it
                 r += 10.0
                 self.outcome, done = "reached", True
         else:  # patrol

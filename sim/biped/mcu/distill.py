@@ -1,0 +1,122 @@
+"""Teacher -> student distillation with DAgger, producing an int8 actor for the ESP32.
+
+The teacher (controllers.Oracle) sees simulator ground truth (true edge distance, step height, heading). The student
+is a small MLP on the robot's own sensors (obs_mode="mcu") with residual outputs. DAgger: the student drives, the
+teacher labels every visited state, the dataset grows, the student is retrained. This fixes the classic imitation
+failure where a student drifts into states the teacher never showed it.
+
+    python sim/biped/mcu/distill.py --grid          # VL53L5CX 8x8 grid
+    python sim/biped/mcu/distill.py                 # single VL53L0X beam
+Writes checkpoints/mcu/distill_<sensor>.npz (fp32 actor), firmware/policies/policy_distill_<sensor>.h (int8).
+"""
+import argparse
+import json
+import multiprocessing as mp
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn as nn
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import common as K  # noqa: E402
+import export as X  # noqa: E402
+
+ROOT = HERE.parents[2]
+CK = ROOT / "checkpoints" / "mcu"
+FW = ROOT / "firmware" / "policies"
+
+
+def _rollouts(args):
+    sid, grid, seeds, actor_npz = args
+    import common as K2
+    env = K2.make_env(sid, grid)
+    teacher = K2.OracleResidual(env.task, seed=seeds[0])
+    if actor_npz is None:
+        policy = lambda o: teacher_last[0]
+    else:
+        d = np.load(actor_npz, allow_pickle=True)
+        actor = dict(layers=list(d["layers"]), mean=d["mean"], std=d["std"])
+        policy = lambda o: X.fp32_forward(actor, o)
+    obs_all, act_all, res = [], [], []
+    for sd in seeds:
+        teacher_last = [np.zeros(4, np.float32)]
+
+        def tlabel(o, info):
+            a = teacher(o, info)
+            teacher_last[0] = a
+            return a
+        r, pairs = K2.run(env, policy, sd, oracle=type("T", (), {"reset": lambda s, i: teacher.reset(i), "__call__": lambda s, o, i: tlabel(o, i)})())
+        obs_all += [p[0] for p in pairs]
+        act_all += [p[1] for p in pairs]
+        res.append(r["outcome"])
+    return np.asarray(obs_all, np.float32), np.asarray(act_all, np.float32), sid, res
+
+
+def gather(grid, eps, it, actor_npz, procs):
+    jobs = [(sid, grid, [10000 + 1000 * it + 100 * k + j for j in range(eps)], actor_npz) for k, sid in enumerate(K.SID)]
+    with mp.Pool(min(procs, len(jobs))) as pool:
+        outs = pool.map(_rollouts, jobs)
+    O = np.concatenate([o for o, _, _, _ in outs])
+    A = np.concatenate([a for _, a, _, _ in outs])
+    print(f"  iter {it}: {len(O)} labelled states; outcomes " + "; ".join(f"{s}: {sorted(set(r))}" for _, _, s, r in outs), flush=True)
+    return O, A
+
+
+def train(O, A, hidden=64, epochs=60, dev="cpu"):
+    mean, std = O.mean(0), O.std(0) + 1e-3
+    net = nn.Sequential(nn.Linear(O.shape[1], hidden), nn.ELU(), nn.Linear(hidden, hidden), nn.ELU(), nn.Linear(hidden, A.shape[1]), nn.Tanh()).to(dev)
+    x = torch.as_tensor((O - mean) / std, device=dev)
+    y = torch.as_tensor(A, device=dev)
+    opt = torch.optim.Adam(net.parameters(), 1e-3, weight_decay=1e-5)
+    n = len(x)
+    for ep in range(epochs):
+        perm = torch.randperm(n, device=dev)
+        for i in range(0, n, 512):
+            idx = perm[i:i + 512]
+            loss = ((net(x[idx]) - y[idx]) ** 2).mean()
+            opt.zero_grad(); loss.backward(); opt.step()
+    # fold normalisation into the exported actor
+    return X.actor_from_torch(net.cpu(), mean, std), float(loss)
+
+
+def save_actor(actor, path):
+    np.savez(path, layers=np.array(actor["layers"], dtype=object), mean=actor["mean"], std=actor["std"])
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--grid", action="store_true")
+    ap.add_argument("--iters", type=int, default=5)
+    ap.add_argument("--eps", type=int, default=10, help="episodes per scenario per iteration")
+    ap.add_argument("--procs", type=int, default=6)
+    ap.add_argument("--eval-n", type=int, default=10)
+    a = ap.parse_args()
+    tag = "grid" if a.grid else "beam"
+    CK.mkdir(parents=True, exist_ok=True); FW.mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+    O, A = gather(a.grid, a.eps, 0, None, a.procs)                 # teacher drives
+    npz = CK / f"distill_{tag}.npz"
+    for it in range(1, a.iters + 1):
+        actor, loss = train(O, A)
+        save_actor(actor, npz)
+        print(f"iter {it}: trained on {len(O)} states, loss {loss:.4f}, {time.time() - t0:.0f} s", flush=True)
+        if it < a.iters:
+            O2, A2 = gather(a.grid, a.eps, it, str(npz), a.procs)   # student drives, teacher labels
+            O, A = np.concatenate([O, O2]), np.concatenate([A, A2])
+    q = X.quantize(actor, O[np.random.default_rng(0).choice(len(O), min(4000, len(O)), replace=False)])
+    h = X.write_header(q, FW / f"policy_distill_{tag}.h", "policy", note=f"DAgger student, {tag} sensor, obs_mode=mcu, residual actions")
+    parity = X.c_parity(q, h, O[:300])
+    fp = K.evaluate(lambda o: X.fp32_forward(actor, o), a.grid, a.eval_n)
+    i8 = K.evaluate(X.Int8Actor(q), a.grid, a.eval_n)
+    rep = dict(method="distill", sensor=tag, cost=X.cost(actor), c_parity=parity, fp32={k: v["headline"] for k, v in fp.items()},
+               int8={k: v["headline"] for k, v in i8.items()}, score_fp32=K.score(fp), score_int8=K.score(i8), minutes=round((time.time() - t0) / 60, 1))
+    (CK / f"distill_{tag}.json").write_text(json.dumps(rep, indent=1))
+    print(json.dumps(rep, indent=1))
+
+
+if __name__ == "__main__":
+    main()

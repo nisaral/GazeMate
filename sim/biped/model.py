@@ -47,6 +47,7 @@ DEFAULTS = dict(
     # desk
     desk_x=0.72, desk_y=0.44,
     cam_fovy=41.0, cam_tilt_deg=25.0, tof_tilt_deg=45.0,
+    tof_grid=False,       # True: VL53L5CX 8x8 multizone ToF (45 x 45 deg FoV) at the front, in addition to the centre beam
     timestep=0.001,
 )
 
@@ -71,6 +72,17 @@ def build_xml(p=None, world=None):
     m_box, m_deck, m_tail = 0.45 * rest, 0.22 * rest, 0.33 * rest
     ct, st = math.cos(math.radians(q["cam_tilt_deg"])), math.sin(math.radians(q["cam_tilt_deg"]))
     tt = math.radians(q["tof_tilt_deg"])
+    grid_sites = grid_sensors = ""
+    if q["tof_grid"]:                       # zone centres spaced 45/8 deg; rows tilt about y, columns about z
+        gs, gr = [], []
+        for r in range(8):
+            for c in range(8):
+                el = tt + math.radians((r - 3.5) * 45 / 8)          # down-angle of this zone row
+                az = math.radians((c - 3.5) * 45 / 8)               # sideways angle (+ = left)
+                d = (math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), -math.sin(el))
+                gs.append(f'<site name="tg{r}{c}" pos="0.031 0 0.068" zaxis="{_f(*d)}" size="0.001"/>')
+                gr.append(f'<rangefinder name="tg{r}{c}" site="tg{r}{c}" cutoff="2.0"/>')
+        grid_sites, grid_sensors = "\n      ".join(gs), "\n    ".join(gr)
 
     def leg(side, s):
         y = s * t
@@ -125,6 +137,7 @@ def build_xml(p=None, world=None):
       <geom name="tof_board" type="box" size="0.009 0.0065 0.00075" pos="0.029 0 0.066" euler="0 {-tt:.4f} 0" mass="0.0005" rgba=".35 .25 .63 1" contype="0"/>
       <site name="imu" pos="0.0155 0.0275 0.0905" size="0.003"/>
       <site name="tof" pos="0.030 0 0.066" zaxis="{_f(math.cos(tt), 0, -math.sin(tt))}" size="0.002"/>
+      {grid_sites}
       <camera name="eye" pos="0.047 0 0.126" xyaxes="{_f(0, -1, 0, st, 0, ct)}" fovy="{q['cam_fovy']}"/>
       <camera name="chase" pos="-0.32 -0.22 0.22" xyaxes="0.57 -0.82 0 0.34 0.24 0.91" mode="trackcom" fovy="40"/>
       {leg('L', 1)}
@@ -145,6 +158,7 @@ def build_xml(p=None, world=None):
     <gyro name="imu_gyro" site="imu"/>
     <accelerometer name="imu_acc" site="imu"/>
     <rangefinder name="tof" site="tof" cutoff="2.0"/>
+    {grid_sensors}
     <jointpos name="q_hip_L" joint="hip_L"/><jointpos name="q_hip_R" joint="hip_R"/>
     <jointpos name="q_ankle_L" joint="ankle_L"/><jointpos name="q_ankle_R" joint="ankle_R"/>
     <actuatorfrc name="f_hip_L" actuator="hip_L"/><actuatorfrc name="f_hip_R" actuator="hip_R"/>

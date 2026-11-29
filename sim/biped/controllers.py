@@ -193,7 +193,76 @@ class PPOPolicy:
         return self.model.predict(obs, deterministic=True)[0]
 
 
+class Oracle:
+    """Privileged teacher: uses the simulator's ground truth (true edge distance, step height, heading, mug position).
+    It cannot run on the real robot. It provides demonstrations for imitation-based learners (the world action model)
+    and an upper reference line in the benchmark."""
+    name, needs_frame, needs_info = "oracle", False, True
+
+    def __init__(self, task, na=2, seed=0):
+        self.task, self.na = task, na
+        self.rng = np.random.default_rng(seed)
+
+    def reset(self, info=None):
+        self.info = info or {}
+        self.yaw_ref = self.info.get("yaw", 0.0)
+        self.turn_t, self.turn_dir, self.t, self.detour_t = 0.0, 1.0, 0, 0.0
+
+    def act(self, obs, frame=None, info=None):
+        i = info or self.info
+        self.t += 1
+        herr = math.atan2(math.sin(i["yaw"] - self.yaw_ref), math.cos(i["yaw"] - self.yaw_ref))
+        hold = float(np.clip(-1.5 * herr, -0.6, 0.6))
+        e = i["toe_to_edge"]
+        if self.task == "walk":
+            v, w = 1.0, hold
+            if i.get("rise_ahead") is not None and i["rise_ahead"] < 0.03:
+                v = 0.6                                              # careful over the threshold / bumps
+        elif self.task == "edge":
+            v = float(np.clip((e - 0.095) / 0.08, 0, 1)); v = v if v > 0.25 else 0.0   # below ~0.25 the gait barely moves
+            w = hold if v > 0 else 0.0
+        elif self.task == "step":
+            hgt = i.get("step_h")
+            if hgt is not None and hgt <= STEP_SAFE:
+                v, w = 0.6, hold
+            else:
+                v = float(np.clip((e - 0.07) / 0.08, 0, 1)); v = v if v > 0.25 else 0.0
+                w = hold if v > 0 else 0.0
+        elif self.task == "goto":
+            td, brg = i.get("target_dist"), i.get("target_bearing") or 0.0
+            if td is None:
+                return np.array([0.0, 0.0] + [0.0] * (self.na - 2))
+            v = 0.0 if td < 0.07 else float(np.clip(td / 0.15, 0.4, 1.0))    # the body touches the mug at ~6 cm toe distance
+            w = float(np.clip(2.0 * brg, -0.8, 0.8))               # mug to the left (brg > 0) -> turn left
+            if abs(brg) > 0.6:
+                v = 0.0
+            blocked = e < 0.12 or (i.get("rise_ahead") is not None and i["rise_ahead"] < 0.05 and td > 0.09)
+            if blocked:                                          # go around: turn one way until clear, then commit
+                if self.detour_t <= 0:
+                    self.turn_dir = 1.0 if brg >= 0 else -1.0
+                self.detour_t = 2.0
+                v, w = 0.0, self.turn_dir
+            elif self.detour_t > 0:
+                self.detour_t -= 0.1
+                v, w = 1.0, 0.0
+        else:                                                        # patrol
+            danger = e < 0.14 or (i.get("rise_ahead") is not None and i["rise_ahead"] < 0.05)
+            if self.turn_t > 0:
+                self.turn_t -= 0.1
+                v, w = 0.0, self.turn_dir
+                if self.turn_t <= 0:
+                    self.yaw_ref = i["yaw"]
+            elif danger:
+                self.turn_t, self.turn_dir = self.rng.uniform(1.5, 3.0), self.rng.choice([-1.0, 1.0])
+                v, w = 0.0, self.turn_dir
+            else:
+                v, w = 1.0, hold
+        return np.array([v, w] + [0.0] * (self.na - 2))
+
+
 def make(name, task, na=2, seed=0, ckpt_dir=None):
+    if name == "oracle":
+        return Oracle(task, na, seed)
     if name == "scripted":
         return Scripted(task, na)
     if name == "rules":

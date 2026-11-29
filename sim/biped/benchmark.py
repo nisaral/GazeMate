@@ -48,9 +48,9 @@ SCENARIOS = [
     dict(id="room", world="room", task="walk", title="Cross the room floor", ppo_mode="gait", episode_s=30,
          goal="Walk across slippery tiles, a bumpy doormat, a 1 cm door threshold, a wooden floor, a glass top and a yoga mat without tipping."),
     dict(id="goto", world="study_table", task="goto", title="Find the red mug", detector=True,
-         goal="Find the red mug with the camera, walk to it and stop within 6 cm."),
+         goal="Find the red mug with the camera, walk to it and stop within 8 cm, facing it."),
 ]
-CONTROLLERS = ["scripted", "rules", "rules_vision", "ppo", "world_model"]
+CONTROLLERS = ["scripted", "rules", "rules_vision", "ppo", "oracle", "world_model"]
 
 
 def git_rev():
@@ -151,7 +151,7 @@ def run_episode(env, ctrl, seed, record=False):
     done, ret, steps = False, 0.0, 0
     while not done:
         frame = env.render() if getattr(ctrl, "needs_frame", False) else None
-        a = ctrl.act(obs, frame)
+        a = ctrl.act(obs, frame, info) if getattr(ctrl, "needs_info", False) else ctrl.act(obs, frame)
         obs, r, term, trunc, info = env.step(a)
         ret += r
         steps += 1
