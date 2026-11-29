@@ -120,9 +120,50 @@ def pull(only):
                 shutil.copy(log[0], ROOT / "checkpoints" / "mcu" / f"kaggle_{name}.log")
 
 
+def _status(u, name):
+    r = subprocess.run(["kaggle", "kernels", "status", f"{u}/{slug(name)}"], capture_output=True, text=True)
+    t = (r.stdout + r.stderr)
+    for k in ("COMPLETE", "ERROR", "RUNNING", "QUEUED", "CANCEL"):
+        if k in t:
+            return k
+    return "MISSING"
+
+
+def queue(commit, names, every=180):
+    """Push each job when a Kaggle slot frees up; pull outputs as jobs finish. Only API calls run locally."""
+    import time
+    u = user()
+    pending, pulled = list(names), set()
+    while True:
+        for name in list(pending):
+            st = _status(u, name)
+            if st != "MISSING":                          # already pushed earlier (running, queued or finished)
+                pending.remove(name)
+                continue
+            push(commit, [name])
+            if _status(u, name) in ("RUNNING", "QUEUED"):
+                pending.remove(name)
+        done_all = True
+        for name in names:
+            if name in pulled:
+                continue
+            st = _status(u, name)
+            if st in ("COMPLETE", "ERROR"):
+                pull([name])
+                pulled.add(name)
+                print(f"[queue] {name}: {st}", flush=True)
+            else:
+                done_all = False
+        if not pending and done_all:
+            print("[queue] all jobs finished and pulled", flush=True)
+            return
+        print(f"[queue] waiting: to push {pending}, running {[n for n in names if n not in pulled and n not in pending]}", flush=True)
+        time.sleep(every)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("action", choices=["push", "status", "pull"])
+    ap.add_argument("action", choices=["push", "status", "pull", "queue"])
     ap.add_argument("--commit", default=None)
     ap.add_argument("--only", default="")
     a = ap.parse_args()
@@ -132,5 +173,8 @@ if __name__ == "__main__":
         push(commit, only)
     elif a.action == "status":
         status()
+    elif a.action == "queue":
+        commit = a.commit or subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+        queue(commit, only or list(JOBS))
     else:
         pull(only)
