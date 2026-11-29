@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Robotics, from parts to world models: a field guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Long-form course in the blueprint style: sticky contents rail, reading column, tables of alternatives, small live demos. */
+:root{--paper:#e9eff6;--sheet:#f5f8fb;--ink:#17365a;--ink-2:#4a6587;--line:#b9c9dc;--grid:#d3dfeb;--accent:#d9831f;--ok:#2f8a57;--warn:#b5482f;--blue:#2b8fb3;
+  --display:"Chakra Petch","Bahnschrift","Segoe UI",sans-serif;--body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+@media (prefers-color-scheme: dark){:root{--paper:#0b1a2b;--sheet:#0f2236;--ink:#bfe3ff;--ink-2:#7fa3c6;--line:#24476b;--grid:#16314d;--accent:#f2a33a;--ok:#5cc98a;--warn:#ff7b5c;--blue:#5ac8ee;color-scheme:dark}}
+*{box-sizing:border-box} html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:16px/1.65 var(--body)}
+.layout{max-width:1220px;margin:0 auto;padding:22px max(16px,env(safe-area-inset-left,0px)) 70px;display:grid;grid-template-columns:240px minmax(0,1fr);gap:36px}
+nav.toc{position:sticky;top:14px;align-self:start;max-height:calc(100vh - 28px);overflow:auto;font:500 12.5px var(--mono);border-left:1.5px solid var(--line);padding-left:12px}
+nav.toc a{display:block;color:var(--ink-2);text-decoration:none;padding:2px 0}
+nav.toc a.part{color:var(--ink);font-weight:600;margin-top:10px}
+nav.toc a:hover{color:var(--accent)}
+main{max-width:80ch}
+h1,h2,h3{font-family:var(--display);letter-spacing:.01em;line-height:1.2;text-wrap:balance}
+h1{font-size:clamp(28px,4.4vw,44px);margin:0 0 8px}
+h2{font-size:24px;margin:46px 0 10px;padding-top:10px;border-top:1.5px solid var(--ink)}
+h3{font-size:18px;margin:26px 0 6px}
+.partlabel{font:600 13px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin-top:56px}
+p{margin:10px 0} a{color:var(--accent)}
+.eyebrow{font:500 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
+.lede{font-size:18px;color:var(--ink-2)}
+.key{border:1.5px solid var(--ink);background:var(--sheet);padding:12px 16px;margin:16px 0}
+.key b{font-family:var(--display);font-size:16px}
+.gm{border-left:4px solid var(--accent);background:color-mix(in srgb,var(--accent) 9%,transparent);padding:8px 12px;margin:12px 0;font-size:15px}
+.gm::before{content:"In GazeMate · ";font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+.say{border-left:4px solid var(--ok);background:color-mix(in srgb,var(--ok) 8%,transparent);padding:8px 12px;margin:12px 0;font-size:15px}
+.say::before{content:"If someone asks · ";font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ok)}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0}
+th{font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);text-align:left;border-bottom:1.5px solid var(--ink);padding:6px 8px;vertical-align:bottom}
+td{border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:top}
+.tablewrap{overflow-x:auto}
+code{font:13.5px var(--mono);background:color-mix(in srgb,var(--ink) 8%,transparent);padding:0 4px}
+pre{font:13px/1.5 var(--mono);background:var(--sheet);border:1px solid var(--line);padding:10px 12px;overflow-x:auto}
+ul,ol{padding-left:22px} li{margin:5px 0}
+figure{margin:18px 0;border:1.5px solid var(--ink);background:var(--sheet);padding:14px}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font-size:13.5px;color:var(--ink-2);margin-top:8px}
+svg text{font-family:var(--body);fill:var(--ink)} svg .mono{font-family:var(--mono);font-size:11px;fill:var(--ink-2)}
+svg .box{fill:var(--paper);stroke:var(--ink);stroke-width:1.4} svg .hl{fill:color-mix(in srgb,var(--accent) 14%,var(--paper));stroke:var(--accent)}
+.demo{border:1.5px solid var(--ink);background:var(--sheet);padding:14px;margin:18px 0}
+.demo canvas{width:100%;height:auto;display:block;background:var(--paper);border:1px solid var(--line)}
+.ctrls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:10px;font:500 12px var(--mono);color:var(--ink-2)}
+.ctrls label{display:flex;align-items:center;gap:6px} .ctrls output{color:var(--ink);min-width:5ch;font-variant-numeric:tabular-nums}
+input[type=range]{accent-color:var(--accent);width:140px}
+details{border:1px solid var(--line);background:var(--sheet);padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;font-weight:600}
+dl.gloss{display:grid;grid-template-columns:minmax(120px,auto) 1fr;gap:4px 14px;font-size:14.5px}
+dl.gloss dt{font:600 13px var(--mono)} dl.gloss dd{margin:0;color:var(--ink-2)}
+@media (max-width:920px){.layout{grid-template-columns:1fr}nav.toc{position:static;max-height:none;border-left:0;padding:0;display:flex;flex-wrap:wrap;gap:2px 14px}nav.toc a.part{width:100%}}
+</style></head><body>
+<div class="layout">
+<nav class="toc" aria-label="Contents">
+  <div class="eyebrow" style="margin-bottom:6px">Contents</div>
+  <a href="#start">0 · How to use this guide</a>
+  <a class="part" href="#p1">Part 1 · The big picture</a><a href="#loop">1 · Sense → think → act</a><a href="#types">2 · Kinds of robots</a>
+  <a class="part" href="#p2">Part 2 · Electronics</a><a href="#elec">3 · Electricity in one page</a><a href="#brains">4 · Brains: MCUs and computers</a><a href="#act">5 · Actuators: things that move</a><a href="#sense">6 · Sensors</a><a href="#bus">7 · How parts talk</a><a href="#power">8 · Power</a><a href="#mech">9 · Mechanics and building</a>
+  <a class="part" href="#p3">Part 3 · Robotics maths</a><a href="#frames">10 · Frames and rotations</a><a href="#kin">11 · Kinematics</a><a href="#balance">12 · Balance and walking</a><a href="#control">13 · Control</a><a href="#est">14 · State estimation</a>
+  <a class="part" href="#p4">Part 4 · Autonomy software</a><a href="#perc">15 · Perception</a><a href="#slam">16 · Localisation and mapping</a><a href="#plan">17 · Planning</a><a href="#ros">18 · ROS 2 and frameworks</a><a href="#sim">19 · Simulators</a>
+  <a class="part" href="#p5">Part 5 · Machine learning</a><a href="#mlb">20 · ML in one page</a><a href="#nn">21 · Neural networks</a><a href="#rl">22 · Reinforcement learning</a><a href="#il">23 · Imitation learning</a><a href="#gen">24 · Diffusion, flow, transformers, VLAs</a><a href="#wm">25 · World models</a><a href="#s2r">26 · Sim-to-real</a><a href="#deploy">27 · Running models on robots</a>
+  <a class="part" href="#p6">Part 6 · GazeMate end to end</a><a href="#gmtour">28 · The whole system</a><a href="#code">29 · The code, file by file</a>
+  <a class="part" href="#p7">Part 7 · Keep it</a><a href="#qa">30 · If someone asks you…</a><a href="#quiz">31 · Check yourself</a><a href="#gloss">32 · Glossary</a><a href="#next">33 · Where to go next</a>
+  <a href="../sim/" style="margin-top:12px">→ Dream Lab</a><a href="../learn/">→ World models, deep dive</a><a href="../blueprint/">→ Blueprint</a>
+</nav>
+<main>
+<div class="eyebrow">GazeMate · field guide</div>
+<h1>Robotics, from parts to world models</h1>
+<p class="lede">A course you can read in a few evenings and explain afterwards: the hardware every robot is built from, the maths that makes it move, the software that makes it autonomous, and the machine learning that makes it adapt. Every chapter covers the general idea, the alternatives and when to pick them, and what GazeMate chose and why.</p>
+
+<h2 id="start">0 · How to use this guide</h2>
+<ul>
+<li>Read Parts 1–3 first: they're the vocabulary of every robotics conversation.</li>
+<li><span style="color:var(--accent);font-weight:600">Orange boxes</span> show how the idea appears in GazeMate, so you have a concrete example for everything.</li>
+<li><span style="color:var(--ok);font-weight:600">Green boxes</span> are one- or two-line answers you can give when someone asks.</li>
+<li>Chapter 30 is a cheat sheet of common questions; chapter 31 lets you test yourself.</li>
+</ul>
+<div class="say">GazeMate is a ₹2,500 two-legged desk robot that walks and stops before table edges with no laptop. A tiny neural network trained in a physics simulator runs on its ESP32 chip, and we compare classic controllers, reinforcement learning and world-model methods on exactly what fits on that chip.</div>
+
+<div class="partlabel" id="p1">Part 1 · The big picture</div>
+<h2 id="loop">1 · Every robot is a loop: sense → think → act</h2>
+<figure><svg viewBox="0 0 760 210" role="img" aria-label="Sense think act loop">
+<defs><marker id="a1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" style="fill:var(--ink-2)"/></marker></defs>
+<rect class="box" x="20" y="60" width="180" height="70"/><text x="110" y="90" text-anchor="middle" font-weight="600">SENSE</text><text x="110" y="112" text-anchor="middle" class="mono">IMU · camera · distance</text>
+<rect class="box hl" x="290" y="60" width="180" height="70"/><text x="380" y="90" text-anchor="middle" font-weight="600">THINK</text><text x="380" y="112" text-anchor="middle" class="mono">estimate · decide · plan</text>
+<rect class="box" x="560" y="60" width="180" height="70"/><text x="650" y="90" text-anchor="middle" font-weight="600">ACT</text><text x="650" y="112" text-anchor="middle" class="mono">motors · servos</text>
+<path d="M200,95 H288" stroke="var(--ink-2)" stroke-width="1.5" marker-end="url(#a1)"/><path d="M470,95 H558" stroke="var(--ink-2)" stroke-width="1.5" marker-end="url(#a1)"/>
+<path d="M650,130 V175 H110 V132" stroke="var(--ink-2)" stroke-width="1.5" fill="none" marker-end="url(#a1)"/><text x="380" y="195" text-anchor="middle" class="mono">the world changes → sense again (this repeats 10 to 1000 times a second)</text>
+<text x="380" y="40" text-anchor="middle" class="mono">+ POWER feeds everything · + a BODY holds it together</text>
+</svg></figure>
+<p>Everything in robotics fits somewhere in this loop. Sensors measure the world and the robot itself. The "think" part turns measurements into a belief about the state (<b>estimation</b>), then into a decision (<b>control</b> or <b>planning</b>, hand-written or learned). Actuators turn decisions into motion, which changes what the sensors see, and around it goes. How fast the loop runs matters: balance needs hundreds of loops a second, deciding where to walk only needs a few.</p>
+<div class="gm">IMU + distance sensor + camera → gait engine and reflexes on the ESP32 (50 loops/s), a small policy on the chip (10/s) → four servos. The world model on the laptop is a slower, smarter "think" layer used for training.</div>
+
+<h2 id="types">2 · Kinds of robots</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>Type</th><th>How it moves</th><th>Good at</th><th>Hard part</th></tr></thead><tbody>
+<tr><td>Wheeled (differential drive, Ackermann, omni/mecanum)</td><td>wheels; diff-drive steers by speeding one side</td><td>cheap, efficient, simple control</td><td>steps, stairs, rough ground</td></tr>
+<tr><td>Legged (quadruped, biped, hexapod)</td><td>legs that step; many joints</td><td>rough terrain, stairs, human spaces</td><td>balance, many actuators, control</td></tr>
+<tr><td>Arms / manipulators</td><td>chain of joints ending in a gripper</td><td>picking, assembly, cooking</td><td>contact, precise kinematics, grasping</td></tr>
+<tr><td>Mobile manipulators, humanoids</td><td>base or legs plus arms</td><td>general tasks</td><td>everything at once</td></tr>
+<tr><td>Aerial (multirotor, fixed wing)</td><td>propellers</td><td>speed, overview</td><td>flight time, very fast control loops</td></tr>
+<tr><td>Marine, soft and micro robots</td><td>varied</td><td>niches</td><td>specialised physics</td></tr>
+</tbody></table></div>
+<p><b>Degrees of freedom (DoF)</b> means how many independent ways something can move. A door has 1, your arm about 7. More DoF gives more ability but more to control and to pay for.</p>
+<div class="gm">A 4-DoF biped: per leg a hip that twists (yaw) and an ankle that tilts (roll). We started with a pan-tilt head, considered a wheeled rover and a quadruped, then chose two legs as the cheapest design where learning really matters.</div>
+
+<div class="partlabel" id="p2">Part 2 · Electronics</div>
+<h2 id="elec">3 · Electricity in one page</h2>
+<ul>
+<li><b>Voltage (V)</b> is electrical "pressure"; <b>current (A)</b> is how much flows; <b>power (W) = V × A</b>. Ohm's law: <code>V = I × R</code>.</li>
+<li><b>Logic levels:</b> chips signal 0 and 1 with voltages. ESP32 is a 3.3 V chip; many hobby parts are 5 V. Feeding 5 V into a 3.3 V pin can kill it, so use a level shifter or a part with 3.3 V logic.</li>
+<li><b>Common ground:</b> every part must share the same 0 V reference or signals mean nothing. "Connect all grounds" is the most common fix in hobby robotics.</li>
+<li><b>Brown-out:</b> motors draw big current spikes and the supply voltage dips, so the microcontroller resets. Fixes are a strong enough supply, short thick wires, capacitors across the supply, and separate supplies for logic and motors on bigger robots.</li>
+<li><b>PWM (pulse-width modulation):</b> switching a signal on and off fast and varying the on-time. It sets motor power, LED brightness, and the angle of hobby servos.</li>
+<li><b>Capacitor:</b> a tiny fast battery that smooths spikes. <b>Diode:</b> one-way valve. <b>Transistor/MOSFET:</b> an electrically controlled switch, letting a weak chip pin switch a strong load.</li>
+</ul>
+<div class="gm">The phone charger gives 5 V 2 A through a tether. Two 1000 µF capacitors absorb servo spikes so the ESP32 doesn't brown out. The sensors run at 3.3 V from the ESP32, and everything shares one ground.</div>
+
+<h2 id="brains">4 · Brains: microcontrollers vs computers</h2>
+<p>A <b>microcontroller (MCU)</b> is a whole small computer on one chip: CPU, RAM, flash storage and input/output pins. It runs one program with no operating system, starts instantly, uses little power, and is great at precise timing. A <b>single-board computer (SBC)</b> runs Linux, has far more memory, cameras and GPUs, but uses more power and is less precise in timing. Most real robots use both: an MCU for the fast, safety-critical loop and an SBC or laptop for heavy thinking.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Option</th><th>Class</th><th>Roughly</th><th>Pick it when</th></tr></thead><tbody>
+<tr><td>Arduino Uno/Nano (ATmega328)</td><td>MCU</td><td>16 MHz, 2 KB RAM</td><td>learning, simple I/O; too small for neural networks</td></tr>
+<tr><td><b>ESP32</b> / ESP32-CAM</td><td>MCU</td><td>240 MHz dual-core, 520 KB RAM, Wi-Fi + Bluetooth, camera variant</td><td>cheap connected robots, tiny neural networks</td></tr>
+<tr><td>ESP32-S3</td><td>MCU</td><td>like ESP32 plus vector instructions for ML, USB</td><td>faster on-chip inference, small vision</td></tr>
+<tr><td>Raspberry Pi Pico (RP2040/RP2350)</td><td>MCU</td><td>dual-core, very cheap, programmable I/O</td><td>precise timing, low cost</td></tr>
+<tr><td>STM32, Teensy 4.x</td><td>MCU</td><td>up to 600 MHz, rich timers</td><td>motor control, drones, serious embedded work</td></tr>
+<tr><td>Raspberry Pi 4/5, Rockchip boards</td><td>SBC (Linux)</td><td>4 CPU cores, GBs of RAM</td><td>ROS 2, cameras, medium neural networks</td></tr>
+<tr><td>NVIDIA Jetson (Orin Nano and up)</td><td>SBC + GPU</td><td>GPU for neural networks</td><td>on-board vision, larger policies</td></tr>
+<tr><td>Laptop or PC</td><td>computer</td><td>big CPU/GPU</td><td>training, simulation, heavy planning over Wi-Fi</td></tr>
+</tbody></table></div>
+<div class="gm">An ESP32-CAM (AI-Thinker, OV2640 camera). It's cheap, has Wi-Fi and a camera, and our policies are about 8 KB and 0.1 ms per step, so it's enough. Its catch: the camera uses most pins, so everything else shares one 2-wire I²C bus.</div>
+<div class="say">Microcontrollers do the fast, simple, safety-critical loop; computers do the slow heavy thinking. We run the gait and reflexes on the ESP32 and train on a GPU.</div>
+
+<h2 id="act">5 · Actuators: things that move</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>Actuator</th><th>How it works</th><th>Strength</th><th>Weakness</th><th>Seen in</th></tr></thead><tbody>
+<tr><td>Brushed DC motor + gearbox</td><td>spins when powered; driver sets speed and direction</td><td>cheap, simple</td><td>needs an encoder for position</td><td>wheels, toys</td></tr>
+<tr><td><b>Hobby servo (SG90, MG90S, MG996R)</b></td><td>DC motor + gears + potentiometer + tiny controller holding an angle from a PWM pulse</td><td>position control built in, very cheap</td><td>no feedback to you, gear play, weak, limited speed</td><td>hobby arms and walkers</td></tr>
+<tr><td>Smart serial servo (Dynamixel, Feetech STS)</td><td>servo on a data bus, reports position, speed, load, temperature</td><td>feedback, daisy-chained, good control</td><td>₹1,500–15,000 each</td><td>research arms, humanoids, LeRobot SO-100</td></tr>
+<tr><td>Stepper motor</td><td>moves in exact steps</td><td>precise, no encoder needed for open loop</td><td>heavy, loses steps under load</td><td>3D printers, CNC</td></tr>
+<tr><td>Brushless (BLDC) + field-oriented control</td><td>electronically commutated, often a quasi-direct drive with low gearing</td><td>strong, fast, backdrivable, torque-controllable</td><td>needs an advanced motor driver</td><td>quadrupeds (Unitree, MIT Cheetah), drones</td></tr>
+<tr><td>Linear, pneumatic, hydraulic</td><td>push/pull</td><td>huge force (hydraulic)</td><td>complexity</td><td>industry, old Atlas</td></tr>
+</tbody></table></div>
+<h3>How a hobby servo is told where to go</h3>
+<p>Every 20 ms (50 Hz) the controller sends a pulse. The pulse width sets the target angle: about 1.0 ms is one end, 1.5 ms the middle, 2.0 ms the other end (many servos accept roughly 0.5–2.5 ms for the full 180°). Inside, a little controller compares the potentiometer reading with the target and drives the motor until they match: a <b>closed-loop P-controller</b> in a ₹70 box.</p>
+<div class="demo"><canvas id="pwm" width="760" height="230"></canvas>
+<div class="ctrls"><label>Target angle <input type="range" id="pwmA" min="0" max="180" value="90"><output id="pwmAo">90°</output></label><span id="pwmTxt"></span></div></div>
+<p><b>Key servo numbers:</b> <b>stall torque</b> (SG90 ≈ 1.8 kg·cm at 4.8 V, about 0.15–0.18 N·m: the most it can hold), <b>speed</b> (≈ 0.1 s per 60°), <b>backlash</b> (play in the gears, a few degrees), <b>deadband</b> (changes too small to react to). Torque falls as speed rises: a DC motor's back-EMF.</p>
+<div class="gm">Four SG90s. In the simulator we model exactly those weaknesses: torque limit, speed-dependent torque, gear play, deadband and offsets. That's why policies trained there are designed to survive the real cheap servo.</div>
+
+<h2 id="sense">6 · Sensors</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>Sensor</th><th>Measures</th><th>How</th><th>Watch out for</th></tr></thead><tbody>
+<tr><td><b>IMU</b> (MPU6050, BMI088, BNO085)</td><td>acceleration (3 axes) + rotation rate (3 axes), some add a magnetometer</td><td>tiny vibrating MEMS structures</td><td>gyro drift, accelerometer noise from vibration</td></tr>
+<tr><td>Encoders (optical, magnetic)</td><td>joint or wheel angle</td><td>counting slots or sensing a magnet</td><td>hobby servos don't expose one</td></tr>
+<tr><td><b>Time-of-flight</b> (VL53L0X, VL53L5CX)</td><td>distance</td><td>times a laser pulse's round trip; the L5CX gives an 8×8 grid</td><td>sunlight, shiny or black surfaces</td></tr>
+<tr><td>Ultrasonic (HC-SR04)</td><td>distance</td><td>sound echo</td><td>wide beam, soft surfaces, slow</td></tr>
+<tr><td>IR reflectance (TCRT5000)</td><td>near / far, line following</td><td>reflected infrared</td><td>only works within millimetres to a couple of cm</td></tr>
+<tr><td>LiDAR (2D/3D)</td><td>distance in many directions</td><td>spinning or solid-state laser</td><td>cost, size</td></tr>
+<tr><td>Camera (mono / stereo / depth like RealSense)</td><td>images, depth</td><td>pixels; depth from two views or projected light</td><td>lighting, compute, latency</td></tr>
+<tr><td>Force/torque, tactile, current sensing</td><td>contact force</td><td>strain gauges, skins, motor current</td><td>cost, calibration</td></tr>
+</tbody></table></div>
+<div class="gm">MPU6050 IMU (tilt, turning, fall detection), VL53L0X distance beam aimed 45° down at the desk (its reading jumps when the desk ends), optional VL53L5CX 8×8 grid (sees the edge earlier and sideways; in our tests it doubled edge-stop success), OV2640 camera.</div>
+<p><b>A useful trick:</b> with the distance sensor aimed down at 45°, a drop of height <code>h</code> ahead makes the reading jump by about <code>h × √2</code>. That's how the robot estimates whether a step is small enough to walk down.</p>
+
+<h2 id="bus">7 · How parts talk: buses and signals</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>Link</th><th>Wires</th><th>Speed</th><th>Use</th></tr></thead><tbody>
+<tr><td>GPIO (digital pin)</td><td>1</td><td>—</td><td>buttons, LEDs, enable lines</td></tr>
+<tr><td>PWM</td><td>1 per device</td><td>—</td><td>hobby servos, motor drivers</td></tr>
+<tr><td><b>I²C</b></td><td>2 (SDA data, SCL clock) shared by many devices</td><td>100–400 kHz (1 MHz fast mode)</td><td>sensors, servo boards; each device has an address</td></tr>
+<tr><td>SPI</td><td>4 (+1 select per device)</td><td>tens of MHz</td><td>displays, fast sensors, SD cards</td></tr>
+<tr><td>UART (serial)</td><td>2 (TX, RX)</td><td>up to a few Mbit/s</td><td>GPS, debugging, smart servos (half-duplex)</td></tr>
+<tr><td>CAN / RS-485</td><td>2 differential</td><td>1 Mbit/s, long cables</td><td>cars, industrial and legged robot motors</td></tr>
+<tr><td>Wi-Fi / Bluetooth</td><td>radio</td><td>Mbit/s, variable delay</td><td>robot ↔ laptop, phone control</td></tr>
+</tbody></table></div>
+<p>Two common gotchas: I²C needs <b>pull-up resistors</b> (most breakout boards have them), and two devices with the <b>same address</b> collide. The VL53L0X fixes that by renaming itself at start-up through an extra XSHUT pin.</p>
+<div class="gm">One I²C bus on ESP32 pins 14/15 carries the PCA9685 servo board (address 0x40), MPU6050 (0x68) and VL53L0X (0x29). The PCA9685 makes 16 PWM signals in hardware, so the ESP32 needs only 2 pins for all servos.</div>
+
+<h2 id="power">8 · Power</h2>
+<ul>
+<li><b>Batteries:</b> Li-ion 18650 cells (3.7 V nominal, safe, common), LiPo packs (light, high current, need care), NiMH (safe, heavy). Always use a battery management system (BMS) or a proper charger for lithium.</li>
+<li><b>Converters:</b> a <b>buck</b> steps voltage down efficiently (7.4 V → 5 V), a <b>boost</b> steps it up, linear regulators (LDOs) are simple but waste the difference as heat.</li>
+<li><b>Current budget:</b> add up the worst case. An SG90 can pull about 0.6–0.7 A at stall, the ESP32 about 0.25 A in Wi-Fi bursts. Choose a supply with margin.</li>
+<li><b>Tether vs battery:</b> a cable gives unlimited, light power for development; batteries add weight that changes the robot's dynamics.</li>
+</ul>
+<div class="gm">Tethered 5 V 2 A phone charger while learning: no battery weight on a balancing robot. Peak current is about 1–1.5 A because the gait never moves all servos hard at once. 2×18650 + buck is an upgrade for later.</div>
+
+<h2 id="mech">9 · Mechanics and building</h2>
+<ul>
+<li><b>Materials:</b> foam board and ice-cream sticks (fast prototypes), 3D-printed PLA/PETG (custom parts), laser-cut acrylic/plywood, aluminium (strong).</li>
+<li><b>Torque and lever arms:</b> torque = force × distance. A long leg needs much more motor torque. Keep heavy parts close to joints and low.</li>
+<li><b>Centre of mass (CoM)</b> and <b>support polygon</b> (the area enclosed by the feet touching the ground): a robot standing still doesn't fall while its CoM is above the support polygon.</li>
+<li><b>Gear ratio:</b> more reduction gives more torque but less speed and more backlash. Backdrivability matters for safe, compliant robots.</li>
+<li><b>Tolerances:</b> servos have horn splines (about 17° per tooth on some), so final alignment is done in software ("trim").</li>
+</ul>
+<div class="gm">Foam-board hip box, ice-cream-stick legs, 3.2 × 5.6 cm flat feet with eraser pads. Big flat feet make the biped statically stable: it can freeze mid-step and not fall. Everything heavy sits low and centred.</div>
+
+<div class="partlabel" id="p3">Part 3 · Robotics maths (made friendly)</div>
+<h2 id="frames">10 · Frames and rotations</h2>
+<p>A <b>frame</b> is a set of x/y/z axes attached to something: the world, the robot's body, a camera, a foot. Robotics is mostly converting positions and directions between frames. A <b>pose</b> is position plus orientation.</p>
+<ul>
+<li><b>Roll / pitch / yaw</b> (Euler angles): rotation about the forward, sideways and vertical axes. Easy to read, but they can lock up ("gimbal lock").</li>
+<li><b>Rotation matrix</b> (3×3) and <b>quaternion</b> (4 numbers, w x y z): robust ways to store orientation. Simulators and IMUs use quaternions internally.</li>
+<li><b>Homogeneous transform</b> (4×4 matrix): rotation and translation together. Multiplying transforms chains frames: world → body → leg → foot.</li>
+</ul>
+<div class="gm">MuJoCo gives the torso orientation as a quaternion; the code converts it to roll and pitch for the fall reflex and the policy. The 3D viewer converts between MuJoCo's z-up frame and three.js's y-up frame with one fixed transform.</div>
+
+<h2 id="kin">11 · Kinematics: from joint angles to positions, and back</h2>
+<p><b>Forward kinematics (FK):</b> given joint angles, where is the foot or gripper? You chain transforms along the limb. <b>Inverse kinematics (IK):</b> given where you want the foot, which joint angles get it there? This is harder: there can be zero, one or many answers. It's solved with geometry for simple limbs, or numerically (Jacobian methods, optimisation) for complex ones.</p>
+<div class="demo"><canvas id="ik" width="760" height="320"></canvas>
+<div class="ctrls"><label>Hip angle θ1 <input type="range" id="t1" min="-120" max="120" value="-40"><output id="t1o"></output></label><label>Knee angle θ2 <input type="range" id="t2" min="-150" max="150" value="70"><output id="t2o"></output></label>
+<label><input type="checkbox" id="ikMode"> IK: drag the target in the picture</label><span id="ikTxt"></span></div></div>
+<p>For a 2-link leg with lengths L1, L2: the foot is at <code>x = L1·cos θ1 + L2·cos(θ1+θ2)</code>, <code>y = L1·sin θ1 + L2·sin(θ1+θ2)</code>. IK inverts this with the law of cosines: <code>cos θ2 = (x²+y²−L1²−L2²)/(2·L1·L2)</code>. Two solutions exist ("knee forward" or "knee back"). Turn on IK mode and drag the target to see it.</p>
+<ul>
+<li><b>Denavit–Hartenberg (DH) parameters:</b> a standard recipe of 4 numbers per joint to describe any arm's FK.</li>
+<li><b>Jacobian:</b> how small joint movements map to small foot or gripper movements. It's used for IK, velocity control and force control.</li>
+<li><b>Workspace</b> (where it can reach) and <b>singularities</b> (poses where it loses a direction of motion, like a fully straight arm).</li>
+<li><b>Dynamics</b> goes one step further: how forces and torques create motion (mass, inertia, gravity, contact). Simulators compute this every step.</li>
+</ul>
+<div class="gm">The biped's legs are so simple (hip twist + ankle tilt) that its kinematics fit in the gait formula. IK matters on arms and on legs with knees. The simulator's MJCF file is GazeMate's full kinematic and dynamic description.</div>
+
+<h2 id="balance">12 · Balance and walking</h2>
+<ul>
+<li><b>Static stability:</b> CoM stays over the support polygon at every moment. It's slow but can stop any time (big-footed biped, 4-legged creep gait).</li>
+<li><b>Dynamic stability:</b> the robot is "falling and catching itself" (running, human walking). It's faster but needs fast, good control. Concepts: <b>ZMP</b> (zero-moment point: where the net ground force acts; keep it inside the feet) and the <b>capture point</b> (where to step to stop).</li>
+<li><b>Gaits:</b> walk, trot, pace, bound, gallop for quadrupeds; walking and running for bipeds. Often generated by <b>central pattern generators (CPGs)</b>: coupled oscillators (sine waves) with phase offsets.</li>
+<li><b>Model predictive control (MPC)</b> for legged robots: plan forces over the next fraction of a second using a simple model (MIT Cheetah). <b>Learned locomotion</b> (RL in simulation) is now the dominant approach for quadrupeds and humanoids.</li>
+</ul>
+<div class="demo"><canvas id="bal" width="760" height="260"></canvas>
+<div class="ctrls"><label>Body tilt <input type="range" id="tilt" min="-35" max="35" value="0"><output id="tilto"></output></label><label>CoM height <input type="range" id="comh" min="4" max="14" value="8"><output id="comho"></output></label><span id="balTxt"></span></div></div>
+<div class="gm">Shift-and-twist gait: both ankles tilt the body about 15° onto one foot so the other lifts, then both hips twist so the lifted foot swings forward. Four sine waves, tuned in the simulator by search across thousands of randomised robots. The fall reflex goes limp past 35° tilt to save the servos.</div>
+
+<h2 id="control">13 · Control: making it do what you want</h2>
+<ul>
+<li><b>Open loop:</b> send commands without checking (a timed gait). <b>Closed loop (feedback):</b> measure, compare with the goal, correct.</li>
+<li><b>PID:</b> output = P·error + I·accumulated error + D·rate of error. P pulls towards the goal, I removes steady offset, D damps overshoot. It's the most used controller in the world.</li>
+<li><b>Cascaded loops:</b> fast inner loops (motor current, joint angle) under slower outer loops (balance, path). Each runs faster than the one above it.</li>
+<li><b>LQR, MPC:</b> optimisation-based control using a model. <b>Impedance/admittance control:</b> behave like a spring and damper, for safe contact.</li>
+<li><b>Latency matters:</b> a correction that arrives late can make things worse. That's why safety reflexes live on the robot, not over Wi-Fi.</li>
+</ul>
+<div class="gm">Four layers: the servo's internal P-loop (~1 kHz), the gait engine + reflexes (50 Hz on the ESP32), the policy (10 Hz), training and world models (offline). The edge reflex is latched so a flickering sensor can't release it, and freezes the gait in 0.15 s.</div>
+
+<h2 id="est">14 · State estimation: what is the robot's real state?</h2>
+<p>Sensors are noisy and incomplete, so robots combine them into a best guess.</p>
+<ul>
+<li><b>Complementary filter:</b> trust the gyro for fast changes and the accelerometer for the long-term "down" direction. One line of code, and it works well for tilt.</li>
+<li><b>Kalman filter (KF/EKF/UKF):</b> the optimal blend for linear (or locally linear) systems with known noise. It predicts with a model and corrects with measurements, tracking its own uncertainty.</li>
+<li><b>Particle filters:</b> many guesses weighted by how well they explain the sensors, for messy multi-modal problems like global localisation.</li>
+<li><b>Learned estimators:</b> networks that infer hidden state (terrain, slip, contact) from history. Learned legged controllers do this internally.</li>
+</ul>
+<pre>roll = 0.98 * (roll + gyro_x * dt) + 0.02 * atan2(acc_y, acc_z)   // the firmware's complementary filter</pre>
+<div class="gm">The firmware uses a complementary filter for roll/pitch and integrates the gyro for heading. The simulator adds a realistic gyro bias, so policies learn to cope with heading drift.</div>
+
+<div class="partlabel" id="p4">Part 4 · Autonomy software</div>
+<h2 id="perc">15 · Perception: making sense of sensor data</h2>
+<ul>
+<li><b>Classical computer vision:</b> colour thresholds (HSV), edges, contours, feature matching (ORB/SIFT), fiducial markers (ArUco/AprilTag), stereo depth. Fast and explainable, but brittle when lighting changes.</li>
+<li><b>Deep vision:</b> object detection (YOLO family), segmentation (Mask R-CNN, SAM), depth estimation from one image, pose estimation. Robust but needs compute.</li>
+<li><b>Foundation features:</b> big pretrained models (CLIP, DINOv2, SigLIP) give general-purpose image features that robots reuse.</li>
+<li><b>Point clouds:</b> 3D points from LiDAR or depth cameras, processed with PCL/Open3D (ground removal, clustering, registration).</li>
+</ul>
+<div class="gm">An HSV colour detector finds the red mug. The "rules + vision" controller segments the desk surface and converts the image row where it ends into a distance using camera height and tilt. That's classical vision as a strong baseline.</div>
+
+<h2 id="slam">16 · Localisation and mapping (SLAM)</h2>
+<p><b>Odometry:</b> estimating motion from wheels, IMU or camera, which drifts over time. <b>Localisation:</b> where am I on a known map? <b>Mapping:</b> build the map. <b>SLAM:</b> do both at once. Common open-source tools: Cartographer and slam_toolbox (2D LiDAR), ORB-SLAM3 and RTAB-Map (visual), plus visual-inertial odometry (VIO, camera + IMU). Maps are occupancy grids, point clouds or meshes; newer research uses learned neural maps.</p>
+<div class="gm">Not needed on a desk yet: the robot only needs to know what's directly ahead. An overhead phone camera could later give ground-truth position for measuring and training.</div>
+
+<h2 id="plan">17 · Planning: deciding where to go and how</h2>
+<ul>
+<li><b>Path planning on grids/graphs:</b> Dijkstra, <b>A*</b> (with a distance heuristic), D* Lite for changing maps.</li>
+<li><b>Sampling-based:</b> <b>RRT/RRT*</b>, PRM, for high-dimensional spaces like arms. MoveIt uses OMPL's sampling planners.</li>
+<li><b>Trajectory optimisation:</b> smooth, dynamically feasible motion (CHOMP, TrajOpt, iLQR, direct collocation).</li>
+<li><b>Behaviour layer:</b> state machines and behaviour trees decide which skill runs ("search", "approach", "avoid").</li>
+<li><b>Learned planning:</b> world models that imagine futures (CEM/MPPI over imagined rollouts), or policies that output whole action chunks.</li>
+</ul>
+<div class="gm">The "rules" controller is a state machine (walk / turn / warn). The world-model planner tries 1,000 imagined walk/turn sequences 1.5 s ahead and keeps the best safe one. That's sampling-based planning in a learned model.</div>
+
+<h2 id="ros">18 · ROS 2 and the software frameworks</h2>
+<p><b>ROS 2</b> (Robot Operating System) isn't an operating system: it's a middleware and toolset. Programs (<b>nodes</b>) publish and subscribe to <b>topics</b> (streams like <code>/camera/image</code>, <code>/cmd_vel</code>), call <b>services</b> (request/response) and <b>actions</b> (long tasks with feedback). It uses DDS for networking. It includes tools for visualisation (RViz), recording (rosbag), transforms (tf2) and launching. Current releases are Jazzy and Kilted, on Ubuntu.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Framework</th><th>What it's for</th></tr></thead><tbody>
+<tr><td>ROS 2 + Nav2</td><td>mobile robot navigation (maps, planners, controllers, recovery)</td></tr>
+<tr><td>MoveIt 2</td><td>arm motion planning, IK, collision checking</td></tr>
+<tr><td>micro-ROS</td><td>ROS 2 on microcontrollers (ESP32, STM32)</td></tr>
+<tr><td>ros2_control</td><td>standard hardware interface + controllers</td></tr>
+<tr><td>OpenCV, PCL/Open3D</td><td>image and point-cloud processing</td></tr>
+<tr><td>PyTorch / JAX</td><td>training neural networks</td></tr>
+<tr><td>Stable-Baselines3, CleanRL, skrl, rl_games, RSL-RL</td><td>reinforcement learning libraries</td></tr>
+<tr><td>Isaac Lab, legged_gym, MuJoCo Playground</td><td>massively parallel robot learning environments</td></tr>
+<tr><td>LeRobot (Hugging Face)</td><td>datasets, imitation learning (ACT, diffusion), VLA policies, low-cost arms</td></tr>
+<tr><td>Drake, Pinocchio</td><td>model-based control, dynamics, optimisation</td></tr>
+<tr><td>ONNX Runtime, TensorRT, TFLite Micro, ESP-DL</td><td>running trained models on robot hardware</td></tr>
+</tbody></table></div>
+<div class="gm">ROS 2 nodes (<code>ros2_ws/</code>) bridge the robot's camera and controls, PyTorch + Stable-Baselines3 train, MuJoCo simulates, and a custom exporter turns networks into C for the ESP32 (no TFLite needed for nets this small).</div>
+
+<h2 id="sim">19 · Simulators: practising without breaking things</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>Simulator</th><th>Strength</th><th>Typical use</th></tr></thead><tbody>
+<tr><td><b>MuJoCo</b> (+ MJX on GPU, WebAssembly in browsers)</td><td>fast, accurate contacts, clean model files (MJCF), free</td><td>RL, legged robots, research</td></tr>
+<tr><td>Isaac Sim / Isaac Lab (NVIDIA)</td><td>thousands of robots in parallel on a GPU, photoreal rendering</td><td>large-scale RL, synthetic data</td></tr>
+<tr><td>Gazebo (gz)</td><td>tight ROS 2 integration</td><td>testing ROS systems, navigation</td></tr>
+<tr><td>PyBullet</td><td>easy Python, older</td><td>quick experiments, teaching</td></tr>
+<tr><td>Webots, CoppeliaSim</td><td>friendly GUIs, many robot models</td><td>education, prototyping</td></tr>
+<tr><td>Genesis, Brax</td><td>very fast GPU physics</td><td>research on huge-scale learning</td></tr>
+</tbody></table></div>
+<p>Every simulator is a <b>model</b>: it approximates friction, contact softness, motor behaviour and sensor noise. The <b>sim-to-real gap</b> is the difference, and chapter 26 shows how to close it.</p>
+<div class="gm">MuJoCo 4.0.1 at 1,000 steps per second. Realistic worlds (study table, soft bed, step bench, rough desk, room floor with tiles/rug/glass), an SG90 model, sensor noise and Wi-Fi delay. The same model runs live in the Dream Lab in your browser.</div>
+
+<div class="partlabel" id="p5">Part 5 · Machine learning for robots</div>
+<h2 id="mlb">20 · Machine learning in one page</h2>
+<ul>
+<li><b>Model:</b> a function with adjustable numbers (<b>parameters</b>) that maps inputs to outputs.</li>
+<li><b>Loss:</b> one number saying how wrong the outputs are on data.</li>
+<li><b>Training:</b> adjust parameters to reduce the loss, using <b>gradient descent</b> (compute how each parameter affects the loss, then nudge it downhill). Optimisers like Adam do this smartly.</li>
+<li><b>Generalisation:</b> doing well on new data, not just training data. <b>Overfitting:</b> memorising instead. Always test on held-out data; in robotics, on unseen seeds, robots and worlds.</li>
+<li><b>Supervised learning:</b> learn from labelled examples. <b>Self-supervised:</b> make labels from the data itself (predict the next frame). <b>Reinforcement learning:</b> learn from trial and reward.</li>
+</ul>
+
+<h2 id="nn">21 · Neural networks</h2>
+<ul>
+<li><b>MLP (multi-layer perceptron):</b> layers of weighted sums followed by a non-linear <b>activation</b> (ReLU, ELU, tanh). It's the workhorse for robot policies from sensor vectors.</li>
+<li><b>CNN:</b> for images (learned filters that slide over the picture). <b>RNN/GRU/LSTM:</b> for sequences, with memory. <b>Transformer:</b> attention over a set or sequence; the backbone of today's large models.</li>
+<li><b>Size:</b> count parameters. Our 64×64 policy has about 7,000; large robot foundation models have billions.</li>
+</ul>
+<div class="gm">The on-chip actor is an MLP: about 40 inputs (IMU, distance readings, gait phase, the mode it was told) → 64 → 64 → 4 outputs (slow down, steer, change tilt, change step period), about 8 KB once quantized.</div>
+
+<h2 id="rl">22 · Reinforcement learning (RL)</h2>
+<p>An <b>agent</b> sees an <b>observation</b>, picks an <b>action</b>, gets a <b>reward</b>, repeats for an <b>episode</b>. It learns a <b>policy</b> (observation → action) that maximises total future reward (the <b>return</b>). A <b>value function</b> predicts how good a state is; an <b>actor-critic</b> learns both a policy (actor) and a value (critic).</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Family</th><th>Examples</th><th>Idea</th><th>Trade-off</th></tr></thead><tbody>
+<tr><td>On-policy policy gradient</td><td>REINFORCE, <b>PPO</b> (2017)</td><td>learn from fresh experience of the current policy, small careful updates</td><td>stable, simple, the standard for massively parallel locomotion; wastes data</td></tr>
+<tr><td>Off-policy actor-critic</td><td>DDPG, TD3, SAC, <b>CrossQ</b> (2024), <b>FastTD3/FastSAC</b> (2025), FlashSAC (2026)</td><td>reuse all past experience from a replay buffer</td><td>far more data-efficient; harder to keep stable (recent work fixes much of that)</td></tr>
+<tr><td>Model-based</td><td>PETS, MBPO, <b>Dreamer</b>, <b>TD-MPC2</b></td><td>learn a world model, plan or practise inside it</td><td>very data-efficient; model errors can mislead</td></tr>
+<tr><td>Evolution / random search</td><td>CMA-ES, <b>ARS</b></td><td>try perturbed policies, keep what works</td><td>simple, parallel, good for small or linear policies</td></tr>
+</tbody></table></div>
+<p><b>Reward design</b> is half the work: reward progress, penalise falls, energy and jerky motion. A badly designed reward gets "hacked" (the robot finds a silly way to score). <b>Domain randomisation</b> (random masses, friction, delays every episode) makes policies robust.</p>
+<div class="gm">PPO (residual and full), ARS, FastTD3-style, FastSAC-style and CrossQ all train the same small on-chip actor, scored on the same seeds. Residual learning helps a lot: the network only corrects the tuned gait, so even an untrained policy walks.</div>
+
+<h2 id="il">23 · Imitation learning</h2>
+<ul>
+<li><b>Behaviour cloning (BC):</b> supervised learning from demonstrations. It's simple, but small errors take the robot to states never shown, and errors snowball.</li>
+<li><b>DAgger:</b> let the learner drive, have the expert label what it should have done there, add to the data, retrain. This fixes the snowballing.</li>
+<li><b>Privileged teacher → student:</b> train a teacher in simulation with perfect information (exact terrain, exact edge distance), then distil it into a student that only uses real sensors. It's standard in modern legged robotics.</li>
+<li><b>Human demonstrations:</b> teleoperation and leader-follower arms (ALOHA, LeRobot SO-100), learned with ACT or diffusion policies.</li>
+</ul>
+<div class="gm">The leader so far: a privileged teacher (knows the true edge distance) distilled with DAgger into an 8 KB student. With the 8×8 distance grid it stops 7–12 cm from the edge in 19 of 20 runs.</div>
+
+<h2 id="gen">24 · Diffusion, flow matching, transformers and VLAs</h2>
+<ul>
+<li><b>Diffusion / flow-matching policies:</b> instead of outputting one action, they learn to generate actions by gradually turning noise into an action, so they can represent "turn left <i>or</i> right" without averaging into a crash. Examples: Diffusion Policy, π0's flow-matching action head.</li>
+<li><b>Action chunking:</b> predict the next several actions at once (ACT), for smoother behaviour.</li>
+<li><b>Vision-language-action models (VLAs):</b> big transformer models that take camera images plus an instruction ("pick up the red cup") and output actions. Examples: RT-2, OpenVLA, π0/π0.5, NVIDIA GR00T. Powerful generalists, but heavy: they run on GPUs.</li>
+<li><b>World action models (WAMs):</b> the newest branch (DreamZero 2026, GR00T 2): one network predicts the future video and the actions together.</li>
+<li><b>Distillation:</b> compress a big model into a small fast one (one-step or on-policy distillation).</li>
+</ul>
+<div class="gm">A flow-matching teacher is distilled on-policy into the tiny on-chip student. That's the modern recipe of big expressive policy → small deployable policy, at ESP32 scale.</div>
+
+<h2 id="wm">25 · World models</h2>
+<p>A world model predicts what happens next if the robot takes an action. With one, a robot can <b>plan</b> by imagining many futures and picking the best, or <b>practise in imagination</b> to train its policy cheaply. Main families:</p>
+<ul>
+<li><b>Recurrent latent models:</b> World Models (2018), PlaNet, <b>Dreamer v1–v3</b>, DayDreamer (real robots learning to walk in about an hour), Dreamer 4 (2025, offline).</li>
+<li><b>Decoder-free / value-focused:</b> MuZero, <b>TD-MPC2</b>: predict only what matters for reward.</li>
+<li><b>Joint-embedding predictive (JEPA):</b> predict future <i>features</i>, never pixels (I-JEPA, V-JEPA 2, DINO-WM, Σ-LeWM in 2026).</li>
+<li><b>Generative video world models:</b> Genie, Cosmos, UniSim: realistic future video for data and evaluation.</li>
+</ul>
+<p>Strengths: data efficiency, anticipation, memory, reuse across tasks, safety by imagination. Limits: compounding prediction error, models being exploited by planners, compute. The <a href="../learn/">world-models deep dive</a> explains all of this with an interactive planning demo.</p>
+<div class="gm">TD-MPC2, JEPA, JEPA-Σ and Dreamer actors are each trained inside a world model learned from the robot's own sensors, then their actor is exported to the chip. The model itself stays on the GPU.</div>
+
+<h2 id="s2r">26 · Sim-to-real: making simulation lessons work in reality</h2>
+<ul>
+<li><b>System identification:</b> measure the real robot (mass, motor speed and torque, friction, delays) and put those numbers into the simulator.</li>
+<li><b>Domain randomisation:</b> randomise what you can't measure exactly, so the policy works across a range that includes reality.</li>
+<li><b>Actuator modelling:</b> often the biggest win. Model the real motor's speed limits, play and delay, not an ideal motor.</li>
+<li><b>Observation realism:</b> noise, latency, camera artefacts, and only sensors the real robot has (no privileged info at deployment).</li>
+<li><b>Adaptation:</b> fine-tune with a little real data. World models are good at absorbing what the simulator got wrong.</li>
+</ul>
+<div class="gm">An SG90 model with torque-speed curve, gear play and offsets. Randomised mass, friction and servo strength every episode. Realistic sensor noise and Wi-Fi delay. The firmware gait matches the simulator tick for tick. Next: measure the real servos and plug in the numbers.</div>
+
+<h2 id="deploy">27 · Running models on real robots</h2>
+<ul>
+<li><b>Export formats:</b> TorchScript, <b>ONNX</b> (portable), TensorRT (NVIDIA GPUs), TFLite / TFLite Micro and ESP-DL (microcontrollers), or plain C arrays for tiny networks.</li>
+<li><b>Quantization:</b> store weights as 8-bit integers instead of 32-bit floats: 4× smaller and faster, with small accuracy loss. Per-channel scales keep the error low.</li>
+<li><b>Real-time constraints:</b> the policy must finish every step on time, every time. Measure the worst case, not the average.</li>
+<li><b>Safety layers:</b> limits, watchdogs, reflexes and e-stops that the learned part can't override.</li>
+</ul>
+<div class="demo"><canvas id="q8" width="760" height="200"></canvas>
+<div class="ctrls"><label>Bits <input type="range" id="bits" min="2" max="8" value="8"><output id="bitso"></output></label><span id="q8Txt"></span></div></div>
+<div class="gm">Every on-chip actor is quantized to int8 and written as a C header with a <code>policy_step()</code> function. The simulator scores the int8 version with bit-identical maths (checked by compiling the C with gcc), so what you see in the Dream Lab is what the chip does.</div>
+
+<div class="partlabel" id="p6">Part 6 · GazeMate, end to end</div>
+<h2 id="gmtour">28 · The whole system on one page</h2>
+<ol>
+<li><b>Body:</b> foam hip box, 2 legs, 4 SG90s (hip twist + ankle tilt), flat feet. About 150 g, about 16 cm tall.</li>
+<li><b>Electronics:</b> ESP32-CAM, PCA9685 servo board, MPU6050 IMU, VL53L0X distance beam (or VL53L5CX 8×8 grid), all on one I²C bus. Phone-charger tether, capacitors, breadboard (no soldering).</li>
+<li><b>Firmware:</b> 50 Hz gait engine (4 sine oscillators), latched edge reflex, fall reflex, 10 Hz int8 policy, phone page with voice commands.</li>
+<li><b>Simulator:</b> MuJoCo twin with realistic worlds, servo model, noise and randomisation; Gym tasks walk / edge / step / patrol / goto.</li>
+<li><b>Learning:</b> 15+ methods (classical, PPO, ARS, off-policy RL, teacher-student, flow distillation, world-model actors), trained on Kaggle GPUs/CPUs.</li>
+<li><b>Deployment:</b> int8 C header → firmware, the same actor scored in simulation and runnable live in the browser.</li>
+<li><b>Evaluation:</b> the same seeds for every method, six scenarios, 20 runs each, full precision vs int8, chip cost. Results on the Dream Lab.</li>
+</ol>
+
+<h2 id="code">29 · The code, file by file</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>Path</th><th>What it does</th></tr></thead><tbody>
+<tr><td><code>sim/biped/model.py</code></td><td>builds the robot + world MJCF (geometry, masses, servo model, sensors)</td></tr>
+<tr><td><code>sim/biped/worlds.py</code></td><td>the worlds and their surfaces; edit to match your furniture</td></tr>
+<tr><td><code>sim/biped/gait.py</code>, <code>servo.py</code></td><td>gait engine + reflexes (firmware reference), SG90 non-idealities</td></tr>
+<tr><td><code>sim/biped/biped_env.py</code></td><td>the Gymnasium environment: tasks, observations, actions, rewards, randomisation</td></tr>
+<tr><td><code>sim/biped/controllers.py</code></td><td>scripted, rules, rules+vision, privileged teacher</td></tr>
+<tr><td><code>sim/biped/mcu/*.py</code></td><td>on-chip methods (distill, flow_distill, ppo_res, ars, offpolicy, wm_actor), int8 exporter, evaluation</td></tr>
+<tr><td><code>sim/biped/wm/</code>, <code>world_model/</code></td><td>camera-based world models (Dreamer, TD-MPC2, JEPA, world action model)</td></tr>
+<tr><td><code>sim/biped/benchmark.py</code>, <code>export_live.py</code></td><td>scores every controller and exports replays and live data for the Dream Lab</td></tr>
+<tr><td><code>firmware/gazemate_walker/</code></td><td>ESP32 firmware (+ a test that checks the C++ gait against Python)</td></tr>
+<tr><td><code>tools/kaggle_jobs.py</code></td><td>runs training on Kaggle and publishes results to the site</td></tr>
+<tr><td><code>docs/</code></td><td>this site: Dream Lab, blueprint, guides</td></tr>
+</tbody></table></div>
+
+<div class="partlabel" id="p7">Part 7 · Keep it</div>
+<h2 id="qa">30 · If someone asks you…</h2>
+<details><summary>"What does your robot do?"</summary><p>It's a ₹2,500 two-legged desk robot that walks and stops before table edges by itself, with no laptop. Its brain is an 8 KB neural network on an ESP32 chip, trained in a physics simulator.</p></details>
+<details><summary>"Why legs and not wheels?"</summary><p>Legs are a harder, more interesting control and learning problem, and they work on uneven ground. The big flat feet make it statically stable, so it can stop safely mid-step.</p></details>
+<details><summary>"How does it know there's an edge?"</summary><p>A laser time-of-flight sensor looks 45° down at the desk; when the desk ends the reading jumps. An optional 8×8 version sees further and sideways. A firmware reflex freezes the legs, and the learned policy learns to stop earlier and smoother.</p></details>
+<details><summary>"What's a world model?"</summary><p>A model that predicts what happens next if the robot does something. Robots use it to imagine and plan, or to practise in imagination instead of the real world. We use it to train actors, then put only the small actor on the chip.</p></details>
+<details><summary>"Why not just use ChatGPT or a big VLA model?"</summary><p>Those run on big GPUs and are made for general manipulation from cameras. Our goal is a robot that works offline on a ₹500 chip, so we need a few-KB policy. Big models can still help as teachers that get distilled into small ones.</p></details>
+<details><summary>"How do you know simulation results transfer to reality?"</summary><p>We model the real servo's weaknesses, randomise everything we can't measure, use only sensors the robot really has, and keep the firmware's gait identical to the simulator's. Then we measure the real robot and calibrate the simulator. It's never perfect, so safety reflexes stay on the robot.</p></details>
+<details><summary>"What is PPO / SAC / DAgger in one line?"</summary><p>PPO: learn from your own fresh trials with careful updates. SAC/TD3: reuse every past trial from memory, which is more data-efficient. DAgger: copy an expert, but let the student drive and ask the expert what it should have done.</p></details>
+<details><summary>"What's quantization?"</summary><p>Storing the network's numbers as 8-bit integers instead of 32-bit floats: 4× smaller and faster on a microcontroller, almost no loss in behaviour (we measured it).</p></details>
+<details><summary>"What did you find?"</summary><p>The best on-chip brain so far is a teacher-student policy using the 8×8 distance sensor: it stops 7–12 cm from the edge in 19/20 tests. The sensor mattered as much as the algorithm. The learned policies are safer but slower than the hand-tuned gait, which is the next thing to fix.</p></details>
+<details><summary>"Kinematics vs dynamics?"</summary><p>Kinematics is geometry of motion (angles ↔ positions). Dynamics is why things move (forces, mass, inertia, gravity, contact).</p></details>
+<details><summary>"MCU vs Raspberry Pi vs Jetson?"</summary><p>MCU: fast, simple, real-time, tiny models. Pi: Linux, ROS 2, cameras, medium models. Jetson: a GPU for vision and bigger networks. Most robots combine an MCU with one of the others.</p></details>
+<details><summary>"What's ROS?"</summary><p>The standard robot software framework: programs exchange messages on topics, plus tools for visualisation, logging, navigation and arm planning.</p></details>
+
+<h2 id="quiz">31 · Check yourself</h2>
+<details><summary>1. A servo jitters and the ESP32 keeps resetting when the legs move. Most likely cause?</summary><p>A supply voltage dip (brown-out). Use a stronger supply, capacitors across it, and short wires; check the common ground.</p></details>
+<details><summary>2. Two sensors on one I²C bus both have address 0x29. What now?</summary><p>Re-address one at start-up (VL53L0X via XSHUT), use an I²C multiplexer, or a second bus.</p></details>
+<details><summary>3. Why does integrating a gyro alone give a wrong heading after a minute?</summary><p>Bias and noise accumulate (drift). Fuse with another reference (magnetometer, vision) or accept the drift for short tasks.</p></details>
+<details><summary>4. Your behaviour-cloned policy works at first and then wanders off. Fix?</summary><p>DAgger: collect data in the states the learner reaches, labelled by the expert. Or add recovery demonstrations.</p></details>
+<details><summary>5. A planner using a learned world model finds a "great" plan that fails in reality. Why?</summary><p>Model exploitation: the plan goes where the model is wrong. Use short horizons, re-plan every step, uncertainty (ensembles), and keep safety reflexes.</p></details>
+<details><summary>6. When would you pick off-policy SAC over PPO?</summary><p>When experience is expensive (slow simulator, real robot) and you want to reuse data. PPO is great when you can run thousands of parallel simulations cheaply.</p></details>
+<details><summary>7. A robot stands still but falls when it leans slowly. In terms of CoM, what happened?</summary><p>Its centre of mass left the support polygon.</p></details>
+
+<h2 id="gloss">32 · Glossary</h2>
+<dl class="gloss">
+<dt>Actuator</dt><dd>anything that creates motion (motor, servo).</dd>
+<dt>Backlash</dt><dd>play in gears: the output doesn't move for a small input change.</dd>
+<dt>CoM</dt><dd>centre of mass.</dd>
+<dt>CPG</dt><dd>central pattern generator: coupled oscillators that produce rhythmic gaits.</dd>
+<dt>DoF</dt><dd>degrees of freedom: independent ways to move.</dd>
+<dt>Domain randomisation</dt><dd>random simulator parameters so policies cope with reality.</dd>
+<dt>Episode</dt><dd>one run from start to end in RL.</dd>
+<dt>FK / IK</dt><dd>forward / inverse kinematics.</dd>
+<dt>I²C, SPI, UART, CAN</dt><dd>ways chips talk.</dd>
+<dt>IMU</dt><dd>accelerometer + gyroscope (± magnetometer).</dd>
+<dt>Latency</dt><dd>delay between sensing and acting.</dd>
+<dt>MJCF / URDF</dt><dd>robot description file formats (MuJoCo / ROS).</dd>
+<dt>Observation</dt><dd>what the policy sees.</dd>
+<dt>Policy</dt><dd>a function from observation to action.</dd>
+<dt>Privileged information</dt><dd>simulator truths the real robot can't sense.</dd>
+<dt>PWM</dt><dd>pulse-width modulation.</dd>
+<dt>Quantization</dt><dd>low-bit numbers for smaller, faster models.</dd>
+<dt>Residual policy</dt><dd>learns corrections on top of a base controller.</dd>
+<dt>Return / reward</dt><dd>total / per-step score in RL.</dd>
+<dt>SLAM</dt><dd>simultaneous localisation and mapping.</dd>
+<dt>Support polygon</dt><dd>area enclosed by the ground contacts.</dd>
+<dt>ToF</dt><dd>time-of-flight distance sensor.</dd>
+<dt>VLA</dt><dd>vision-language-action model.</dd>
+<dt>World model</dt><dd>learned predictor of what happens next given an action.</dd>
+<dt>ZMP</dt><dd>zero-moment point: where the net ground reaction acts.</dd>
+</dl>
+
+<h2 id="next">33 · Where to go next</h2>
+<ul>
+<li><b>Hands-on:</b> build GazeMate, run <code>python sim/biped/view_biped.py</code>, and drive it in the <a href="../sim/">Dream Lab</a>.</li>
+<li><b>Courses and books:</b> Modern Robotics (Lynch &amp; Park; free videos), Underactuated Robotics (Tedrake, MIT, free online), Probabilistic Robotics (Thrun et al.), Spinning Up in Deep RL (OpenAI), the Hugging Face Deep RL course, LeRobot tutorials, the ROS 2 documentation tutorials.</li>
+<li><b>Papers to read first:</b> PPO, SAC, DAgger, "Learning to walk in minutes" (legged_gym), DayDreamer, DreamerV3, TD-MPC2, Diffusion Policy, π0. Links are in the <a href="../learn/#read">world-models guide</a>.</li>
+</ul>
+</main></div>
+<script>
+(() => {
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const $ = id => document.getElementById(id);
+/* servo PWM demo */
+(function(){ const c = $('pwm'), g = c.getContext('2d');
+  function draw(){ const a = +$('pwmA').value, us = 500 + a / 180 * 2000; $('pwmAo').textContent = a + '°';
+    $('pwmTxt').textContent = `pulse ${us.toFixed(0)} µs every 20 000 µs (50 Hz) · duty ${(us / 200).toFixed(1)}%`;
+    g.clearRect(0, 0, c.width, c.height); g.strokeStyle = css('--accent'); g.lineWidth = 2; g.beginPath();
+    const X0 = 20, W = 480, H = 70, Y = 150; let x = X0; g.moveTo(x, Y);
+    for (let k = 0; k < 3; k++){ const pw = us / 20000 * (W / 3); g.lineTo(x, Y - H); g.lineTo(x + pw, Y - H); g.lineTo(x + pw, Y); x += W / 3; g.lineTo(x, Y); }
+    g.stroke(); g.fillStyle = css('--ink-2'); g.font = '12px IBM Plex Mono, monospace'; g.fillText('signal: one pulse per 20 ms; its width sets the angle', X0, 40);
+    const cx = 640, cy = 150, r = 70; g.strokeStyle = css('--ink'); g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cy, r, Math.PI, 0); g.stroke();
+    const th = Math.PI - a / 180 * Math.PI; g.strokeStyle = css('--accent'); g.lineWidth = 5; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + r * Math.cos(th), cy - r * Math.sin(th)); g.stroke();
+    g.fillStyle = css('--ink'); g.fillText('servo horn', cx - 34, cy + 22); }
+  $('pwmA').addEventListener('input', draw); draw(); })();
+/* 2-link kinematics demo */
+(function(){ const c = $('ik'), g = c.getContext('2d'), L1 = 110, L2 = 95, O = [380, 60]; let target = null;
+  function fk(t1, t2){ const a = t1 * Math.PI / 180, b = t2 * Math.PI / 180;
+    const k = [O[0] + L1 * Math.sin(a), O[1] + L1 * Math.cos(a)]; return [k, [k[0] + L2 * Math.sin(a + b), k[1] + L2 * Math.cos(a + b)]]; }
+  function ik(x, y){ const dx = x - O[0], dy = y - O[1], d2 = dx*dx + dy*dy, c2 = (d2 - L1*L1 - L2*L2) / (2*L1*L2);
+    if (Math.abs(c2) > 1) return null; const t2 = Math.acos(c2), t1 = Math.atan2(dx, dy) - Math.atan2(L2 * Math.sin(t2), L1 + L2 * Math.cos(t2));
+    return [t1 * 180 / Math.PI, t2 * 180 / Math.PI]; }
+  function draw(){ let t1 = +$('t1').value, t2 = +$('t2').value; let msg = '';
+    if ($('ikMode').checked && target){ const s = ik(...target); if (s){ [t1, t2] = s; $('t1').value = t1; $('t2').value = t2; msg = 'IK solved'; } else msg = 'target out of reach'; }
+    $('t1o').textContent = Math.round(t1) + '°'; $('t2o').textContent = Math.round(t2) + '°';
+    const [k, f] = fk(t1, t2); g.clearRect(0, 0, c.width, c.height);
+    g.strokeStyle = css('--grid'); for (let x = 0; x < c.width; x += 20){ g.beginPath(); g.moveTo(x, 0); g.lineTo(x, c.height); g.stroke(); }
+    g.fillStyle = css('--ink'); g.fillRect(O[0] - 40, O[1] - 18, 80, 18);
+    g.strokeStyle = css('--accent'); g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(...O); g.lineTo(...k); g.lineTo(...f); g.stroke();
+    g.fillStyle = css('--ink'); [O, k, f].forEach(p => { g.beginPath(); g.arc(p[0], p[1], 6, 0, 7); g.fill(); });
+    if (target && $('ikMode').checked){ g.strokeStyle = css('--ok'); g.lineWidth = 2; g.beginPath(); g.arc(target[0], target[1], 9, 0, 7); g.stroke(); }
+    g.font = '12px IBM Plex Mono, monospace'; g.fillStyle = css('--ink-2');
+    g.fillText(`foot x ${(f[0] - O[0]).toFixed(0)}, y ${(f[1] - O[1]).toFixed(0)} (from the hip)`, 12, c.height - 12); $('ikTxt').textContent = msg; }
+  ['t1', 't2', 'ikMode'].forEach(id => $(id).addEventListener('input', draw));
+  c.addEventListener('pointerdown', e => { const r = c.getBoundingClientRect(); target = [(e.clientX - r.left) / r.width * c.width, (e.clientY - r.top) / r.height * c.height]; draw(); });
+  c.addEventListener('pointermove', e => { if (e.buttons){ const r = c.getBoundingClientRect(); target = [(e.clientX - r.left) / r.width * c.width, (e.clientY - r.top) / r.height * c.height]; draw(); } });
+  target = [430, 230]; draw(); })();
+/* balance demo: CoM over support polygon */
+(function(){ const c = $('bal'), g = c.getContext('2d');
+  function draw(){ const tilt = +$('tilt').value * Math.PI / 180, h = +$('comh').value; $('tilto').textContent = Math.round(tilt * 57.3) + '°'; $('comho').textContent = h + ' cm';
+    const S = 14, gx = 380, gy = 220, half = 3.2;   // feet edges at ±(2.6 + 1.6) cm, pivot on the stance foot's outer edge when tilting
+    g.clearRect(0, 0, c.width, c.height); g.fillStyle = css('--line'); g.fillRect(0, gy, c.width, 4);
+    const footL = [-4.2, -1.0], footR = [1.0, 4.2]; g.fillStyle = css('--ink-2');
+    [footL, footR].forEach(([a, b]) => g.fillRect(gx + a * S, gy - 6, (b - a) * S, 6));
+    const comX = h * Math.sin(tilt), comY = h * Math.cos(tilt); const lifted = Math.abs(tilt) > 0.05;
+    const poly = lifted ? (tilt > 0 ? footR : footL) : [-4.2, 4.2];
+    g.fillStyle = color(css('--ok'), 0.18); g.fillRect(gx + poly[0] * S, gy - 2, (poly[1] - poly[0]) * S, 6);
+    g.strokeStyle = css('--ink'); g.lineWidth = 3; g.beginPath(); g.moveTo(gx, gy - 6); g.lineTo(gx + comX * S, gy - comY * S); g.stroke();
+    const inside = comX >= poly[0] && comX <= poly[1];
+    g.fillStyle = inside ? css('--ok') : css('--warn'); g.beginPath(); g.arc(gx + comX * S, gy - comY * S, 9, 0, 7); g.fill();
+    g.setLineDash([4, 4]); g.strokeStyle = g.fillStyle; g.beginPath(); g.moveTo(gx + comX * S, gy - comY * S); g.lineTo(gx + comX * S, gy); g.stroke(); g.setLineDash([]);
+    g.font = '12px IBM Plex Mono, monospace'; g.fillStyle = css('--ink-2'); g.fillText('green band = support polygon (the feet on the ground)', 12, 22);
+    $('balTxt').textContent = inside ? (lifted ? 'CoM over the stance foot: safe to lift the other foot' : 'both feet down: stable') : 'CoM outside the support: it tips over'; }
+  ['tilt', 'comh'].forEach(id => $(id).addEventListener('input', draw)); draw(); })();
+/* quantization demo */
+(function(){ const c = $('q8'), g = c.getContext('2d');
+  function draw(){ const bits = +$('bits').value, L = 2 ** (bits - 1) - 1; $('bitso').textContent = bits + '-bit';
+    const N = 200, xs = Array.from({length:N}, (_, i) => Math.sin(i / 14) * 0.8 + 0.15 * Math.sin(i / 3.1)), mx = Math.max(...xs.map(Math.abs)), s = mx / L;
+    const qs = xs.map(x => Math.round(x / s) * s); const err = Math.max(...xs.map((x, i) => Math.abs(x - qs[i])));
+    g.clearRect(0, 0, c.width, c.height); const plot = (arr, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); arr.forEach((v, i) => { const X = 20 + i * 3.6, Y = 100 - v * 80; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke(); };
+    plot(xs, css('--ink-2'), 1.5); plot(qs, css('--accent'), 2);
+    $('q8Txt').textContent = `${L * 2 + 1} levels · step ${s.toFixed(4)} · worst error ${err.toFixed(4)} · ${bits === 8 ? '4×' : (32 / bits).toFixed(1) + '×'} smaller than float32`; }
+  $('bits').addEventListener('input', draw); draw(); })();
+function color(hex, a){ const c = hex.replace('#', ''); const n = parseInt(c.length === 3 ? c.split('').map(x => x + x).join('') : c, 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
+})();
+</script>
+</body></html>
