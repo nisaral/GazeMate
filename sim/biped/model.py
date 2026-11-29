@@ -75,13 +75,13 @@ def build_xml(p=None, world=None):
     grid_sites = grid_sensors = ""
     if q["tof_grid"]:                       # zone centres spaced 45/8 deg; rows tilt about y, columns about z
         gs, gr = [], []
-        for r in range(8):
-            for c in range(8):
-                el = tt + math.radians((r - 3.5) * 45 / 8)          # down-angle of this zone row
-                az = math.radians((c - 3.5) * 45 / 8)               # sideways angle (+ = left)
-                d = (math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), -math.sin(el))
-                gs.append(f'<site name="tg{r}{c}" pos="0.031 0 0.068" zaxis="{_f(*d)}" size="0.001"/>')
-                gr.append(f'<rangefinder name="tg{r}{c}" site="tg{r}{c}" cutoff="2.0"/>')
+        for zr in range(8):                 # (zr, zc, z_el, z_az: don't reuse az/hz, they are the leg geometry)
+            for zc in range(8):
+                z_el = tt + math.radians((zr - 3.5) * 45 / 8)       # down-angle of this zone row
+                z_az = math.radians((zc - 3.5) * 45 / 8)            # sideways angle (+ = left)
+                zd = (math.cos(z_el) * math.cos(z_az), math.cos(z_el) * math.sin(z_az), -math.sin(z_el))
+                gs.append(f'<site name="tg{zr}{zc}" pos="0.031 0 0.068" zaxis="{_f(*zd)}" size="0.001"/>')
+                gr.append(f'<rangefinder name="tg{zr}{zc}" site="tg{zr}{zc}" cutoff="2.0"/>')
         grid_sites, grid_sensors = "\n      ".join(gs), "\n    ".join(gr)
 
     def leg(side, s):

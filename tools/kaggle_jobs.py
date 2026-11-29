@@ -1,0 +1,132 @@
+"""Run GazeMate training jobs on Kaggle (CPU or GPU) with the Kaggle CLI.
+
+Each job becomes a private Kaggle script kernel that clones the public repo at a fixed commit, installs the
+simulator dependencies, runs one command, and copies its outputs (checkpoints/mcu, checkpoints/wm*, firmware/policies,
+data/wm) to /kaggle/working/out, which Kaggle keeps as the kernel output.
+
+    python tools/kaggle_jobs.py push   --commit f7db5d4            # push every job in JOBS
+    python tools/kaggle_jobs.py push   --commit f7db5d4 --only distill-grid
+    python tools/kaggle_jobs.py status
+    python tools/kaggle_jobs.py pull                                # download finished outputs into the repo
+Uses whatever account the Kaggle CLI is logged in as (kaggle config view).
+"""
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+REPO = "https://github.com/nisaral/GazeMate.git"
+PIP = "mujoco gymnasium stable-baselines3 opencv-python-headless"
+
+# name: (command, gpu)
+JOBS = {
+    "distill-grid": ("python -u sim/biped/mcu/distill.py --grid --iters 6 --eps 12 --procs 4 --eval-n 20", False),
+    "distill-beam": ("python -u sim/biped/mcu/distill.py --iters 6 --eps 12 --procs 4 --eval-n 20", False),
+    "ppo-res-grid": ("python -u sim/biped/mcu/ppo_res.py --grid --steps 1500000 --n-envs 4 --eval-n 20", False),
+    "ppo-res-beam": ("python -u sim/biped/mcu/ppo_res.py --steps 1500000 --n-envs 4 --eval-n 20", False),
+    "ars-grid": ("python -u sim/biped/mcu/ars.py --grid --iters 300 --dirs 16 --top 8 --procs 4 --eval-n 20", False),
+    "ars-beam": ("python -u sim/biped/mcu/ars.py --iters 300 --dirs 16 --top 8 --procs 4 --eval-n 20", False),
+    # laptop-side PPO baselines for the Dream Lab table
+    "ppo-study": ("python -u sim/biped/train_ppo_biped.py --task patrol --world study_table --mode command --steps 300000 --n-envs 4 --eval-n 10", False),
+    "ppo-bed": ("python -u sim/biped/train_ppo_biped.py --task patrol --world bed --mode command --steps 300000 --n-envs 4 --eval-n 10", False),
+    "ppo-goto": ("python -u sim/biped/train_ppo_biped.py --task goto --world study_table --mode command --detector --steps 300000 --n-envs 4 --eval-n 10", True),
+}
+
+RUN = r'''import os, shutil, subprocess, sys, time
+t0 = time.time()
+def sh(c):
+    print("$", c, flush=True)
+    subprocess.run(c, shell=True, check=True)
+sh("pip install -q {pip}")
+sh("git clone -q {repo} /tmp/g && cd /tmp/g && git checkout -q {commit}")
+os.chdir("/tmp/g")
+os.environ["MUJOCO_GL"] = "egl"
+try:
+    sh({cmd!r})
+finally:
+    out = "/kaggle/working/out"
+    os.makedirs(out, exist_ok=True)
+    for d in ["checkpoints/mcu", "firmware/policies", "data/wm"]:
+        if os.path.isdir(d):
+            shutil.copytree(d, os.path.join(out, d), dirs_exist_ok=True)
+    for f in os.listdir("checkpoints") if os.path.isdir("checkpoints") else []:
+        if f.startswith("wm_") or f.startswith("ppo_biped_"):
+            os.makedirs(os.path.join(out, "checkpoints"), exist_ok=True)
+            shutil.copy(os.path.join("checkpoints", f), os.path.join(out, "checkpoints", f))
+    print("done in", round((time.time() - t0) / 60, 1), "min", flush=True)
+'''
+
+
+def user():
+    out = subprocess.run(["kaggle", "config", "view"], capture_output=True, text=True).stdout
+    for line in out.splitlines():
+        if "username" in line:
+            return line.split(":", 1)[1].strip()
+    raise SystemExit("kaggle CLI is not logged in")
+
+
+def slug(name):
+    return f"gazemate-{name}"
+
+
+def push(commit, only):
+    u = user()
+    for name, (cmd, gpu) in JOBS.items():
+        if only and name not in only:
+            continue
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            (td / "run.py").write_text(RUN.format(pip=PIP, repo=REPO, commit=commit, cmd=cmd))
+            meta = dict(id=f"{u}/{slug(name)}", title=slug(name), code_file="run.py", language="python", kernel_type="script",
+                        is_private=True, enable_gpu=gpu, enable_internet=True, dataset_sources=[], competition_sources=[],
+                        kernel_sources=[])
+            if gpu:
+                meta["machine_shape"] = "NvidiaTeslaT4"
+            (td / "kernel-metadata.json").write_text(json.dumps(meta, indent=1))
+            r = subprocess.run(["kaggle", "kernels", "push", "-p", str(td)], capture_output=True, text=True)
+            print(f"{name:14s} {'GPU' if gpu else 'CPU'} -> {(r.stdout + r.stderr).strip().splitlines()[-1] if (r.stdout + r.stderr).strip() else r.returncode}")
+
+
+def status():
+    u = user()
+    for name in JOBS:
+        r = subprocess.run(["kaggle", "kernels", "status", f"{u}/{slug(name)}"], capture_output=True, text=True)
+        print(f"{name:14s} {(r.stdout + r.stderr).strip().splitlines()[-1] if (r.stdout + r.stderr).strip() else '?'}")
+
+
+def pull(only):
+    u = user()
+    for name in JOBS:
+        if only and name not in only:
+            continue
+        with tempfile.TemporaryDirectory() as td:
+            r = subprocess.run(["kaggle", "kernels", "output", f"{u}/{slug(name)}", "-p", td], capture_output=True, text=True)
+            src = Path(td) / "out"
+            if not src.exists():
+                print(f"{name:14s} no output yet")
+                continue
+            shutil.copytree(src, ROOT, dirs_exist_ok=True)
+            log = sorted(Path(td).glob("*.log"))
+            print(f"{name:14s} pulled" + (f" (log {log[0].name})" if log else ""))
+            if log:
+                shutil.copy(log[0], ROOT / "checkpoints" / "mcu" / f"kaggle_{name}.log")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("action", choices=["push", "status", "pull"])
+    ap.add_argument("--commit", default=None)
+    ap.add_argument("--only", default="")
+    a = ap.parse_args()
+    only = [x for x in a.only.split(",") if x]
+    if a.action == "push":
+        commit = a.commit or subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+        push(commit, only)
+    elif a.action == "status":
+        status()
+    else:
+        pull(only)
