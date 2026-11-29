@@ -73,6 +73,38 @@
    "minutes": 14.9
   },
   {
+   "name": "PPO (residual)",
+   "family": "model-free RL",
+   "year": 2017,
+   "sensor": "1 beam",
+   "status": "done",
+   "cost": {
+    "params": 6084,
+    "flash_kb": 7.1,
+    "macs": 5952,
+    "esp32s3_us": 62.0
+   },
+   "score_fp32": 76,
+   "score_int8": 74,
+   "fp32": {
+    "edge": "0/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 0/20 big ones",
+    "rough": "0.1 cm/s, 6.5 cm drift per 30 cm, 2/20 tip-overs",
+    "study": "20/20 runs safe, 25 cm2 covered",
+    "bed": "20/20 runs safe, 25 cm2 covered",
+    "room": "0.9 cm/s, 9.8 cm drift per 30 cm, 0/20 tip-overs"
+   },
+   "int8": {
+    "edge": "0/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 0/20 big ones",
+    "rough": "0.1 cm/s, 7.3 cm drift per 30 cm, 2/20 tip-overs",
+    "study": "20/20 runs safe, 25 cm2 covered",
+    "bed": "20/20 runs safe, 25 cm2 covered",
+    "room": "1.0 cm/s, 9.1 cm drift per 30 cm, 1/20 tip-overs"
+   },
+   "minutes": 106.7
+  },
+  {
    "name": "TD-MPC2 actor",
    "family": "world model",
    "year": 2024,
@@ -130,13 +162,6 @@
    "family": "model-free RL",
    "year": 2017,
    "sensor": "8x8 ToF",
-   "status": "training on Kaggle"
-  },
-  {
-   "name": "PPO (residual)",
-   "family": "model-free RL",
-   "year": 2017,
-   "sensor": "1 beam",
    "status": "training on Kaggle"
   },
   {
