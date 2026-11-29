@@ -105,6 +105,38 @@
    "minutes": 106.7
   },
   {
+   "name": "PPO (residual)",
+   "family": "model-free RL",
+   "year": 2017,
+   "sensor": "8x8 ToF",
+   "status": "done",
+   "cost": {
+    "params": 7108,
+    "flash_kb": 8.2,
+    "macs": 6976,
+    "esp32s3_us": 72.7
+   },
+   "score_fp32": 68,
+   "score_int8": 65,
+   "fp32": {
+    "edge": "0/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 2/20 big ones",
+    "rough": "1.3 cm/s, 6.6 cm drift per 30 cm, 2/20 tip-overs",
+    "study": "15/20 runs safe, 91 cm2 covered",
+    "bed": "20/20 runs safe, 276 cm2 covered",
+    "room": "0.9 cm/s, 4.5 cm drift per 30 cm, 0/20 tip-overs"
+   },
+   "int8": {
+    "edge": "0/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 1/20 big ones",
+    "rough": "0.8 cm/s, 7.3 cm drift per 30 cm, 2/20 tip-overs",
+    "study": "14/20 runs safe, 89 cm2 covered",
+    "bed": "20/20 runs safe, 356 cm2 covered",
+    "room": "0.9 cm/s, 4.7 cm drift per 30 cm, 0/20 tip-overs"
+   },
+   "minutes": 177.9
+  },
+  {
    "name": "TD-MPC2 actor",
    "family": "world model",
    "year": 2024,
@@ -204,13 +236,6 @@
    "name": "Flow-matching teacher -> student",
    "family": "flow matching + on-policy distillation",
    "year": 2026,
-   "sensor": "8x8 ToF",
-   "status": "training on Kaggle"
-  },
-  {
-   "name": "PPO (residual)",
-   "family": "model-free RL",
-   "year": 2017,
    "sensor": "8x8 ToF",
    "status": "training on Kaggle"
   },
