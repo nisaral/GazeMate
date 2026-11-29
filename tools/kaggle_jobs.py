@@ -140,6 +140,22 @@ def _status(u, name):
     return "MISSING"
 
 
+def publish(name):
+    """Rebuild the Dream Lab's on-robot leaderboard + live brains from the pulled results and push them."""
+    py = sys.executable
+    try:
+        subprocess.run([py, "sim/biped/mcu/leaderboard.py"], cwd=ROOT, check=True, capture_output=True)
+        subprocess.run([py, "-c", "import sys; sys.path.insert(0, 'sim/biped'); import export_live as E; E.brains()"],
+                       cwd=ROOT, check=True, capture_output=True)
+        subprocess.run(["git", "add", "docs/sim/data/mcu.json", "docs/sim/live/brains.json"], cwd=ROOT, check=True)
+        if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=ROOT).returncode != 0:
+            subprocess.run(["git", "commit", "-q", "-m", f"Dream Lab: add {name} results"], cwd=ROOT, check=True)
+            subprocess.run(["git", "push", "-q"], cwd=ROOT, check=True)
+            print(f"[queue] published {name} to the Dream Lab", flush=True)
+    except subprocess.CalledProcessError as e:
+        print(f"[queue] publish failed for {name}: {e}", flush=True)
+
+
 def queue(commit, names, every=180):
     """Push each job when a Kaggle slot frees up; pull outputs as jobs finish. Only API calls run locally."""
     import time
@@ -163,6 +179,8 @@ def queue(commit, names, every=180):
                 pull([name])
                 pulled.add(name)
                 print(f"[queue] {name}: {st}", flush=True)
+                if st == "COMPLETE":
+                    publish(name)
             else:
                 done_all = False
         if not pending and done_all:
