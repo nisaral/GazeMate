@@ -65,11 +65,14 @@ finally:
 '''
 
 
-def user():
-    out = subprocess.run(["kaggle", "config", "view"], capture_output=True, text=True).stdout
-    for line in out.splitlines():
-        if "username" in line:
-            return line.split(":", 1)[1].strip()
+def user(tries=5):
+    import time
+    for k in range(tries):                       # the CLI occasionally fails transiently; retry before giving up
+        out = subprocess.run(["kaggle", "config", "view"], capture_output=True, text=True).stdout
+        for line in out.splitlines():
+            if "username" in line:
+                return line.split(":", 1)[1].strip()
+        time.sleep(10 * (k + 1))
     raise SystemExit("kaggle CLI is not logged in")
 
 
