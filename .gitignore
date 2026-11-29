@@ -7,6 +7,6 @@ ros2_ws/install/
 ros2_ws/log/
 runs/
 checkpoints/
-data/
+/data/
 *.zip
 sim2real/robot_params.json

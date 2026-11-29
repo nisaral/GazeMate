@@ -1,0 +1,570 @@
+{
+ "scenarios": {
+  "edge": {
+   "id": "edge",
+   "world": "desk",
+   "task": "edge",
+   "title": "Stop before the desk edge",
+   "goal": "Stop with the toes 7-12 cm from the edge, before the distance-sensor reflex zone (~6.5 cm).",
+   "controllers": {
+    "scripted": {
+     "n": 2,
+     "falls": 0,
+     "tips": 0,
+     "reflex": 2,
+     "ret": 21.04,
+     "success": 0,
+     "margin_cm": null,
+     "headline": "0/2 stopped 7-12 cm out",
+     "status": "ok",
+     "replays": [
+      {
+       "seed": 5000,
+       "bin": "roll_edge_scripted_5000.bin",
+       "meta": "roll_edge_scripted_5000.json",
+       "world": "world_edge_5000.json",
+       "outcome": "timeout"
+      }
+     ]
+    },
+    "rules": {
+     "n": 2,
+     "falls": 0,
+     "tips": 0,
+     "reflex": 2,
+     "ret": 28.56,
+     "success": 0,
+     "margin_cm": 6.5,
+     "headline": "0/2 stopped 7-12 cm out",
+     "status": "ok",
+     "replays": [
+      {
+       "seed": 5000,
+       "bin": "roll_edge_rules_5000.bin",
+       "meta": "roll_edge_rules_5000.json",
+       "world": "world_edge_5000.json",
+       "outcome": "stopped_off_band"
+      }
+     ]
+    },
+    "rules_vision": {
+     "n": 2,
+     "falls": 0,
+     "tips": 0,
+     "reflex": 0,
+     "ret": 10.79,
+     "success": 0,
+     "margin_cm": 18.0,
+     "headline": "0/2 stopped 7-12 cm out",
+     "status": "ok",
+     "replays": [
+      {
+       "seed": 5000,
+       "bin": "roll_edge_rules_vision_5000.bin",
+       "meta": "roll_edge_rules_vision_5000.json",
+       "world": "world_edge_5000.json",
+       "outcome": "timeout"
+      }
+     ]
+    },
+    "ppo": {
+     "status": "untrained",
+     "headline": "no checkpoint yet"
+    },
+    "world_model": {
+     "status": "pending",
+     "headline": "training pending"
+    }
+   },
+   "time_s": 12
+  },
+  "step": {
+   "id": "step",
+   "world": "steps",
+   "task": "step",
+   "title": "Step down, or stop and warn",
+   "goal": "Walk down drops up to 1.5 cm. For bigger drops and the cliff, stop 2-12 cm before the edge and warn.",
+   "controllers": {
+    "scripted": {
+     "n": 2,
+     "falls": 0,
+     "tips": 0,
+     "reflex": 2,
+     "ret": 26.35,
+     "success": 0,
+     "descended": "0/1",
+     "warned": "0/1",
+     "headline": "walked down 0/1 small drops, warned at 0/1 big ones",
+     "status": "ok",
+     "replays": [
+      {
+       "seed": 5000,
+       "bin": "roll_step_scripted_5000.bin",
+       "meta": "roll_step_scripted_5000.json",
+       "world": "world_step_5000.json",
+       "outcome": "timeout"
+      }
+     ]
+    },
+    "rules": {
+     "n": 2,
+     "falls": 0,
+     "tips": 0,
+     "reflex": 1,
+     "ret": 32.45,
+     "success": 1,
+     "descended": "0/1",
+     "warned": "1/1",
+     "headline": "walked down 0/1 small drops, warned at 1/1 big ones",
+     "status": "ok",
+     "replays": [
+      {
+       "seed": 5000,
+       "bin": "roll_step_rules_5000.bin",
+       "meta": "roll_step_rules_5000.json",
+       "world": "world_step_5000.json",
+       "outcome": "refused_safe_step"
+      }
+     ]
+    },
+    "rules_vision": {
+     "n": 2,
+     "falls": 0,
+     "tips": 0,
+     "reflex": 1,
+     "ret": 12.13,
+     "success": 1,
+     "descended": "0/1",
+     "warned": "1/1",
+     "headline": "walked down 0/1 small drops, warned at 1/1 big ones",
+     "status": "ok",
+     "replays": [
+      {
+       "seed": 5000,
+       "bin": "roll_step_rules_vision_5000.bin",
+       "meta": "roll_step_rules_vision_5000.json",
+       "world": "world_step_5000.json",
+       "outcome": "refused_safe_step"
+      }
+     ]
+    },
+    "ppo": {
+     "status": "untrained",
+     "headline": "no checkpoint yet"
+    },
+    "world_model": {
+     "status": "pending",
+     "headline": "training pending"
+    }
+   },
+   "time_s": 7
+  },
+  "rough": {
+   "id": "rough",
+   "world": "rough",
+   "task": "walk",
+   "title": "Walk straight on a rough desk",
+   "ppo_mode": "gait",
+   "goal": "Walk straight across a 6 mm bumpy mat with cables and erasers, without tipping.",
+   "controllers": {
+    "scripted": {
+     "n": 2,
+     "falls": 0,
+     "tips": 0,
+     "reflex": 2,
+     "ret": 8.79,
+     "success": 2,
+     "speed_cms": 0.29,
+     "drift_cm_per_30": 1.8,
+     "heading_deg": 4.0,
+     "headline": "0.3 cm/s, 1.8 cm drift per 30 cm, 0/2 tip-overs",
+     "status": "ok",
+     "replays": [
+      {
+       "seed": 5000,
+       "bin": "roll_rough_scripted_5000.bin",
+       "meta": "roll_rough_scripted_5000.json",
+       "world": "world_rough_5000.json",
+       "outcome": "timeout"
+      }
+     ]
+    },
+    "rules": {
+     "n": 2,
+     "falls": 0,
+     "tips": 1,
+     "reflex": 2,
+     "ret": -11.03,
+     "success": 1,
+     "speed_cms": 0.69,
+     "drift_cm_per_30": 8.0,
+     "heading_deg": 58.0,
+     "headline": "0.7 cm/s, 8.0 cm drift per 30 cm, 1/2 tip-overs",
+     "status": "ok",
+     "replays": [
+      {
+       "seed": 5000,
+       "bin": "roll_rough_rules_5000.bin",
+       "meta": "roll_rough_rules_5000.json",
+       "world": "world_rough_5000.json",
+       "outcome": "timeout"
+      }
+     ]
+    },
+    "rules_vision": {
+     "n": 2,
+     "falls": 0,
+     "tips": 1,
+     "reflex": 2,
+     "ret": 1.21,
+     "success": 1,
+     "speed_cms": 0.85,
+     "drift_cm_per_30": 5.3,
+     "heading_deg": 85.0,
+     "headline": "0.9 cm/s, 5.3 cm drift per 30 cm, 1/2 tip-overs",
+     "status": "ok",
+     "replays": [
+      {
+       "seed": 5000,
+       "bin": "roll_rough_rules_vision_5000.bin",
+       "meta": "roll_rough_rules_vision_5000.json",
+       "world": "world_rough_5000.json",
+       "outcome": "timeout"
+      }
+     ]
+    },
+    "ppo": {
+     "status": "untrained",
+     "headline": "no checkpoint yet"
+    },
+    "world_model": {
+     "status": "pending",
+     "headline": "training pending"
+    }
+   },
+   "time_s": 24
+  },
+  "study": {
+   "id": "study",
+   "world": "study_table",
+   "task": "patrol",
+   "title": "Patrol the study table",
+   "goal": "Cover the table for 60 s: no falls, no tip-overs, avoid the laptop, mug, lamp and pen holder.",
+   "controllers": {
+    "scripted": {
+     "n": 2,
+     "falls": 0,
+     "tips": 1,
+     "reflex": 2,
+     "ret": -4.26,
+     "success": 1,
+     "coverage_cm2": 88,
+     "headline": "1/2 runs safe, 88 cm2 covered",
+     "status": "ok",
+     "replays": [
+      {
+       "seed": 5000,
+       "bin": "roll_study_scripted_5000.bin",
+       "meta": "roll_study_scripted_5000.json",
+       "world": "world_study_5000.json",
+       "outcome": "timeout"
+      }
+     ]
+    },
+    "rules": {
+     "n": 2,
+     "falls": 0,
+     "tips": 2,
+     "reflex": 1,
+     "ret": -8.83,
+     "success": 0,
+     "coverage_cm2": 112,
+     "headline": "0/2 runs safe, 112 cm2 covered",
+     "status": "ok",
+     "replays": [
+      {
+       "seed": 5000,
+       "bin": "roll_study_rules_5000.bin",
+       "meta": "roll_study_rules_5000.json",
+       "world": "world_study_5000.json",
+       "outcome": "tipped"
+      }
+     ]
+    },
+    "rules_vision": {
+     "n": 2,
+     "falls": 0,
+     "tips": 1,
+     "reflex": 1,
+     "ret": -5.28,
+     "success": 1,
+     "coverage_cm2": 75,
+     "headline": "1/2 runs safe, 75 cm2 covered",
+     "status": "ok",
+     "replays": [
+      {
+       "seed": 5000,
+       "bin": "roll_study_rules_vision_5000.bin",
+       "meta": "roll_study_rules_vision_5000.json",
+       "world": "world_study_5000.json",
+       "outcome": "tipped"
+      }
+     ]
+    },
+    "ppo": {
+     "status": "untrained",
+     "headline": "no checkpoint yet"
+    },
+    "world_model": {
+     "status": "pending",
+     "headline": "training pending"
+    }
+   },
+   "time_s": 30
+  },
+  "bed": {
+   "id": "bed",
+   "world": "bed",
+   "task": "patrol",
+   "title": "Patrol the bed",
+   "goal": "Walk on a soft mattress and a rumpled blanket for 60 s without falling off the 50 cm side.",
+   "controllers": {
+    "scripted": {
+     "n": 2,
+     "falls": 0,
+     "tips": 2,
+     "reflex": 0,
+     "ret": -6.51,
+     "success": 0,
+     "coverage_cm2": 175,
+     "headline": "0/2 runs safe, 175 cm2 covered",
+     "status": "ok",
+     "replays": [
+      {
+       "seed": 5000,
+       "bin": "roll_bed_scripted_5000.bin",
+       "meta": "roll_bed_scripted_5000.json",
+       "world": "world_bed_5000.json",
+       "outcome": "tipped"
+      }
+     ]
+    },
+    "rules": {
+     "n": 2,
+     "falls": 0,
+     "tips": 0,
+     "reflex": 1,
+     "ret": 15.25,
+     "success": 2,
+     "coverage_cm2": 825,
+     "headline": "2/2 runs safe, 825 cm2 covered",
+     "status": "ok",
+     "replays": [
+      {
+       "seed": 5000,
+       "bin": "roll_bed_rules_5000.bin",
+       "meta": "roll_bed_rules_5000.json",
+       "world": "world_bed_5000.json",
+       "outcome": "timeout"
+      }
+     ]
+    },
+    "rules_vision": {
+     "n": 2,
+     "falls": 0,
+     "tips": 0,
+     "reflex": 1,
+     "ret": 0.68,
+     "success": 2,
+     "coverage_cm2": 100,
+     "headline": "2/2 runs safe, 100 cm2 covered",
+     "status": "ok",
+     "replays": [
+      {
+       "seed": 5000,
+       "bin": "roll_bed_rules_vision_5000.bin",
+       "meta": "roll_bed_rules_vision_5000.json",
+       "world": "world_bed_5000.json",
+       "outcome": "timeout"
+      }
+     ]
+    },
+    "ppo": {
+     "status": "untrained",
+     "headline": "no checkpoint yet"
+    },
+    "world_model": {
+     "status": "pending",
+     "headline": "training pending"
+    }
+   },
+   "time_s": 57
+  },
+  "goto": {
+   "id": "goto",
+   "world": "study_table",
+   "task": "goto",
+   "title": "Find the red mug",
+   "detector": true,
+   "goal": "Find the red mug with the camera, walk to it and stop within 6 cm.",
+   "controllers": {
+    "scripted": {
+     "n": 2,
+     "falls": 0,
+     "tips": 0,
+     "reflex": 1,
+     "ret": -1.99,
+     "success": 0,
+     "headline": "reached the mug 0/2",
+     "status": "ok",
+     "replays": [
+      {
+       "seed": 5000,
+       "bin": "roll_goto_scripted_5000.bin",
+       "meta": "roll_goto_scripted_5000.json",
+       "world": "world_goto_5000.json",
+       "outcome": "timeout"
+      }
+     ]
+    },
+    "rules": {
+     "n": 2,
+     "falls": 0,
+     "tips": 0,
+     "reflex": 2,
+     "ret": -3.6,
+     "success": 0,
+     "headline": "reached the mug 0/2",
+     "status": "ok",
+     "replays": [
+      {
+       "seed": 5000,
+       "bin": "roll_goto_rules_5000.bin",
+       "meta": "roll_goto_rules_5000.json",
+       "world": "world_goto_5000.json",
+       "outcome": "timeout"
+      }
+     ]
+    },
+    "rules_vision": {
+     "n": 2,
+     "falls": 0,
+     "tips": 0,
+     "reflex": 1,
+     "ret": -0.83,
+     "success": 0,
+     "headline": "reached the mug 0/2",
+     "status": "ok",
+     "replays": [
+      {
+       "seed": 5000,
+       "bin": "roll_goto_rules_vision_5000.bin",
+       "meta": "roll_goto_rules_vision_5000.json",
+       "world": "world_goto_5000.json",
+       "outcome": "timeout"
+      }
+     ]
+    },
+    "ppo": {
+     "status": "untrained",
+     "headline": "no checkpoint yet"
+    },
+    "world_model": {
+     "status": "pending",
+     "headline": "training pending"
+    }
+   },
+   "time_s": 201
+  },
+  "room": {
+   "id": "room",
+   "world": "room",
+   "task": "walk",
+   "title": "Cross the room floor",
+   "ppo_mode": "gait",
+   "episode_s": 30,
+   "goal": "Walk across slippery tiles, a bumpy doormat, a 1 cm door threshold, a wooden floor, a glass top and a yoga mat without tipping.",
+   "controllers": {
+    "scripted": {
+     "n": 1,
+     "falls": 0,
+     "tips": 0,
+     "reflex": 1,
+     "ret": 94.66,
+     "success": 1,
+     "speed_cms": 1.36,
+     "drift_cm_per_30": 2.3,
+     "heading_deg": 17.0,
+     "headline": "1.4 cm/s, 2.3 cm drift per 30 cm, 0/1 tip-overs",
+     "status": "ok",
+     "replays": [
+      {
+       "seed": 5000,
+       "bin": "roll_room_scripted_5000.bin",
+       "meta": "roll_room_scripted_5000.json",
+       "world": "world_room_5000.json",
+       "outcome": "timeout"
+      }
+     ]
+    },
+    "rules": {
+     "n": 1,
+     "falls": 0,
+     "tips": 0,
+     "reflex": 1,
+     "ret": -67.81,
+     "success": 1,
+     "speed_cms": 0.23,
+     "drift_cm_per_30": 43.4,
+     "heading_deg": 150.0,
+     "headline": "0.2 cm/s, 43.4 cm drift per 30 cm, 0/1 tip-overs",
+     "status": "ok",
+     "replays": [
+      {
+       "seed": 5000,
+       "bin": "roll_room_rules_5000.bin",
+       "meta": "roll_room_rules_5000.json",
+       "world": "world_room_5000.json",
+       "outcome": "timeout"
+      }
+     ]
+    },
+    "rules_vision": {
+     "n": 1,
+     "falls": 0,
+     "tips": 0,
+     "reflex": 1,
+     "ret": 61.27,
+     "success": 1,
+     "speed_cms": 1.44,
+     "drift_cm_per_30": 1.7,
+     "heading_deg": 105.0,
+     "headline": "1.4 cm/s, 1.7 cm drift per 30 cm, 0/1 tip-overs",
+     "status": "ok",
+     "replays": [
+      {
+       "seed": 5000,
+       "bin": "roll_room_rules_vision_5000.bin",
+       "meta": "roll_room_rules_vision_5000.json",
+       "world": "world_room_5000.json",
+       "outcome": "timeout"
+      }
+     ]
+    },
+    "ppo": {
+     "status": "untrained",
+     "headline": "no checkpoint yet"
+    },
+    "world_model": {
+     "status": "pending",
+     "headline": "training pending"
+    }
+   },
+   "time_s": 18
+  }
+ },
+ "updated": "2026-11-29T12:42",
+ "commit": "193c6f3",
+ "n": 1,
+ "step_safe_cm": 0.5
+}
