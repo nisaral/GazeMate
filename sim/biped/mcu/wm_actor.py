@@ -218,8 +218,14 @@ class TDMPC(Base):
 
 
 class JEPA(Base):
-    def __init__(self, D, Z=64):
+    """sigma=True: Sigma-LeWM-style (arXiv 2611.12732) auxiliary objectives on top of the forward predictor:
+    inverse dynamics (s_t, s_t+1) -> a_t and backward dynamics (s_t+1, a_t) -> s_t, for a more structured latent."""
+    def __init__(self, D, Z=64, sigma=False):
         super().__init__()
+        self.sigma = sigma
+        if sigma:
+            self.inv = mlp(2 * Z, 128, A)
+            self.back = mlp(Z + A, 128, Z)
         self.enc = mlp(D, 128, Z)
         self.pred = mlp(Z + A, 128, Z)
         self.rew = mlp(Z + A, 128, 1)
@@ -247,6 +253,10 @@ class JEPA(Base):
         L = L + 25 * F.relu(1 - torch.sqrt(x.var(0) + 1e-4)).mean()
         cov = (x.T @ x) / (len(x) - 1)
         L = L + 0.04 * (cov - torch.diag(torch.diag(cov))).pow(2).sum() / x.shape[1]
+        if self.sigma:                                    # inverse + backward dynamics on encoded latents
+            sc, sn = s_all[:, :-1], s_all[:, 1:]
+            L = L + F.mse_loss(torch.tanh(self.inv(torch.cat([sc, sn], -1))), a[:, :-1])
+            L = L + (1 - F.cosine_similarity(self.back(torch.cat([sn, a[:, :-1]], -1)), tg[:, :-1], dim=-1)).mean()
         P = torch.stack(preds, 1).detach()
         za = torch.cat([P, a[:, :-1]], -1)
         L = L + F.mse_loss(self.rew(za).squeeze(-1), b["rew"][:, :-1])
@@ -389,7 +399,7 @@ def layers_of(seq, last="none"):
 
 
 def build(method, D):
-    m = {"tdmpc": TDMPC, "jepa": JEPA, "dreamer": Dreamer}[method](D)
+    m = TDMPC(D) if method == "tdmpc" else Dreamer(D) if method == "dreamer" else JEPA(D, sigma=method == "jepa_sigma")
     m.set_norm(torch.zeros(D), torch.ones(D))            # real values are set from the data before training
     return m
 
@@ -397,7 +407,7 @@ def build(method, D):
 # ----------------------------------------------------------------- training loop
 def train_round(model, buf, method, model_steps, actor_steps, rng, log):
     model.set_norm(buf.mean, buf.std)
-    tgt = copy.deepcopy(model).requires_grad_(False) if method in ("tdmpc", "jepa") else None
+    tgt = copy.deepcopy(model).requires_grad_(False) if method in ("tdmpc", "jepa", "jepa_sigma") else None
     opt_m = torch.optim.AdamW(model.model_params(), 3e-4, weight_decay=1e-5)
     opt_a = torch.optim.Adam(model.pi.parameters(), 1e-4)
     opt_v = torch.optim.Adam(model.v.parameters(), 3e-4) if hasattr(model, "v") else None
@@ -448,7 +458,7 @@ class Policy:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--method", required=True, choices=["tdmpc", "jepa", "dreamer"])
+    ap.add_argument("--method", required=True, choices=["tdmpc", "jepa", "jepa_sigma", "dreamer"])
     ap.add_argument("--grid", action="store_true")
     ap.add_argument("--rounds", type=int, default=4)
     ap.add_argument("--eps", type=int, default=12)
@@ -477,7 +487,7 @@ def main():
     torch.save(model.state_dict(), CK / f"{a.method}_{tag}.pt")
     fp = K.evaluate(Policy(model), a.grid, a.eval_n)
     rep = dict(method=a.method, sensor=tag, rounds=hist, fp32={k: v["headline"] for k, v in fp.items()}, score_fp32=K.score(fp))
-    if a.method in ("tdmpc", "jepa"):                     # chain models: int8 export, C parity, int8 evaluation
+    if a.method in ("tdmpc", "jepa", "jepa_sigma"):       # chain models: int8 export, C parity, int8 evaluation
         chain = model.chain()
         q = X.quantize(chain, buf.d["obs"][rng.choice(len(buf.d["obs"]), min(4000, len(buf.d["obs"])), replace=False)])
         h = X.write_header(q, FW / f"policy_{a.method}_{tag}.h", "policy", note=f"{a.method} actor (world-model trained), {tag} sensor")

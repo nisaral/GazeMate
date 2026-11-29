@@ -34,6 +34,12 @@ JOBS = {
     "wm-tdmpc-grid": ("python -u sim/biped/mcu/wm_actor.py --method tdmpc --grid --rounds 5 --eps 16 --model-steps 8000 --actor-steps 6000 --procs 4 --eval-n 20", True),
     "wm-jepa-grid": ("python -u sim/biped/mcu/wm_actor.py --method jepa --grid --rounds 5 --eps 16 --model-steps 8000 --actor-steps 6000 --procs 4 --eval-n 20", True),
     "wm-dreamer-grid": ("python -u sim/biped/mcu/wm_actor.py --method dreamer --grid --rounds 5 --eps 16 --model-steps 8000 --actor-steps 6000 --procs 4 --eval-n 20", True),
+    # 2025-26 methods: FastTD3 / FastSAC-FlashSAC / CrossQ off-policy, flow-matching teacher -> student, Sigma-LeWM-style JEPA
+    "op-td3-grid": ("python -u sim/biped/mcu/offpolicy.py --algo td3 --grid --steps 800000 --envs 4 --eval-n 20", True),
+    "op-sac-grid": ("python -u sim/biped/mcu/offpolicy.py --algo sac --grid --steps 800000 --envs 4 --eval-n 20", True),
+    "op-crossq-grid": ("python -u sim/biped/mcu/offpolicy.py --algo crossq --grid --steps 800000 --envs 4 --eval-n 20", True),
+    "flow-grid": ("python -u sim/biped/mcu/flow_distill.py --grid --teacher-rounds 4 --student-rounds 4 --eps 12 --procs 4 --eval-n 20", True),
+    "wm-jepasigma-grid": ("python -u sim/biped/mcu/wm_actor.py --method jepa_sigma --grid --rounds 5 --eps 16 --model-steps 8000 --actor-steps 6000 --procs 4 --eval-n 20", True),
     # laptop-side PPO baselines for the Dream Lab table
     "ppo-study": ("python -u sim/biped/train_ppo_biped.py --task patrol --world study_table --mode command --steps 300000 --n-envs 4 --eval-n 10", False),
     "ppo-bed": ("python -u sim/biped/train_ppo_biped.py --task patrol --world bed --mode command --steps 300000 --n-envs 4 --eval-n 10", False),

@@ -74,7 +74,8 @@ class Int8Actor:
     def __call__(self, obs):
         x = (np.asarray(obs, np.float32) - self.q["mean"]) / self.q["std"]
         for L in self.q["layers"]:
-            xq = np.clip(np.round(x / L["a_scale"]), -127, 127).astype(np.int32)
+            z = (x / L["a_scale"]).astype(np.float32)
+            xq = np.clip(np.sign(z) * np.floor(np.abs(z) + np.float32(0.5)), -127, 127).astype(np.int32)   # C roundf: half away from zero
             acc = xq @ L["Wq"].astype(np.int32).T                         # int32 accumulate
             y = acc.astype(np.float32) * (L["a_scale"] * L["w_scale"]) + L["b"]
             x = ACTS[L["act"]](y).astype(np.float32)
