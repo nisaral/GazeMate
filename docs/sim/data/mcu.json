@@ -173,7 +173,32 @@
    "family": "reference",
    "year": 2026,
    "sensor": "1 beam",
-   "status": "training on Kaggle"
+   "status": "done",
+   "cost": {
+    "params": 0,
+    "flash_kb": 0.0,
+    "macs": 0,
+    "esp32s3_us": 0.0
+   },
+   "score_fp32": 52,
+   "score_int8": 52,
+   "fp32": {
+    "edge": "0/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 0/20 big ones",
+    "rough": "-0.2 cm/s, 8.4 cm drift per 30 cm, 4/20 tip-overs",
+    "study": "12/20 runs safe, 85 cm2 covered",
+    "bed": "20/20 runs safe, 60 cm2 covered",
+    "room": "1.2 cm/s, 10.6 cm drift per 30 cm, 2/20 tip-overs"
+   },
+   "int8": {
+    "edge": "0/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 0/20 big ones",
+    "rough": "-0.2 cm/s, 8.4 cm drift per 30 cm, 4/20 tip-overs",
+    "study": "12/20 runs safe, 85 cm2 covered",
+    "bed": "20/20 runs safe, 60 cm2 covered",
+    "room": "1.2 cm/s, 10.6 cm drift per 30 cm, 2/20 tip-overs"
+   },
+   "minutes": 0
   },
   {
    "name": "Flow-matching teacher -> student",
