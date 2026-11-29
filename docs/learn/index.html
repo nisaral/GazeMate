@@ -240,11 +240,20 @@ Given the current situation <code>s</code> and an action <code>a</code>, it pred
 <tbody>
 <tr><td>Hand-derived physics</td><td>Rigid-body MPC (MIT Cheetah), ZMP walking (classic humanoids)</td><td>exact equations of motion</td><td>fast, verifiable control when the physics is known</td></tr>
 <tr><td>Learned low-dimensional dynamics</td><td>PILCO (Gaussian processes, 2011), PETS (neural ensembles, 2018), MBPO (2019)</td><td>next joint/state vector</td><td>very data-efficient on state inputs; ensembles give uncertainty</td></tr>
-<tr><td>Latent models from pixels</td><td>World Models (Ha &amp; Schmidhuber 2018), PlaNet (2019), Dreamer v1–v3 (2020–23), DayDreamer (2022)</td><td>next compact latent state</td><td>learning straight from cameras, memory, imagination training</td></tr>
+<tr><td>Latent models from pixels</td><td>World Models (Ha &amp; Schmidhuber 2018), PlaNet (2019), Dreamer v1–v3 (2020–23), DayDreamer (2022), Dreamer 4 (2025: transformer world model, policy trained in imagination from offline data only)</td><td>next compact latent state</td><td>learning straight from cameras, memory, imagination training</td></tr>
 <tr><td>Decoder-free / value-equivalent</td><td>MuZero (2019), TD-MPC2 (2023)</td><td>only what matters for reward and value</td><td>skips pixel reconstruction; strong on control benchmarks</td></tr>
 <tr><td>Pretrained-feature models</td><td>DINO-WM (2024), V-JEPA 2 (2025)</td><td>next frame features from a big frozen vision model</td><td>zero-shot planning towards a goal image; reuses internet-scale vision</td></tr>
 <tr><td>Generative video models</td><td>UniSim (2023), Genie 2/3, NVIDIA Cosmos (2025)</td><td>full future video from actions or text</td><td>synthetic data and policy evaluation at scale; too heavy for onboard control</td></tr>
+<tr><td>World action models (WAMs)</td><td>WorldVLA (2025), DreamZero (NVIDIA, 2026, 14B), GR00T 2, Cosmos Policy</td><td>future video <i>and</i> the actions, jointly, from one network</td><td>the robot policy <i>is</i> the world model: strong zero-shot generalisation in manipulation; needs datacentre-class GPUs at today's sizes</td></tr>
 </tbody></table></div>
+<h3>World action models: the newest branch</h3>
+<p>A world action model merges the two halves of section 3. Instead of a world model <i>plus</i> a separate planner or policy, one network predicts the future camera frames and the robot's next actions together, usually starting from a large pretrained video model. The idea: a model that has learned how the world moves from huge amounts of video already knows a lot about which actions make sense.</p>
+<ul>
+<li><b>DreamZero</b> (NVIDIA GEAR Lab, 2026) builds a 14B joint video-action diffusion transformer on the Wan2.1 image-to-video model. The authors report over 2× better zero-shot generalisation to unseen motions than vision-language-action models, transfer to a new robot from about 30 minutes of play data, and real-time control at 7 Hz. NVIDIA's GR00T 2 builds on this research.</li>
+<li><b>WorldVLA</b> (Alibaba DAMO, 2025) does it autoregressively on one token sequence: images, text and binned actions. Predicting future frames improved its actions, even though it doesn't need to generate video when acting.</li>
+<li>An open question is whether you must generate video at run time (expensive), or only use video prediction as a training signal that teaches the network physics.</li>
+</ul>
+<p><b>Dreamer 4</b> (2025) went the other way: keep the world model and the policy separate, but make the model a fast transformer, and train the policy entirely <i>in imagination from offline logs</i>. It was the first agent to collect diamonds in Minecraft from offline data only. For robots, "learn only from recorded data" is exactly what you want when real trial and error is slow or risky.</p>
 <p>The trend: from hand-written to learned, from state vectors to pixels, from small task-specific models to large pretrained ones. Small learned latent models like the RSSM sit in the sweet spot for a cheap robot: they train on a laptop GPU or a free Colab T4, run at 10 Hz, and learn this robot's quirks.</p>
 
 <h2 id="why">7 · Why world models work</h2>
@@ -307,6 +316,8 @@ Given the current situation <code>s</code> and an action <code>a</code>, it pred
 <li>Chua et al., <a href="https://arxiv.org/abs/1805.12114">PETS</a> (2018) and Janner et al., <a href="https://arxiv.org/abs/1906.08253">MBPO</a> (2019). Ensembles and when to trust a model.</li>
 <li>Schrittwieser et al., <a href="https://arxiv.org/abs/1911.08265">MuZero</a> (2019) and Hansen et al., <a href="https://arxiv.org/abs/2310.16828">TD-MPC2</a> (2023). Models that predict only what matters.</li>
 <li>Zhou et al., <a href="https://arxiv.org/abs/2411.04983">DINO-WM</a> (2024). Planning in pretrained visual features.</li>
+<li>Hafner, Yan &amp; Lillicrap, <a href="https://arxiv.org/abs/2509.24527">Training Agents Inside of Scalable World Models</a> (Dreamer 4, 2025). Offline imagination training with a transformer world model.</li>
+<li>Ye et al., <a href="https://arxiv.org/abs/2602.15922">World Action Models are Zero-shot Policies</a> (DreamZero, 2026) and Cen et al., <a href="https://arxiv.org/abs/2506.21539">WorldVLA</a> (2025). Joint video-and-action models.</li>
 <li>Rudin et al., <a href="https://arxiv.org/abs/2109.11978">Learning to walk in minutes using massively parallel deep RL</a> (2021). The strong model-free counterpoint.</li>
 <li>Ha &amp; Schmidhuber's and Hafner's code, and this repo: <code>world_model/</code> (RSSM, CEM planner, Dreamer-style actor-critic) and <code>sim/biped/</code> (the twin).</li>
 </ul>
