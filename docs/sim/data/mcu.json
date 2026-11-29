@@ -169,6 +169,38 @@
    "minutes": 84.2
   },
   {
+   "name": "ARS (linear)",
+   "family": "random search",
+   "year": 2018,
+   "sensor": "1 beam",
+   "status": "done",
+   "cost": {
+    "params": 104,
+    "flash_kb": 0.3,
+    "macs": 100,
+    "esp32s3_us": 1.0
+   },
+   "score_fp32": 54,
+   "score_int8": 58,
+   "fp32": {
+    "edge": "0/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 0/20 big ones",
+    "rough": "-0.2 cm/s, 8.7 cm drift per 30 cm, 2/20 tip-overs",
+    "study": "15/20 runs safe, 81 cm2 covered",
+    "bed": "19/20 runs safe, 407 cm2 covered",
+    "room": "1.2 cm/s, 6.4 cm drift per 30 cm, 5/20 tip-overs"
+   },
+   "int8": {
+    "edge": "0/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 0/20 big ones",
+    "rough": "0.1 cm/s, 11.1 cm drift per 30 cm, 4/20 tip-overs",
+    "study": "14/20 runs safe, 81 cm2 covered",
+    "bed": "19/20 runs safe, 405 cm2 covered",
+    "room": "0.9 cm/s, 6.9 cm drift per 30 cm, 0/20 tip-overs"
+   },
+   "minutes": 166.9
+  },
+  {
    "name": "Tuned gait + reflexes (no network)",
    "family": "reference",
    "year": 2026,
@@ -265,13 +297,6 @@
    "family": "random search",
    "year": 2018,
    "sensor": "8x8 ToF",
-   "status": "training on Kaggle"
-  },
-  {
-   "name": "ARS (linear)",
-   "family": "random search",
-   "year": 2018,
-   "sensor": "1 beam",
    "status": "training on Kaggle"
   },
   {
