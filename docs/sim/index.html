@@ -35,6 +35,7 @@ button{font:500 12px var(--mono);letter-spacing:.04em;color:var(--ink);backgroun
 button:hover{border-color:var(--accent);color:var(--accent)}
 button[aria-pressed="true"]{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
 button:disabled{opacity:.45;cursor:default}
+select{font:500 12px var(--mono);color:var(--ink);background:var(--sheet);border:1px solid var(--ink-2);padding:6px 8px;max-width:340px}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .chips .lbl{font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);margin-right:4px}
@@ -146,6 +147,38 @@ ul.tight{margin:6px 0 0;padding-left:18px} ul.tight li{margin:3px 0}
       </div>
     </div>
     <aside class="panel" id="panel"></aside>
+  </section>
+
+  <section class="card" id="liveCard">
+    <div class="sechead">
+      <div><div class="eyebrow">Live · MuJoCo in your browser</div><h2>Drive the twin yourself</h2>
+        <p>This runs the real simulation on your machine: MuJoCo 4.0.1 compiled to WebAssembly, the same robot model, the same gait engine and reflexes as the firmware, the same SG90 servo model, and the same small actors that go on the ESP32. Walk it, steer it, push it, turn the edge reflex off and watch it fall. The first start downloads the physics engine (about 11 MB, cached after that).</p></div>
+    </div>
+    <div class="chips" style="margin-bottom:10px">
+      <span class="lbl">World</span><select id="liveWorld"></select>
+      <span class="lbl" style="margin-left:10px">Brain</span><select id="liveBrain"><option value="cpg">Tuned gait + reflexes (firmware only)</option></select>
+      <button id="liveStart" class="go">▶ Start live simulation</button>
+      <span class="status" id="liveStatus"></span>
+    </div>
+    <div class="focus">
+      <div class="vp" id="liveVp" style="min-height:460px">
+        <canvas id="liveCanvas" style="position:absolute;inset:0;width:100%;height:100%;display:block"></canvas>
+        <div class="toolbar">
+          <button id="lvWalk">Walk</button><button id="lvStop">Stop</button><button id="lvLeft">◀ Left</button><button id="lvRight">Right ▶</button>
+          <button id="lvMic" title="Say walk, stop, left or right (Chrome)">🎤 Say it</button>
+          <button id="lvPush">Push sideways</button><button id="lvReset">Reset</button>
+          <button id="lvReflex" aria-pressed="true">Edge reflex</button><button id="lvSpeed">1×</button>
+        </div>
+      </div>
+      <aside class="panel"><div class="eyebrow">Live state</div><dl class="hud" id="liveHud"><dt>Status</dt><dd>not started</dd></dl>
+        <div class="note" id="liveNote">Every brain here is an actor small enough for the ESP32 (int8, a few KB). Trained brains appear in the list as their Kaggle runs finish.</div></aside>
+    </div>
+  </section>
+
+  <section class="card" id="mcuCard">
+    <div class="sechead"><div><div class="eyebrow">On the robot · ESP32</div><h2>Which brain fits on the chip, and works</h2>
+      <p>Every method below has to produce the same thing: a small int8 network that runs on the robot's ESP32 with no laptop. They are scored on the same seeds in six scenarios, in full precision and after int8 quantization, with the chip cost of each.</p></div></div>
+    <div class="tablewrap"><table id="mcuTable"></table></div>
   </section>
 
   <section class="card">
@@ -668,8 +701,189 @@ function tick(now){
     if (!tick.n || ++tick.n % 6 === 0) updateHUD(tr); tick.n = tick.n || 1;
     updateTags();
   } else if (!d.ready){ fR.clear(); }
+  liveFrame(dt);
   requestAnimationFrame(tick);
 }
+
+/* ================= live simulation: MuJoCo WebAssembly + the firmware gait/reflexes + on-chip actors ================= */
+const LV = {mj:null, m:null, d:null, meta:null, cfg:null, dream:null, running:false, speed:1, reflex:true,
+            cmd:[0, 0], walking:false, acc:0, tick:0, push:0, a:[0,0,0,0], prev:[0,0,0,0], brain:null, q:[0,0,0,0]};
+const LIVE_WORLDS = [['desk','Plain desk (edge stop)'],['study_table','Study table'],['bed','Bed (soft)'],['steps','Step bench'],['rough','Rough desk'],['room','Room floor']];
+LIVE_WORLDS.forEach(([k, t]) => { const o = document.createElement('option'); o.value = k; o.textContent = t; $('#liveWorld').appendChild(o); });
+
+class LiveGait {                      // port of sim/biped/gait.py (identical maths; the firmware's gait.h is the same)
+  constructor(p){ this.p = Object.assign({}, p); this.tof_desk = 0.0933; this.reset(); }
+  reset(){ Object.assign(this, {phase:0, act:0, v:0, w:0, limp:false, upright_t:0, edge:false, clear_t:0, edge_events:0}); }
+  step(dt, v, w, roll, pitch, tof){
+    const p = this.p; v = Math.max(-1, Math.min(1, v)); w = Math.max(-1, Math.min(1, w));
+    const tilt = Math.max(Math.abs(roll), Math.abs(pitch));
+    if (tilt > p.fall_rad){ this.limp = true; this.upright_t = 0; }
+    else if (this.limp){ this.upright_t += dt; if (tilt < 0.15 && this.upright_t > 1.0 - 1e-4){ this.limp = false; this.act = 0; } }
+    if (this.limp) return null;
+    const drop = tof !== null && tof > this.tof_desk + p.tof_jump;
+    if (drop && !this.edge){ this.edge_events++; this.edge = true; this.clear_t = 0; }
+    else if (this.edge){ this.clear_t = (!drop && v <= 0 && (w !== 0 || v < 0)) ? this.clear_t + dt : 0; if (this.clear_t > p.edge_clear_s - 1e-4) this.edge = false; }
+    if (this.edge && v > 0){ v = 0; this.v = Math.min(this.v, 0); }
+    const target = Math.min(1, Math.abs(v) + Math.abs(w));
+    const k = Math.min(1, dt / ((this.edge && target < 0.01) ? p.freeze : p.ramp));
+    this.act += (target - this.act) * k;
+    if (target > 0.01){ const n = Math.max(1, Math.abs(v) + Math.abs(w)); this.v += (v / n - this.v) * k; this.w += (w / n - this.w) * k; }
+    if (this.act > 0.005) this.phase = (this.phase + 2 * Math.PI * dt / p.period) % (2 * Math.PI);
+    const a = this.act, sh = Math.sin(this.phase), sa = Math.sin(this.phase + p.ankle_phase);
+    return [p.hip_sign[0] * p.hip_amp * (this.v + this.w) * a * sh + p.hip_off[0], p.hip_sign[1] * p.hip_amp * (this.v - this.w) * a * sh + p.hip_off[1],
+            p.ankle_sign[0] * p.ankle_amp * a * sa + p.ankle_off[0], p.ankle_sign[1] * p.ankle_amp * a * sa + p.ankle_off[1]];
+  }
+}
+class LiveServo {                     // port of sim/biped/servo.py (nominal SG90: slew, deadband, backlash)
+  constructor(c){ this.speed = c.speed; this.db = c.deadband; this.bl = c.backlash; this.cmd = [0,0,0,0]; this.slew = [0,0,0,0]; this.out = [0,0,0,0]; }
+  apply(t, dt){ const st = this.speed * dt;
+    for (let i = 0; i < 4; i++){ if (Math.abs(t[i] - this.cmd[i]) > this.db) this.cmd[i] = t[i];
+      const d = this.cmd[i] - this.slew[i]; this.slew[i] += Math.max(-st, Math.min(st, d));
+      const b = this.bl / 2; this.out[i] = Math.min(Math.max(this.out[i], this.slew[i] - b), this.slew[i] + b); }
+    return this.out.slice(); }
+}
+const ACT_FN = {elu:x => x > 0 ? x : Math.exp(x) - 1, tanh:Math.tanh, relu:x => Math.max(0, x), none:x => x};
+function liveForward(br, obs){       // the on-chip MLP in fp32 (int8 scores match fp32 within noise in the benchmark)
+  let x = obs.map((v, i) => (v - br.mean[i]) / br.std[i]);
+  br.layers.forEach(L => {
+    const y = L.b.map((b, o) => { let s = b; const W = L.W[o]; for (let i = 0; i < x.length; i++) s += W[i] * x[i]; return s; });
+    if (L.act === 'simnorm8'){ for (let g = 0; g < y.length; g += 8){ const m = Math.max(...y.slice(g, g + 8)); let s = 0; for (let i = 0; i < 8; i++){ y[g+i] = Math.exp(y[g+i] - m); s += y[g+i]; } for (let i = 0; i < 8; i++) y[g+i] /= s; } x = y; }
+    else x = y.map(ACT_FN[L.act]);
+  });
+  return x;
+}
+function liveRPY(){ const q = LV.d.qpos; const w = q[3], x = q[4], y = q[5], z = q[6];
+  return [Math.atan2(2*(w*x + y*z), 1 - 2*(x*x + y*y)), Math.asin(Math.max(-1, Math.min(1, 2*(w*y - z*x)))), Math.atan2(2*(w*z + x*y), 1 - 2*(y*y + z*z))]; }
+function liveSense(){
+  const sd = LV.d.sensordata, A = LV.meta.adr; const [r, p, yaw] = liveRPY();
+  let tof = sd[A.tof]; if (tof < 0 || tof > 1.2) tof = 2.0;
+  const grid = A.grid.map(i => { const g = sd[i]; return (g < 0 || g > 1.2) ? 2.0 : g; });
+  return {roll:r, pitch:p, yaw, gyro:[sd[A.gyro], sd[A.gyro+1], sd[A.gyro+2]], tof, grid};
+}
+function liveObs(s){                  // same order as BipedEnv._obs, obs_mode="mcu" (and the firmware's buildObs)
+  const g = LV.gait, o = [s.roll, s.pitch, s.gyro[0]/5, s.gyro[1]/5, s.gyro[2]/5, Math.min(s.tof, 0.5)/0.5, g.edge ? 1 : 0,
+    Math.sin(g.phase), Math.cos(g.phase), g.act, ...LV.q.map(v => v / 0.7), Math.max(-1, Math.min(1, s.roll * 5))];
+  for (let t = 0; t < 5; t++) o.push(t === LV.meta.task_ix ? 1 : 0);
+  const h = Math.atan2(Math.sin(s.yaw - LV.meta.yaw0), Math.cos(s.yaw - LV.meta.yaw0)); o.push(h / Math.PI, ...LV.prev);
+  if (LV.brain && LV.brain.sensor === 'grid'){ const G0 = LV.meta.grid0;
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++){ let m = 1e9;
+      for (let dr = 0; dr < 2; dr++) for (let dc = 0; dc < 2; dc++){ const i = (2*r + dr) * 8 + 2*c + dc; m = Math.min(m, Math.max(-1, Math.min(3, (s.grid[i] - G0[i]) / 0.1))); }
+      o.push(m); } }
+  return o;
+}
+function liveGaitTick(){
+  const s = liveSense(), base = LV.cfg.gait, R = LV.cfg.residual;
+  let v = LV.walking ? LV.cmd[0] : 0, w = LV.walking ? LV.cmd[1] : 0;
+  if (LV.brain && LV.walking && LV.cmd[0] > 0){
+    if (LV.tick % 5 === 0){ LV.a = liveForward(LV.brain, liveObs(s)).map(x => Math.max(-1, Math.min(1, x))); LV.prev = LV.a.slice(); }
+    v = LV.cmd[0] * Math.max(0, Math.min(1, 1 + LV.a[0])); w = R.turn * LV.a[1];
+    LV.gait.p.ankle_amp = base.ankle_amp * (1 + R.ankle * LV.a[2]); LV.gait.p.period = base.period * (1 + R.period * LV.a[3]);
+  } else { LV.gait.p.ankle_amp = base.ankle_amp; LV.gait.p.period = base.period; }
+  const q = LV.gait.step(0.02, v, w, s.roll, s.pitch, LV.reflex ? s.tof : null);
+  const d = LV.d, ctrl = d.ctrl, J = LV.meta.adr.joint_qpos, T = LV.meta.adr.torso;
+  let target = null;
+  if (q){ LV.q = q; target = LV.servo.apply(q, 0.02); }
+  for (let k = 0; k < LV.meta.substeps; k++){
+    if (target) for (let i = 0; i < 4; i++) ctrl[i] = target[i]; else for (let i = 0; i < 4; i++) ctrl[i] = d.qpos[J[i]];   // limp
+    const xf = d.xfrc_applied;
+    if (LV.push > 0){ const c = Math.cos(s.yaw), sn = Math.sin(s.yaw); xf[T*6] = -sn * 0.35; xf[T*6+1] = c * 0.35; LV.push -= 0.001; }
+    else { xf[T*6] = 0; xf[T*6+1] = 0; }
+    LV.mj.mj_step(LV.m, d);
+  }
+  LV.tick++; LV.last = s;
+}
+function livePose(){
+  const d = LV.d, B = LV.meta.adr.bodies, xp = d.xpos, xq = d.xquat;
+  ['torso','strut_L','foot_L','strut_R','foot_R'].forEach(b => { const g = LV.dream.bodies[b]; if (!g) return; const i = B[b];
+    g.visible = true; g.position.set(xp[3*i], xp[3*i+1], xp[3*i+2]); g.quaternion.set(xq[4*i+1], xq[4*i+2], xq[4*i+3], xq[4*i]); });
+  if (LV.dream.rayGeo){ const L = Math.min(LV.last ? LV.last.tof : 0.1, 1.2), p = LV.dream.rayGeo.attributes.position;
+    const e = LV.dream.tofOrigin.clone().add(LV.dream.tofDir.clone().multiplyScalar(L)); p.setXYZ(1, e.x, e.y, e.z); p.needsUpdate = true; }
+}
+async function liveStart(){
+  const st = $('#liveStatus');
+  try {
+    if (!LV.mj){ st.textContent = 'downloading the physics engine (≈11 MB, once)…';
+      const mod = await import('https://cdn.jsdelivr.net/npm/@mujoco/mujoco@4.0.1/mujoco.js'); LV.mj = await mod.default();
+      LV.cfg = await (await fetch('live/brains.json')).json();
+      LV.cfg.brains.sort((a, b) => (b.score_int8 || -1e9) - (a.score_int8 || -1e9)).forEach(b => { const o = document.createElement('option'); o.value = b.id;
+        o.textContent = `${b.family} · ${b.sensor === 'grid' ? '8×8 ToF' : '1 beam'} · ${b.year}`; $('#liveBrain').appendChild(o); });
+      $('#liveNote').textContent = LV.cfg.brains.length ? `${LV.cfg.brains.length} trained on-chip brains loaded. Each is a ${'64×64'} int8-sized actor running here in fp32.` : 'No trained brains yet: the Kaggle runs are still going. The firmware gait + reflexes runs now; trained brains appear here when their results are pushed.';
+    }
+    const world = $('#liveWorld').value; st.textContent = `loading ${world}…`;
+    const [xml, meta, geom] = await Promise.all([fetch(`live/${world}.xml`).then(r => r.text()), fetch(`live/${world}.json`).then(r => r.json()), fetch(`live/${world}_geom.json`).then(r => r.json())]);
+    if (LV.d){ LV.d.delete(); LV.m.delete(); }
+    LV.m = LV.mj.MjModel.from_xml_string(xml); LV.d = new LV.mj.MjData(LV.m); LV.meta = meta;
+    liveReset();
+    LV.dream = new Dream(); LV.dream.buildWorld(geom, false); LV.dream.ready = true;
+    LV.running = true; st.textContent = `${meta.title} · running in your browser`; $('#liveStart').textContent = '↻ Reload world';
+    liveCam.userData.init = false;
+  } catch (e){ st.textContent = 'could not start: ' + e; console.error(e); }
+}
+function liveReset(){
+  const d = LV.d, M = LV.meta; d.qpos.set(M.qpos); d.qvel.set(M.qvel); for (let i = 0; i < d.ctrl.length; i++) d.ctrl[i] = 0;
+  LV.mj.mj_forward(LV.m, d);
+  LV.gait = new LiveGait(LV.cfg.gait); LV.gait.tof_desk = M.tof_desk; LV.servo = new LiveServo(LV.cfg.servo);
+  LV.walking = false; LV.cmd = [0, 0]; LV.tick = 0; LV.acc = 0; LV.a = [0,0,0,0]; LV.prev = [0,0,0,0]; LV.q = [0,0,0,0]; LV.push = 0;
+  const id = $('#liveBrain').value; LV.brain = id === 'cpg' ? null : (LV.cfg.brains.find(b => b.id === id) || null);
+}
+const liveCanvas = $('#liveCanvas'), liveVp = $('#liveVp');
+const lvR = new THREE.WebGLRenderer({canvas:liveCanvas, antialias:true}); lvR.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const liveCam = new THREE.PerspectiveCamera(38, 1, 0.005, 30);
+function liveFrame(dt){
+  if (!LV.running) return;
+  const r = liveVp.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
+  LV.acc += dt * LV.speed; let n = 0;
+  while (LV.acc >= 0.02 && n < 8){ liveGaitTick(); LV.acc -= 0.02; n++; }
+  if (n === 8) LV.acc = 0;
+  livePose();
+  sizeRenderer(lvR, liveVp); lvR.setClearColor(new THREE.Color(css('--sheet')), 1);
+  liveCam.aspect = liveVp.clientWidth / liveVp.clientHeight; liveCam.updateProjectionMatrix(); chaseCam(liveCam, LV.dream, 0.32);
+  if (LV.dream.ray) LV.dream.ray.visible = true;
+  lvR.render(LV.dream.scene, liveCam);
+  if (LV.tick % 10 === 0 && LV.last){ const s = LV.last, g = LV.gait, z = LV.d.qpos[2];
+    const fell = z < LV.meta.z0 - 0.1, tipped = g.limp;
+    $('#liveHud').innerHTML = `<dt>Status</dt><dd>${fell ? '<b style="color:var(--warn)">FELL OFF</b>' : tipped ? '<b style="color:var(--warn)">TIPPED (limp)</b>' : LV.walking ? 'walking' : 'standing'}</dd>
+      <dt>Brain</dt><dd>${LV.brain ? LV.brain.family + ' · ' + LV.brain.sensor : 'gait + reflexes'}</dd>
+      <dt>Distance</dt><dd>${s.tof > 1.1 ? 'out of range (drop!)' : (s.tof*100).toFixed(1) + ' cm'} (desk ${(g.tof_desk*100).toFixed(1)})</dd>
+      <dt>Edge reflex</dt><dd>${!LV.reflex ? 'OFF' : g.edge ? '<b style="color:var(--tof)">FIRED · warning</b>' : 'clear'}</dd>
+      <dt>Roll / pitch</dt><dd>${(s.roll*57.3).toFixed(1)}° / ${(s.pitch*57.3).toFixed(1)}°</dd>
+      <dt>Gait</dt><dd>activity ${g.act.toFixed(2)} · period ${LV.gait.p.period.toFixed(2)} s</dd>
+      ${LV.brain ? `<dt>Actor out</dt><dd>${LV.a.map(x => x.toFixed(2)).join(' ')}</dd>` : ''}
+      <dt>Sim time</dt><dd>${(LV.tick * 0.02).toFixed(1)} s</dd>`; }
+}
+window.__gmLive = {LV, tick: liveGaitTick, start: liveStart, reset: liveReset};   // debugging / parity checks
+$('#liveStart').addEventListener('click', liveStart);
+$('#liveWorld').addEventListener('change', () => { if (LV.mj) liveStart(); });
+$('#liveBrain').addEventListener('change', () => { if (LV.d){ const id = $('#liveBrain').value; LV.brain = id === 'cpg' ? null : LV.cfg.brains.find(b => b.id === id); LV.a = [0,0,0,0]; LV.prev = [0,0,0,0]; } });
+const lvCmd = (v, w, walking) => { LV.cmd = [v, w]; LV.walking = walking; };
+$('#lvWalk').addEventListener('click', () => lvCmd(1, 0, true));
+$('#lvStop').addEventListener('click', () => lvCmd(0, 0, false));
+$('#lvLeft').addEventListener('click', () => lvCmd(0, 0.8, true));
+$('#lvRight').addEventListener('click', () => lvCmd(0, -0.8, true));
+$('#lvPush').addEventListener('click', () => { LV.push = 0.12; });
+$('#lvReset').addEventListener('click', () => { if (LV.d) liveReset(); });
+$('#lvReflex').addEventListener('click', e => { LV.reflex = !LV.reflex; e.target.setAttribute('aria-pressed', LV.reflex); });
+$('#lvSpeed').addEventListener('click', e => { LV.speed = {1:2, 2:4, 4:0.5, 0.5:1}[LV.speed]; e.target.textContent = LV.speed + '×'; });
+$('#lvMic').addEventListener('click', () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR){ $('#liveStatus').textContent = 'speech recognition needs Chrome or Edge'; return; }
+  const rec = new SR(); rec.lang = 'en-IN';
+  rec.onresult = e => { const t = e.results[0][0].transcript.toLowerCase(); $('#liveStatus').textContent = `heard: "${t}"`;
+    if (t.includes('stop')) lvCmd(0, 0, false); else if (t.includes('left')) lvCmd(0, 0.8, true); else if (t.includes('right')) lvCmd(0, -0.8, true);
+    else if (t.includes('walk') || t.includes('go')) lvCmd(1, 0, true); };
+  rec.start(); $('#liveStatus').textContent = 'listening…';
+});
+
+/* ---------------- on-robot leaderboard ---------------- */
+function buildMcu(M){
+  const t = $('#mcuTable'); if (!M || !M.methods){ t.innerHTML = '<tr><td class="pending">No on-robot results yet.</td></tr>'; return; }
+  const sids = M.scenarios;
+  t.innerHTML = `<thead><tr><th>Method</th><th>Family · year</th><th>Sensor</th><th>On the chip</th><th>Score int8 (fp32)</th>${sids.map(s => `<th>${s}</th>`).join('')}</tr></thead><tbody>` +
+    M.methods.map(m => m.status !== 'done' ? `<tr><td><b>${m.name}</b></td><td>${m.family} · ${m.year}</td><td>${m.sensor}</td><td colspan="${2 + sids.length}" class="pending">${m.status}</td></tr>` :
+      `<tr><td><b>${m.name}</b></td><td>${m.family} · ${m.year}</td><td>${m.sensor}</td><td class="num">${m.cost ? `${m.cost.flash_kb} KB · ${m.cost.esp32s3_us} µs` : '—'}</td>
+       <td class="num"><span class="big">${m.score_int8}</span> <span class="sub">(${m.score_fp32})</span></td>${sids.map(s => `<td><div class="sub">${(m.int8 || {})[s] || '—'}</div></td>`).join('')}</tr>`).join('') + '</tbody>';
+}
+fetch(DATA + 'mcu.json').then(r => r.ok ? r.json() : null).then(buildMcu).catch(() => buildMcu(null));
 
 /* ---------------- boot ---------------- */
 fetchJSON('results.json').then(r => {

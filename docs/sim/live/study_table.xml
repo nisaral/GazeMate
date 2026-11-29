@@ -1,0 +1,245 @@
+<mujoco model="gazemate_biped">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.001" integrator="implicitfast" cone="elliptic" impratio="10"/>
+  <default>
+    <geom contype="1" conaffinity="0" condim="3" solref="0.004 1" solimp="0.95 0.99 0.001"/>
+    <default class="robot"><geom group="1"/></default>
+  </default>
+  <visual><global offwidth="640" offheight="480"/><quality shadowsize="2048"/></visual>
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1=".93 .91 .87" rgb2=".55 .58 .62" width="256" height="256"/>
+    <texture name="grid" type="2d" builtin="checker" rgb1=".86 .88 .9" rgb2=".78 .8 .83" width="256" height="256"/>
+    <material name="floor" texture="grid" texrepeat="8 8"/>
+    <texture name="wood" type="2d" builtin="flat" rgb1=".79 .65 .49" width="64" height="64" random="0.08" mark="random" markrgb=".7 .56 .4"/>
+    <material name="wood" texture="wood" texrepeat="6 4"/>
+    
+  </asset>
+  <worldbody>
+    <light pos="0.4 -0.6 2.2" dir="-0.2 0.3 -1" diffuse=".8 .8 .8"/>
+    <light pos="-0.6 0.4 1.8" dir="0.3 -0.2 -1" diffuse=".35 .35 .35"/>
+    <geom name="floor" type="plane" size="4 4 0.1" material="floor" contype="0" conaffinity="1" friction="0.6 0.006 0.0001"/>
+        <geom name="desk" type="box" size="0.6 0.3 0.0125" pos="0 0 0.7375" rgba="0.79 0.65 0.49 1" friction="0.65 0.006 0.0001" contype="0" conaffinity="1"/>
+    <geom name="desk_leg0" type="box" size="0.022 0.022 0.3625" pos="0.55 0.25 0.3625" rgba="0.42 0.33 0.25 1" friction="0.5 0.006 0.0001" contype="0" conaffinity="0"/>
+    <geom name="desk_leg1" type="box" size="0.022 0.022 0.3625" pos="-0.55 0.25 0.3625" rgba="0.42 0.33 0.25 1" friction="0.5 0.006 0.0001" contype="0" conaffinity="0"/>
+    <geom name="desk_leg2" type="box" size="0.022 0.022 0.3625" pos="0.55 -0.25 0.3625" rgba="0.42 0.33 0.25 1" friction="0.5 0.006 0.0001" contype="0" conaffinity="0"/>
+    <geom name="desk_leg3" type="box" size="0.022 0.022 0.3625" pos="-0.55 -0.25 0.3625" rgba="0.42 0.33 0.25 1" friction="0.5 0.006 0.0001" contype="0" conaffinity="0"/>
+    <geom name="wall" type="box" size="0.9 0.01 0.5" pos="0 0.312 1.05" rgba="0.9 0.89 0.86 1" friction="0.5 0.006 0.0001" contype="0" conaffinity="1"/>
+    <geom name="laptop" type="box" size="0.16 0.11 0.009" pos="-0.294996 0.157944 0.759" euler="0 0 0.0551371" rgba="0.62 0.64 0.68 1" friction="0.4 0.006 0.0001" contype="0" conaffinity="1"/>
+    <geom name="lamp_base" type="cylinder" size="0.07 0.01" pos="0.389008 0.18 0.76" rgba="0.08 0.08 0.09 1" friction="0.5 0.006 0.0001" contype="0" conaffinity="1"/>
+    <geom name="lamp_pole" type="cylinder" size="0.008 0.2" pos="0.4 0.18 0.97" rgba="0.08 0.08 0.09 1" friction="0.5 0.006 0.0001" contype="0" conaffinity="0"/>
+    <geom name="pen_holder" type="cylinder" size="0.035 0.05" pos="0.172007 0.2 0.8" rgba="0.15 0.35 0.75 1" friction="0.6 0.006 0.0001" contype="0" conaffinity="1"/>
+    <geom name="book" type="box" size="0.12 0.085 0.011" pos="0.302413 -0.0796841 0.761" euler="0 0 0.0963685" rgba="0.93 0.92 0.86 1" friction="0.55 0.006 0.0001" contype="0" conaffinity="1"/>
+    <geom name="notebook" type="box" size="0.105 0.075 0.003" pos="-0.0381172 -0.121283 0.753" euler="0 0 -0.118181" rgba="0.93 0.92 0.86 1" friction="0.55 0.006 0.0001" contype="0" conaffinity="1"/>
+    <geom name="phone" type="box" size="0.075 0.035 0.004" pos="-0.428863 -0.159805 0.754" euler="0 0 -0.043939" rgba="0.08 0.08 0.09 1" friction="0.5 0.006 0.0001" contype="0" conaffinity="1"/>
+    <geom name="mousepad" type="box" size="0.12 0.1 0.0015" pos="-0.249818 0.0521399 0.7515" rgba="0.2 0.22 0.26 1" friction="0.9 0.006 0.0001" solref="0.008 1" contype="0" conaffinity="1"/>
+    <geom name="mug" type="cylinder" size="0.04 0.0475" pos="0.44595 -0.0414676 0.7975" rgba="0.8 0.12 0.1 1" friction="0.6 0.006 0.0001" contype="0" conaffinity="1"/>
+    <geom name="cable0" type="capsule" fromto="-0.55 -0.286343 0.7525 -0.5 -0.27766 0.7525" size="0.0025" rgba="0.95 0.95 0.95 1" friction="0.7 0.006 0.0001" contype="0" conaffinity="1"/>
+    <geom name="cable1" type="capsule" fromto="-0.5 -0.27766 0.7525 -0.45 -0.264886 0.7525" size="0.0025" rgba="0.95 0.95 0.95 1" friction="0.7 0.006 0.0001" contype="0" conaffinity="1"/>
+    <geom name="cable2" type="capsule" fromto="-0.45 -0.264886 0.7525 -0.4 -0.262958 0.7525" size="0.0025" rgba="0.95 0.95 0.95 1" friction="0.7 0.006 0.0001" contype="0" conaffinity="1"/>
+    <geom name="cable3" type="capsule" fromto="-0.4 -0.262958 0.7525 -0.35 -0.266133 0.7525" size="0.0025" rgba="0.95 0.95 0.95 1" friction="0.7 0.006 0.0001" contype="0" conaffinity="1"/>
+    <geom name="cable4" type="capsule" fromto="-0.35 -0.266133 0.7525 -0.3 -0.257851 0.7525" size="0.0025" rgba="0.95 0.95 0.95 1" friction="0.7 0.006 0.0001" contype="0" conaffinity="1"/>
+    <geom name="cable5" type="capsule" fromto="-0.3 -0.257851 0.7525 -0.25 -0.256833 0.7525" size="0.0025" rgba="0.95 0.95 0.95 1" friction="0.7 0.006 0.0001" contype="0" conaffinity="1"/>
+    <geom name="cable6" type="capsule" fromto="-0.25 -0.256833 0.7525 -0.2 -0.239815 0.7525" size="0.0025" rgba="0.95 0.95 0.95 1" friction="0.7 0.006 0.0001" contype="0" conaffinity="1"/>
+    <geom name="cable7" type="capsule" fromto="-0.2 -0.239815 0.7525 -0.15 -0.230955 0.7525" size="0.0025" rgba="0.95 0.95 0.95 1" friction="0.7 0.006 0.0001" contype="0" conaffinity="1"/>
+    <geom name="cable8" type="capsule" fromto="-0.15 -0.230955 0.7525 -0.1 -0.17396 0.7525" size="0.0025" rgba="0.95 0.95 0.95 1" friction="0.7 0.006 0.0001" contype="0" conaffinity="1"/>
+    <geom name="cable9" type="capsule" fromto="-0.1 -0.17396 0.7525 -0.05 -0.187079 0.7525" size="0.0025" rgba="0.95 0.95 0.95 1" friction="0.7 0.006 0.0001" contype="0" conaffinity="1"/>
+    <geom name="cable10" type="capsule" fromto="-0.05 -0.187079 0.7525 0 -0.183588 0.7525" size="0.0025" rgba="0.95 0.95 0.95 1" friction="0.7 0.006 0.0001" contype="0" conaffinity="1"/>
+    <geom name="cable11" type="capsule" fromto="0 -0.183588 0.7525 0.05 -0.170373 0.7525" size="0.0025" rgba="0.95 0.95 0.95 1" friction="0.7 0.006 0.0001" contype="0" conaffinity="1"/>
+    <geom name="cable12" type="capsule" fromto="0.05 -0.170373 0.7525 0.1 -0.180239 0.7525" size="0.0025" rgba="0.95 0.95 0.95 1" friction="0.7 0.006 0.0001" contype="0" conaffinity="1"/>
+    <camera name="overhead" pos="0 0 1.650" xyaxes="1 0 0 0 1 0" fovy="45"/>
+
+    <body name="torso" pos="0 0 0.75" childclass="robot">
+      <freejoint name="root"/>
+      <geom name="hipbox" type="box" size="0.038 0.027 0.017" pos="0 0 0.075" mass="0.03690" rgba=".91 .89 .82 1"/>
+      <geom name="deck" type="box" size="0.0125 0.031 0.004" pos="-0.0135 0 0.094" mass="0.01804" rgba=".12 .31 .66 1"/>
+      <geom name="tail" type="box" size="0.005 0.023 0.017" pos="-0.032 0 0.074" mass="0.02706" rgba=".95 .95 .93 1"/>
+      <geom name="head" type="box" size="0.012 0.018 0.023" pos="0.016 0 0.118" mass="0.03200" rgba=".11 .16 .14 1"/>
+      <geom name="tof_board" type="box" size="0.009 0.0065 0.00075" pos="0.029 0 0.066" euler="0 -0.7854 0" mass="0.0005" rgba=".35 .25 .63 1" contype="0"/>
+      <site name="imu" pos="0.0155 0.0275 0.0905" size="0.003"/>
+      <site name="tof" pos="0.030 0 0.066" zaxis="0.707107 0 -0.707107" size="0.002"/>
+      <site name="tg00" pos="0.031 0 0.068" zaxis="0.851146 -0.304545 -0.427555" size="0.001"/>
+      <site name="tg01" pos="0.031 0 0.068" zaxis="0.876898 -0.219651 -0.427555" size="0.001"/>
+      <site name="tg02" pos="0.031 0 0.068" zaxis="0.894205 -0.132643 -0.427555" size="0.001"/>
+      <site name="tg03" pos="0.031 0 0.068" zaxis="0.9029 -0.0443567 -0.427555" size="0.001"/>
+      <site name="tg04" pos="0.031 0 0.068" zaxis="0.9029 0.0443567 -0.427555" size="0.001"/>
+      <site name="tg05" pos="0.031 0 0.068" zaxis="0.894205 0.132643 -0.427555" size="0.001"/>
+      <site name="tg06" pos="0.031 0 0.068" zaxis="0.876898 0.219651 -0.427555" size="0.001"/>
+      <site name="tg07" pos="0.031 0 0.068" zaxis="0.851146 0.304545 -0.427555" size="0.001"/>
+      <site name="tg10" pos="0.031 0 0.068" zaxis="0.807589 -0.28896 -0.514103" size="0.001"/>
+      <site name="tg11" pos="0.031 0 0.068" zaxis="0.832024 -0.208411 -0.514103" size="0.001"/>
+      <site name="tg12" pos="0.031 0 0.068" zaxis="0.848445 -0.125855 -0.514103" size="0.001"/>
+      <site name="tg13" pos="0.031 0 0.068" zaxis="0.856695 -0.0420867 -0.514103" size="0.001"/>
+      <site name="tg14" pos="0.031 0 0.068" zaxis="0.856695 0.0420867 -0.514103" size="0.001"/>
+      <site name="tg15" pos="0.031 0 0.068" zaxis="0.848445 0.125855 -0.514103" size="0.001"/>
+      <site name="tg16" pos="0.031 0 0.068" zaxis="0.832024 0.208411 -0.514103" size="0.001"/>
+      <site name="tg17" pos="0.031 0 0.068" zaxis="0.807589 0.28896 -0.514103" size="0.001"/>
+      <site name="tg20" pos="0.031 0 0.068" zaxis="0.756255 -0.270592 -0.595699" size="0.001"/>
+      <site name="tg21" pos="0.031 0 0.068" zaxis="0.779136 -0.195164 -0.595699" size="0.001"/>
+      <site name="tg22" pos="0.031 0 0.068" zaxis="0.794514 -0.117855 -0.595699" size="0.001"/>
+      <site name="tg23" pos="0.031 0 0.068" zaxis="0.80224 -0.0394115 -0.595699" size="0.001"/>
+      <site name="tg24" pos="0.031 0 0.068" zaxis="0.80224 0.0394115 -0.595699" size="0.001"/>
+      <site name="tg25" pos="0.031 0 0.068" zaxis="0.794514 0.117855 -0.595699" size="0.001"/>
+      <site name="tg26" pos="0.031 0 0.068" zaxis="0.779136 0.195164 -0.595699" size="0.001"/>
+      <site name="tg27" pos="0.031 0 0.068" zaxis="0.756255 0.270592 -0.595699" size="0.001"/>
+      <site name="tg30" pos="0.031 0 0.068" zaxis="0.697638 -0.249619 -0.671559" size="0.001"/>
+      <site name="tg31" pos="0.031 0 0.068" zaxis="0.718746 -0.180036 -0.671559" size="0.001"/>
+      <site name="tg32" pos="0.031 0 0.068" zaxis="0.732931 -0.10872 -0.671559" size="0.001"/>
+      <site name="tg33" pos="0.031 0 0.068" zaxis="0.740059 -0.0363567 -0.671559" size="0.001"/>
+      <site name="tg34" pos="0.031 0 0.068" zaxis="0.740059 0.0363567 -0.671559" size="0.001"/>
+      <site name="tg35" pos="0.031 0 0.068" zaxis="0.732931 0.10872 -0.671559" size="0.001"/>
+      <site name="tg36" pos="0.031 0 0.068" zaxis="0.718746 0.180036 -0.671559" size="0.001"/>
+      <site name="tg37" pos="0.031 0 0.068" zaxis="0.697638 0.249619 -0.671559" size="0.001"/>
+      <site name="tg40" pos="0.031 0 0.068" zaxis="0.632302 -0.226241 -0.740951" size="0.001"/>
+      <site name="tg41" pos="0.031 0 0.068" zaxis="0.651433 -0.163176 -0.740951" size="0.001"/>
+      <site name="tg42" pos="0.031 0 0.068" zaxis="0.66429 -0.0985382 -0.740951" size="0.001"/>
+      <site name="tg43" pos="0.031 0 0.068" zaxis="0.67075 -0.0329518 -0.740951" size="0.001"/>
+      <site name="tg44" pos="0.031 0 0.068" zaxis="0.67075 0.0329518 -0.740951" size="0.001"/>
+      <site name="tg45" pos="0.031 0 0.068" zaxis="0.66429 0.0985382 -0.740951" size="0.001"/>
+      <site name="tg46" pos="0.031 0 0.068" zaxis="0.651433 0.163176 -0.740951" size="0.001"/>
+      <site name="tg47" pos="0.031 0 0.068" zaxis="0.632302 0.226241 -0.740951" size="0.001"/>
+      <site name="tg50" pos="0.031 0 0.068" zaxis="0.560877 -0.200685 -0.803208" size="0.001"/>
+      <site name="tg51" pos="0.031 0 0.068" zaxis="0.577847 -0.144743 -0.803208" size="0.001"/>
+      <site name="tg52" pos="0.031 0 0.068" zaxis="0.589252 -0.0874072 -0.803208" size="0.001"/>
+      <site name="tg53" pos="0.031 0 0.068" zaxis="0.594982 -0.0292296 -0.803208" size="0.001"/>
+      <site name="tg54" pos="0.031 0 0.068" zaxis="0.594982 0.0292296 -0.803208" size="0.001"/>
+      <site name="tg55" pos="0.031 0 0.068" zaxis="0.589252 0.0874072 -0.803208" size="0.001"/>
+      <site name="tg56" pos="0.031 0 0.068" zaxis="0.577847 0.144743 -0.803208" size="0.001"/>
+      <site name="tg57" pos="0.031 0 0.068" zaxis="0.560877 0.200685 -0.803208" size="0.001"/>
+      <site name="tg60" pos="0.031 0 0.068" zaxis="0.48405 -0.173196 -0.857729" size="0.001"/>
+      <site name="tg61" pos="0.031 0 0.068" zaxis="0.498696 -0.124917 -0.857729" size="0.001"/>
+      <site name="tg62" pos="0.031 0 0.068" zaxis="0.508538 -0.0754345 -0.857729" size="0.001"/>
+      <site name="tg63" pos="0.031 0 0.068" zaxis="0.513483 -0.0252258 -0.857729" size="0.001"/>
+      <site name="tg64" pos="0.031 0 0.068" zaxis="0.513483 0.0252258 -0.857729" size="0.001"/>
+      <site name="tg65" pos="0.031 0 0.068" zaxis="0.508538 0.0754345 -0.857729" size="0.001"/>
+      <site name="tg66" pos="0.031 0 0.068" zaxis="0.498696 0.124917 -0.857729" size="0.001"/>
+      <site name="tg67" pos="0.031 0 0.068" zaxis="0.48405 0.173196 -0.857729" size="0.001"/>
+      <site name="tg70" pos="0.031 0 0.068" zaxis="0.402562 -0.144039 -0.903989" size="0.001"/>
+      <site name="tg71" pos="0.031 0 0.068" zaxis="0.414742 -0.103887 -0.903989" size="0.001"/>
+      <site name="tg72" pos="0.031 0 0.068" zaxis="0.422927 -0.0627354 -0.903989" size="0.001"/>
+      <site name="tg73" pos="0.031 0 0.068" zaxis="0.42704 -0.0209791 -0.903989" size="0.001"/>
+      <site name="tg74" pos="0.031 0 0.068" zaxis="0.42704 0.0209791 -0.903989" size="0.001"/>
+      <site name="tg75" pos="0.031 0 0.068" zaxis="0.422927 0.0627354 -0.903989" size="0.001"/>
+      <site name="tg76" pos="0.031 0 0.068" zaxis="0.414742 0.103887 -0.903989" size="0.001"/>
+      <site name="tg77" pos="0.031 0 0.068" zaxis="0.402562 0.144039 -0.903989" size="0.001"/>
+      <camera name="eye" pos="0.047 0 0.126" xyaxes="0 -1 0 0.422618 0 0.906308" fovy="41.0"/>
+      <camera name="chase" pos="-0.32 -0.22 0.22" xyaxes="0.57 -0.82 0 0.34 0.24 0.91" mode="trackcom" fovy="40"/>
+      
+      <body name="strut_L" pos="0 0.026 0.0575">
+        <joint name="hip_L" type="hinge" axis="0 0 1" range="-0.9 0.9"
+               damping="0.014" armature="3e-05"/>
+        <geom name="horn_L" type="box" size="0.0025 0.008 0.001" pos="0.0045 0 0" mass="0.0005" rgba=".95 .95 .95 1"/>
+        <geom name="stick_L" type="box" size="0.00125 0.005 0.023" pos="0.0115 0 -0.02375"
+              mass="0.00250" rgba=".85 .72 .54 1"/>
+        <body name="foot_L" pos="0 0 -0.0475">
+          <joint name="ankle_L" type="hinge" axis="1 0 0" range="-0.7 0.7"
+                 damping="0.014" armature="3e-05"/>
+          <geom name="ankle_servo_L" type="box" size="0.01125 0.01135 0.0061" pos="-0.004 -0.0055 0"
+                mass="0.009" rgba=".17 .44 .84 1"/>
+          <geom name="sole_L" type="box" size="0.028 0.016 0.002" pos="0.002 0 -0.008"
+                mass="0.00600" condim="4" friction="0.1 0.001 0.0001" rgba=".85 .72 .54 1"/>
+          <site name="sole_L" pos="0.002 0 -0.01" size="0.002"/>
+        </body>
+      </body>
+      
+      <body name="strut_R" pos="0 -0.026 0.0575">
+        <joint name="hip_R" type="hinge" axis="0 0 1" range="-0.9 0.9"
+               damping="0.014" armature="3e-05"/>
+        <geom name="horn_R" type="box" size="0.0025 0.008 0.001" pos="0.0045 0 0" mass="0.0005" rgba=".95 .95 .95 1"/>
+        <geom name="stick_R" type="box" size="0.00125 0.005 0.023" pos="0.0115 0 -0.02375"
+              mass="0.00250" rgba=".85 .72 .54 1"/>
+        <body name="foot_R" pos="0 0 -0.0475">
+          <joint name="ankle_R" type="hinge" axis="1 0 0" range="-0.7 0.7"
+                 damping="0.014" armature="3e-05"/>
+          <geom name="ankle_servo_R" type="box" size="0.01125 0.01135 0.0061" pos="-0.004 0.0055 0"
+                mass="0.009" rgba=".17 .44 .84 1"/>
+          <geom name="sole_R" type="box" size="0.028 0.016 0.002" pos="0.002 0 -0.008"
+                mass="0.00600" condim="4" friction="0.1 0.001 0.0001" rgba=".85 .72 .54 1"/>
+          <site name="sole_R" pos="0.002 0 -0.01" size="0.002"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <contact>
+    <exclude body1="torso" body2="strut_L"/><exclude body1="torso" body2="strut_R"/>
+  </contact>
+  <actuator>
+    <position name="hip_L" joint="hip_L" kp="0.9" forcerange="-0.15 0.15" ctrlrange="-0.9 0.9"/>
+    <position name="hip_R" joint="hip_R" kp="0.9" forcerange="-0.15 0.15" ctrlrange="-0.9 0.9"/>
+    <position name="ankle_L" joint="ankle_L" kp="0.9" forcerange="-0.15 0.15" ctrlrange="-0.7 0.7"/>
+    <position name="ankle_R" joint="ankle_R" kp="0.9" forcerange="-0.15 0.15" ctrlrange="-0.7 0.7"/>
+  </actuator>
+  <sensor>
+    <framequat name="imu_quat" objtype="site" objname="imu"/>
+    <gyro name="imu_gyro" site="imu"/>
+    <accelerometer name="imu_acc" site="imu"/>
+    <rangefinder name="tof" site="tof" cutoff="2.0"/>
+    <rangefinder name="tg00" site="tg00" cutoff="2.0"/>
+    <rangefinder name="tg01" site="tg01" cutoff="2.0"/>
+    <rangefinder name="tg02" site="tg02" cutoff="2.0"/>
+    <rangefinder name="tg03" site="tg03" cutoff="2.0"/>
+    <rangefinder name="tg04" site="tg04" cutoff="2.0"/>
+    <rangefinder name="tg05" site="tg05" cutoff="2.0"/>
+    <rangefinder name="tg06" site="tg06" cutoff="2.0"/>
+    <rangefinder name="tg07" site="tg07" cutoff="2.0"/>
+    <rangefinder name="tg10" site="tg10" cutoff="2.0"/>
+    <rangefinder name="tg11" site="tg11" cutoff="2.0"/>
+    <rangefinder name="tg12" site="tg12" cutoff="2.0"/>
+    <rangefinder name="tg13" site="tg13" cutoff="2.0"/>
+    <rangefinder name="tg14" site="tg14" cutoff="2.0"/>
+    <rangefinder name="tg15" site="tg15" cutoff="2.0"/>
+    <rangefinder name="tg16" site="tg16" cutoff="2.0"/>
+    <rangefinder name="tg17" site="tg17" cutoff="2.0"/>
+    <rangefinder name="tg20" site="tg20" cutoff="2.0"/>
+    <rangefinder name="tg21" site="tg21" cutoff="2.0"/>
+    <rangefinder name="tg22" site="tg22" cutoff="2.0"/>
+    <rangefinder name="tg23" site="tg23" cutoff="2.0"/>
+    <rangefinder name="tg24" site="tg24" cutoff="2.0"/>
+    <rangefinder name="tg25" site="tg25" cutoff="2.0"/>
+    <rangefinder name="tg26" site="tg26" cutoff="2.0"/>
+    <rangefinder name="tg27" site="tg27" cutoff="2.0"/>
+    <rangefinder name="tg30" site="tg30" cutoff="2.0"/>
+    <rangefinder name="tg31" site="tg31" cutoff="2.0"/>
+    <rangefinder name="tg32" site="tg32" cutoff="2.0"/>
+    <rangefinder name="tg33" site="tg33" cutoff="2.0"/>
+    <rangefinder name="tg34" site="tg34" cutoff="2.0"/>
+    <rangefinder name="tg35" site="tg35" cutoff="2.0"/>
+    <rangefinder name="tg36" site="tg36" cutoff="2.0"/>
+    <rangefinder name="tg37" site="tg37" cutoff="2.0"/>
+    <rangefinder name="tg40" site="tg40" cutoff="2.0"/>
+    <rangefinder name="tg41" site="tg41" cutoff="2.0"/>
+    <rangefinder name="tg42" site="tg42" cutoff="2.0"/>
+    <rangefinder name="tg43" site="tg43" cutoff="2.0"/>
+    <rangefinder name="tg44" site="tg44" cutoff="2.0"/>
+    <rangefinder name="tg45" site="tg45" cutoff="2.0"/>
+    <rangefinder name="tg46" site="tg46" cutoff="2.0"/>
+    <rangefinder name="tg47" site="tg47" cutoff="2.0"/>
+    <rangefinder name="tg50" site="tg50" cutoff="2.0"/>
+    <rangefinder name="tg51" site="tg51" cutoff="2.0"/>
+    <rangefinder name="tg52" site="tg52" cutoff="2.0"/>
+    <rangefinder name="tg53" site="tg53" cutoff="2.0"/>
+    <rangefinder name="tg54" site="tg54" cutoff="2.0"/>
+    <rangefinder name="tg55" site="tg55" cutoff="2.0"/>
+    <rangefinder name="tg56" site="tg56" cutoff="2.0"/>
+    <rangefinder name="tg57" site="tg57" cutoff="2.0"/>
+    <rangefinder name="tg60" site="tg60" cutoff="2.0"/>
+    <rangefinder name="tg61" site="tg61" cutoff="2.0"/>
+    <rangefinder name="tg62" site="tg62" cutoff="2.0"/>
+    <rangefinder name="tg63" site="tg63" cutoff="2.0"/>
+    <rangefinder name="tg64" site="tg64" cutoff="2.0"/>
+    <rangefinder name="tg65" site="tg65" cutoff="2.0"/>
+    <rangefinder name="tg66" site="tg66" cutoff="2.0"/>
+    <rangefinder name="tg67" site="tg67" cutoff="2.0"/>
+    <rangefinder name="tg70" site="tg70" cutoff="2.0"/>
+    <rangefinder name="tg71" site="tg71" cutoff="2.0"/>
+    <rangefinder name="tg72" site="tg72" cutoff="2.0"/>
+    <rangefinder name="tg73" site="tg73" cutoff="2.0"/>
+    <rangefinder name="tg74" site="tg74" cutoff="2.0"/>
+    <rangefinder name="tg75" site="tg75" cutoff="2.0"/>
+    <rangefinder name="tg76" site="tg76" cutoff="2.0"/>
+    <rangefinder name="tg77" site="tg77" cutoff="2.0"/>
+    <jointpos name="q_hip_L" joint="hip_L"/><jointpos name="q_hip_R" joint="hip_R"/>
+    <jointpos name="q_ankle_L" joint="ankle_L"/><jointpos name="q_ankle_R" joint="ankle_R"/>
+    <actuatorfrc name="f_hip_L" actuator="hip_L"/><actuatorfrc name="f_hip_R" actuator="hip_R"/>
+    <actuatorfrc name="f_ankle_L" actuator="ankle_L"/><actuatorfrc name="f_ankle_R" actuator="ankle_R"/>
+  </sensor>
+</mujoco>

@@ -59,7 +59,7 @@ button:hover{border-color:var(--accent);color:var(--accent)}
   <a href="#idea">1 · The idea</a><a href="#three">2 · Three ways to control a robot</a><a href="#anatomy">3 · Inside a learned world model</a>
   <a href="#use">4 · How a robot uses one</a><a href="#bridge">4b · The bridge to real robots</a><a href="#demo">5 · Try it: planning in imagination</a><a href="#family">6 · The family tree</a>
   <a href="#why">7 · Why they work</a><a href="#limits">8 · Limitations</a><a href="#vs">9 · When to use what</a>
-  <a href="#gazemate">10 · GazeMate, concretely</a><a href="#read">11 · Further reading</a>
+  <a href="#gazemate">10 · GazeMate, concretely</a><a href="#chip">10b · Fitting a brain on the chip</a><a href="#read">11 · Further reading</a>
   <a href="../sim/" style="margin-top:12px">→ Dream Lab</a><a href="../blueprint/">→ Blueprint</a>
 </nav>
 <main>
@@ -308,6 +308,22 @@ Given the current situation <code>s</code> and an action <code>a</code>, it pred
 <li><b>Where it may not beat the rules:</b> walking straight on flat wood, where heading-hold already works. The benchmark will say so either way.</li>
 </ol>
 
+
+<h2 id="chip">10b · Fitting a brain on the chip</h2>
+<p>The goal changed in an important way: the robot should walk and stop at cliffs <b>with no laptop</b>. An ESP32 has about 520 KB of RAM and a few milliseconds per control step, so a world model can't run on it. What runs is a <b>small actor</b>: a 64×64 network, int8, about 8 KB, about 0.1 ms per step. The interesting question becomes <i>which training method produces the best small actor</i>. Every method in the Dream Lab's on-robot leaderboard ends in the same kind of int8 C header, scored on the same seeds:</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Method</th><th>Idea</th><th>Where the knowledge comes from</th></tr></thead>
+<tbody>
+<tr><td>Tuned gait + reflexes</td><td>four sine waves, tuned by search on thousands of randomised robots; if-statement reflexes</td><td>an optimiser + an engineer</td></tr>
+<tr><td>ARS (linear)</td><td>one matrix, improved by random search</td><td>trial and error</td></tr>
+<tr><td>PPO (residual)</td><td>on-policy RL; the network only corrects the tuned gait</td><td>trial and error</td></tr>
+<tr><td>FastTD3 / FastSAC / CrossQ (2024–26)</td><td>off-policy RL with huge critics and many parallel robots; the small actor is all that ships</td><td>trial and error, reused from a replay buffer</td></tr>
+<tr><td>Teacher → student (DAgger)</td><td>a teacher that sees the true edge distance demonstrates; the student learns from the robot's own sensors and gets corrected where it drifts</td><td>privileged information from the simulator</td></tr>
+<tr><td>Flow-matching teacher → student (2026)</td><td>a big flow policy (the family behind today's large robot policies) imitates the teacher without averaging "stop" and "go", then is distilled on-policy into the tiny actor</td><td>privileged information + a more expressive policy</td></tr>
+<tr><td>TD-MPC2 / JEPA / JEPA-Σ / Dreamer actors</td><td>learn a world model from the robot's own sensors, train the actor inside it, re-collect, repeat; JEPA-Σ adds the inverse and backward dynamics objectives of Σ-LeWM (November 2026)</td><td>the learned model's imagination</td></tr>
+</tbody></table></div>
+<p>Two engineering details make the comparison honest: the int8 maths in the simulator is bit-identical to the C code on the chip (checked by compiling the generated header with gcc), and the firmware's gait engine is a line-by-line port that matches the simulator tick for tick. In the Dream Lab you can run every one of these brains live in the browser: MuJoCo compiled to WebAssembly, the same model and the same actors.</p>
+
 <h2 id="read">11 · Further reading</h2>
 <ul class="refs">
 <li>Ha &amp; Schmidhuber, <a href="https://worldmodels.github.io/">World Models</a> (2018). The readable, interactive classic.</li>
@@ -318,6 +334,8 @@ Given the current situation <code>s</code> and an action <code>a</code>, it pred
 <li>Zhou et al., <a href="https://arxiv.org/abs/2411.04983">DINO-WM</a> (2024). Planning in pretrained visual features.</li>
 <li>Hafner, Yan &amp; Lillicrap, <a href="https://arxiv.org/abs/2509.24527">Training Agents Inside of Scalable World Models</a> (Dreamer 4, 2025). Offline imagination training with a transformer world model.</li>
 <li>Ye et al., <a href="https://arxiv.org/abs/2602.15922">World Action Models are Zero-shot Policies</a> (DreamZero, 2026) and Cen et al., <a href="https://arxiv.org/abs/2506.21539">WorldVLA</a> (2025). Joint video-and-action models.</li>
+<li>FastSAC/FastTD3 humanoid recipe <a href="https://arxiv.org/abs/2512.01996">(2025)</a>, <a href="https://arxiv.org/abs/2604.04539">FlashSAC</a> (2026), CrossQ (Bhatt et al., ICLR 2024): modern off-policy RL for robots.</li>
+<li><a href="https://arxiv.org/abs/2611.12732">Σ-LeWM</a> (2026): inverse/backward dynamics objectives for JEPA-style world models. <a href="https://arxiv.org/abs/2610.02832">FastOPD</a> (2026): on-policy distillation into small policies.</li>
 <li>Rudin et al., <a href="https://arxiv.org/abs/2109.11978">Learning to walk in minutes using massively parallel deep RL</a> (2021). The strong model-free counterpoint.</li>
 <li>Ha &amp; Schmidhuber's and Hafner's code, and this repo: <code>world_model/</code> (RSSM, CEM planner, Dreamer-style actor-critic) and <code>sim/biped/</code> (the twin).</li>
 </ul>

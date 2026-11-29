@@ -1,0 +1,111 @@
+{
+ "scenarios": [
+  "edge",
+  "step",
+  "rough",
+  "study",
+  "bed",
+  "room"
+ ],
+ "methods": [
+  {
+   "name": "Teacher-student (DAgger)",
+   "family": "imitation",
+   "year": 2011,
+   "sensor": "8x8 ToF",
+   "status": "training on Kaggle"
+  },
+  {
+   "name": "Teacher-student (DAgger)",
+   "family": "imitation",
+   "year": 2011,
+   "sensor": "1 beam",
+   "status": "training on Kaggle"
+  },
+  {
+   "name": "Flow-matching teacher -> student",
+   "family": "flow matching + on-policy distillation",
+   "year": 2026,
+   "sensor": "8x8 ToF",
+   "status": "training on Kaggle"
+  },
+  {
+   "name": "PPO (residual)",
+   "family": "model-free RL",
+   "year": 2017,
+   "sensor": "8x8 ToF",
+   "status": "training on Kaggle"
+  },
+  {
+   "name": "PPO (residual)",
+   "family": "model-free RL",
+   "year": 2017,
+   "sensor": "1 beam",
+   "status": "training on Kaggle"
+  },
+  {
+   "name": "FastTD3-style",
+   "family": "off-policy RL",
+   "year": 2025,
+   "sensor": "8x8 ToF",
+   "status": "training on Kaggle"
+  },
+  {
+   "name": "FastSAC / FlashSAC-style",
+   "family": "off-policy RL",
+   "year": 2026,
+   "sensor": "8x8 ToF",
+   "status": "training on Kaggle"
+  },
+  {
+   "name": "CrossQ",
+   "family": "off-policy RL",
+   "year": 2024,
+   "sensor": "8x8 ToF",
+   "status": "training on Kaggle"
+  },
+  {
+   "name": "ARS (linear)",
+   "family": "random search",
+   "year": 2018,
+   "sensor": "8x8 ToF",
+   "status": "training on Kaggle"
+  },
+  {
+   "name": "ARS (linear)",
+   "family": "random search",
+   "year": 2018,
+   "sensor": "1 beam",
+   "status": "training on Kaggle"
+  },
+  {
+   "name": "TD-MPC2 actor",
+   "family": "world model",
+   "year": 2024,
+   "sensor": "8x8 ToF",
+   "status": "training on Kaggle"
+  },
+  {
+   "name": "JEPA actor",
+   "family": "world model",
+   "year": 2025,
+   "sensor": "8x8 ToF",
+   "status": "training on Kaggle"
+  },
+  {
+   "name": "JEPA-Sigma actor",
+   "family": "world model",
+   "year": 2026,
+   "sensor": "8x8 ToF",
+   "status": "training on Kaggle"
+  },
+  {
+   "name": "Dreamer-lite (GRU memory)",
+   "family": "world model",
+   "year": 2023,
+   "sensor": "8x8 ToF",
+   "status": "training on Kaggle"
+  }
+ ],
+ "note": "score = successes - 2 x falls - tip-overs over 6 scenarios x 20 runs"
+}
