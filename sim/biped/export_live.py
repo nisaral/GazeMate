@@ -70,8 +70,18 @@ def brains():
     for rep_path in sorted(ck.glob("*.json")):
         rep = json.loads(rep_path.read_text())
         meth, sensor = rep.get("method"), rep.get("sensor")
-        npz = ck / f"{rep_path.stem}.npz"
-        if meth not in META or not npz.exists() or rep.get("stale"):
+        npz, pt = ck / f"{rep_path.stem}.npz", ck / f"{rep_path.stem}.pt"
+        if meth not in META or rep.get("stale"):
+            continue
+        if not npz.exists() and pt.exists() and meth in ("tdmpc", "jepa", "jepa_sigma"):
+            import torch
+            import wm_actor
+            D = BipedEnv(task="edge", obs_mode="mcu", action_mode="residual", tof_grid=sensor == "grid").observation_space.shape[0]
+            mdl = wm_actor.build(meth, D)
+            mdl.load_state_dict(torch.load(pt, map_location="cpu"))
+            ch = mdl.chain()
+            np.savez(npz, layers=np.array(ch["layers"], dtype=object), mean=ch["mean"], std=ch["std"])
+        if not npz.exists():
             continue
         d = np.load(npz, allow_pickle=True)
         if "layers" in d:

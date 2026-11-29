@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 CK, OUT = ROOT / "checkpoints" / "mcu", ROOT / "docs" / "sim" / "data" / "mcu.json"
 FIELD = [  # (report stem, name, family, year, sensor)
+    ("cpg_grid", "Tuned gait + reflexes (no network)", "reference", 2026, "8x8 ToF"), ("cpg_beam", "Tuned gait + reflexes (no network)", "reference", 2026, "1 beam"),
     ("distill_grid", "Teacher-student (DAgger)", "imitation", 2011, "8x8 ToF"), ("distill_beam", "Teacher-student (DAgger)", "imitation", 2011, "1 beam"),
     ("flowstudent_grid", "Flow-matching teacher -> student", "flow matching + on-policy distillation", 2026, "8x8 ToF"),
     ("ppo_res_grid", "PPO (residual)", "model-free RL", 2017, "8x8 ToF"), ("ppo_res_beam", "PPO (residual)", "model-free RL", 2017, "1 beam"),

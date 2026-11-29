@@ -40,6 +40,8 @@ JOBS = {
     "op-crossq-grid": ("python -u sim/biped/mcu/offpolicy.py --algo crossq --grid --steps 800000 --envs 4 --eval-n 20", True),
     "flow-grid": ("python -u sim/biped/mcu/flow_distill.py --grid --teacher-rounds 4 --student-rounds 4 --eps 12 --procs 4 --eval-n 20", True),
     "wm-jepasigma-grid": ("python -u sim/biped/mcu/wm_actor.py --method jepa_sigma --grid --rounds 5 --eps 16 --model-steps 8000 --actor-steps 6000 --procs 4 --eval-n 20", True),
+    "cpg-grid": ("python -u sim/biped/mcu/baseline.py --grid --eval-n 20", False),
+    "cpg-beam": ("python -u sim/biped/mcu/baseline.py --eval-n 20", False),
     # laptop-side PPO baselines for the Dream Lab table
     "ppo-study": ("python -u sim/biped/train_ppo_biped.py --task patrol --world study_table --mode command --steps 300000 --n-envs 4 --eval-n 10", False),
     "ppo-bed": ("python -u sim/biped/train_ppo_biped.py --task patrol --world bed --mode command --steps 300000 --n-envs 4 --eval-n 10", False),
