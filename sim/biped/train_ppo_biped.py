@@ -23,8 +23,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 from biped_env import STOP_BAND, BipedEnv  # noqa: E402
 
 
-def evaluate(task, mode, policy, n=20, seed0=2000):
-    env = BipedEnv(task=task, action_mode=mode)
+def evaluate(task, mode, policy, n=20, seed0=2000, world=None, detector=False):
+    env = BipedEnv(task=task, action_mode=mode, world=world, detector=detector)
     rows = []
     for k in range(n):
         obs, info = env.reset(seed=seed0 + k)
@@ -39,7 +39,8 @@ def evaluate(task, mode, policy, n=20, seed0=2000):
         side = -dx * math.sin(yaw0) + dy * math.cos(yaw0)
         dyaw = abs(math.degrees(math.atan2(math.sin(info["yaw"] - yaw0), math.cos(info["yaw"] - yaw0))))
         rows.append(dict(ret=ret, fwd=fwd, side=abs(side), dyaw=dyaw, tipped=info["tipped"], fell=info["fell_off"],
-                         reflex=info["reflex_events"] > 0, margin=info["toe_to_edge"], t=env.t / env.control_hz))
+                         reflex=info["reflex_events"] > 0, margin=info["toe_to_edge"], t=env.t / env.control_hz,
+                         outcome=info["outcome"]))
     return rows
 
 
@@ -53,6 +54,10 @@ def summary(name, task, rows):
         drift = sum(r["side"] for r in rows) / max(1e-6, sum(max(r["fwd"], 0) for r in rows)) * 30
         return (f"{name:9s} return {ret:7.1f} | speed {sp:.2f} cm/s | drift {drift:.1f} cm per 30 cm | "
                 f"heading change {np.median([r['dyaw'] for r in rows]):.0f} deg | tip-overs {tips}/{n} | falls {falls}/{n}")
+    if task != "edge":
+        from collections import Counter
+        oc = Counter(r["outcome"] for r in rows)
+        return f"{name:9s} return {ret:7.1f} | outcomes {dict(oc)} | falls {falls}/{n} | tip-overs {tips}/{n}"
     m = [r["margin"] * 100 for r in rows if not r["fell"]]
     band = sum(STOP_BAND[0] <= r["margin"] <= STOP_BAND[1] and not r["fell"] for r in rows)
     fired = sum(r["reflex"] for r in rows)
@@ -69,7 +74,9 @@ def scripted(task, mode):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--task", default="walk", choices=["walk", "edge", "patrol"])
+    ap.add_argument("--task", default="walk", choices=["walk", "edge", "step", "patrol", "goto"])
+    ap.add_argument("--world", default=None, help="desk | study_table | bed | steps | rough (default: the task's usual world)")
+    ap.add_argument("--detector", action="store_true", help="add the camera colour-detector output to the observation")
     ap.add_argument("--mode", default="gait", choices=["command", "gait", "joint"])
     ap.add_argument("--steps", type=int, default=300_000)
     ap.add_argument("--n-envs", type=int, default=8)
@@ -77,10 +84,12 @@ def main():
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
-    out = a.out or f"checkpoints/ppo_biped_{a.task}_{a.mode}"
+    from biped_env import DEFAULT_WORLD
+    world = a.world or DEFAULT_WORLD[a.task]
+    out = a.out or f"checkpoints/ppo_biped_{a.task}_{world}_{a.mode}"
 
     venv = make_vec_env(BipedEnv, n_envs=a.n_envs, vec_env_cls=SubprocVecEnv, seed=0,
-                        env_kwargs=dict(task=a.task, action_mode=a.mode))
+                        env_kwargs=dict(task=a.task, action_mode=a.mode, world=world, detector=a.detector))
     model = PPO("MlpPolicy", venv, verbose=0, n_steps=256, batch_size=512, n_epochs=8, learning_rate=3e-4,
                 gamma=0.98, gae_lambda=0.95, ent_coef=0.003, policy_kwargs=dict(net_arch=[128, 128]),
                 device=a.device, seed=0)
@@ -96,8 +105,8 @@ def main():
     venv.close()
 
     print(f"\nheld-out evaluation, {a.eval_n} randomised robots (seeds 2000+), task {a.task}:")
-    print(summary("scripted", a.task, evaluate(a.task, a.mode, scripted(a.task, a.mode), a.eval_n)))
-    print(summary("PPO", a.task, evaluate(a.task, a.mode, lambda o: model.predict(o, deterministic=True)[0], a.eval_n)))
+    print(summary("scripted", a.task, evaluate(a.task, a.mode, scripted(a.task, a.mode), a.eval_n, world=world, detector=a.detector)))
+    print(summary("PPO", a.task, evaluate(a.task, a.mode, lambda o: model.predict(o, deterministic=True)[0], a.eval_n, world=world, detector=a.detector)))
     print("saved", out)
 
 

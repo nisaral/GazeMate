@@ -126,11 +126,41 @@ def save_images(path):
     print("saved", path)
 
 
+def step_capability(n=6, v=0.5):
+    """How big a drop can this biped walk down? Careful walk (half speed), edge reflex off, each lane of the
+    step bench. Success = ends upright on the lower level. Sets the STEP_SAFE threshold in biped_env.py."""
+    out = []
+    for lane, (y, hgt) in enumerate(BipedEnv(task="step").wspec["lanes"]):
+        if hgt is None:
+            continue
+        env = BipedEnv(task="step", edge_reflex=False, episode_s=25)
+        ok = tip = 0
+        for k in range(n):
+            obs, info = env.reset(seed=7000 + k, options={"lane": lane})
+            sup0 = info["support"]
+            for _ in range(250):
+                obs, r, term, trunc, info = env.step(np.array([v, 0.0]))
+                if info["tipped"] or info["fell_off"]:
+                    break
+            up = abs(info["roll"]) < 0.35 and abs(info["pitch"]) < 0.35
+            if info["tipped"] or info["fell_off"] or not up:
+                tip += 1
+            elif info["support"] < sup0 - 0.6 * hgt:
+                ok += 1
+        out.append((hgt, ok, tip))
+        print(f"[step-down] drop {hgt * 100:4.1f} cm: walked down upright {ok}/{n}, tipped/fell {tip}/{n}", flush=True)
+    return out
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=20)
     ap.add_argument("--images", action="store_true")
+    ap.add_argument("--steps", action="store_true", help="only run the step-down capability test")
     a = ap.parse_args()
+    if a.steps:
+        step_capability()
+        sys.exit()
     walk_checks(a.n)
     tip_sweep(min(a.n, 10))
     edge_checks(a.n)

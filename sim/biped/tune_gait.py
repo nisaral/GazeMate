@@ -35,10 +35,10 @@ def quat_rpy(q):
     return roll, pitch, yaw
 
 
-def walk_trial(gp, seed, seconds=15.0):
+def walk_trial(gp, seed, seconds=15.0, world="desk"):
     """Walk straight on a big desk in the full env (per-servo randomisation, sensor noise, reflexes)."""
     from biped_env import BipedEnv
-    env = BipedEnv(task="walk", gait_params=gp, episode_s=seconds)
+    env = BipedEnv(task="walk", world=world, gait_params=gp, episode_s=seconds)
     obs, info = env.reset(seed=seed)
     x0, y0, yaw0 = info["x"], info["y"], info["yaw"]
     sole = env.sole_sites
@@ -48,7 +48,7 @@ def walk_trial(gp, seed, seconds=15.0):
         obs, r, term, trunc, info = env.step(np.array([1.0, 0.0]))
         done = term or trunc
         if env.t > 20:
-            h = [env.data.site_xpos[i][2] - bm.DESK_H for i in sole]
+            h = [env.data.site_xpos[i][2] - env.sup0 for i in sole]
             lift = max(lift, max(h)); air += max(h) > 0.003; n += 1
             tilt = max(tilt, abs(info["roll"]))
     dx, dy = info["x"] - x0, info["y"] - y0
@@ -60,7 +60,8 @@ def walk_trial(gp, seed, seconds=15.0):
 
 
 def score(gp, robots, seeds):
-    res = [walk_trial(gp, s) for s in seeds]
+    # 4 flat-desk robots + 2 on the bumpy mat: a gait that only works on flat wood is not kept
+    res = [walk_trial(gp, s) for s in seeds[:4]] + [walk_trial(gp, s, seconds=10.0, world="rough") for s in seeds[4:]]
     tips = sum(x["tipped"] for x in res)
     sp = np.mean([x["speed"] for x in res])
     tilt = np.mean([x["max_tilt"] for x in res])

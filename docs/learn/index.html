@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>World models in robotics, explained</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Long-form explainer in the blueprint's drafting style: a reading column with figures, a sticky contents rail on wide screens. */
+:root{--paper:#e9eff6;--sheet:#f5f8fb;--ink:#17365a;--ink-2:#4a6587;--line:#b9c9dc;--grid:#d3dfeb;--accent:#d9831f;--ok:#2f8a57;--warn:#b5482f;--blue:#2b8fb3;
+  --display:"Chakra Petch","Bahnschrift","Segoe UI",sans-serif;--body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+@media (prefers-color-scheme: dark){:root{--paper:#0b1a2b;--sheet:#0f2236;--ink:#bfe3ff;--ink-2:#7fa3c6;--line:#24476b;--grid:#16314d;--accent:#f2a33a;--ok:#5cc98a;--warn:#ff7b5c;--blue:#5ac8ee;color-scheme:dark}}
+*{box-sizing:border-box} html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:16px/1.65 var(--body)}
+.layout{max-width:1180px;margin:0 auto;padding:22px max(16px,env(safe-area-inset-left,0px)) 64px;display:grid;grid-template-columns:220px minmax(0,1fr);gap:36px}
+nav.toc{position:sticky;top:18px;align-self:start;font:500 12.5px var(--mono);border-left:1.5px solid var(--line);padding-left:12px}
+nav.toc a{display:block;color:var(--ink-2);text-decoration:none;padding:3px 0}
+nav.toc a:hover{color:var(--accent)}
+main{max-width:76ch}
+h1,h2,h3{font-family:var(--display);letter-spacing:.01em;line-height:1.2;text-wrap:balance}
+h1{font-size:clamp(28px,4.4vw,44px);margin:0 0 8px}
+h2{font-size:24px;margin:46px 0 10px;padding-top:10px;border-top:1.5px solid var(--ink)}
+h3{font-size:18px;margin:26px 0 6px}
+p{margin:10px 0} a{color:var(--accent)}
+.eyebrow{font:500 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
+.lede{font-size:18px;color:var(--ink-2)}
+.key{border:1.5px solid var(--ink);background:var(--sheet);padding:12px 16px;margin:16px 0}
+.key b{font-family:var(--display);font-size:17px}
+figure{margin:20px 0;border:1.5px solid var(--ink);background:var(--sheet);padding:14px}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font-size:13.5px;color:var(--ink-2);margin-top:8px}
+svg text{font-family:var(--body);fill:var(--ink)}
+svg .mono{font-family:var(--mono);font-size:11px;fill:var(--ink-2)}
+svg .box{fill:var(--paper);stroke:var(--ink);stroke-width:1.4}
+svg .hl{fill:color-mix(in srgb,var(--accent) 14%,var(--paper));stroke:var(--accent)}
+svg .arrow{stroke:var(--ink-2);stroke-width:1.4;fill:none;marker-end:url(#ah)}
+svg .dash{stroke-dasharray:5 4}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0}
+th{font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);text-align:left;border-bottom:1.5px solid var(--ink);padding:6px 8px;vertical-align:bottom}
+td{border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:top}
+.tablewrap{overflow-x:auto}
+code{font:13.5px var(--mono);background:color-mix(in srgb,var(--ink) 8%,transparent);padding:0 4px}
+ul,ol{padding-left:22px} li{margin:5px 0}
+.pro{color:var(--ok);font-weight:600}.con{color:var(--warn);font-weight:600}
+.demo{border:1.5px solid var(--ink);background:var(--sheet);padding:14px;margin:20px 0}
+.demo canvas{width:100%;height:auto;display:block;background:var(--paper);border:1px solid var(--line)}
+.ctrls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:10px;font:500 12px var(--mono);color:var(--ink-2)}
+.ctrls label{display:flex;align-items:center;gap:6px}
+.ctrls output{color:var(--ink);min-width:3.5ch;font-variant-numeric:tabular-nums}
+input[type=range]{accent-color:var(--accent);width:120px}
+button{font:500 12px var(--mono);color:var(--ink);background:var(--sheet);border:1px solid var(--ink-2);padding:6px 10px;cursor:pointer}
+button:hover{border-color:var(--accent);color:var(--accent)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font:500 12px var(--mono);color:var(--ink-2);margin-top:8px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px}
+.refs li{font-size:14px}
+@media (max-width:900px){.layout{grid-template-columns:1fr}nav.toc{position:static;border-left:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px}}
+</style></head><body>
+<div class="layout">
+<nav class="toc" aria-label="Contents">
+  <div class="eyebrow" style="margin-bottom:6px">Contents</div>
+  <a href="#idea">1 · The idea</a><a href="#three">2 · Three ways to control a robot</a><a href="#anatomy">3 · Inside a learned world model</a>
+  <a href="#use">4 · How a robot uses one</a><a href="#bridge">4b · The bridge to real robots</a><a href="#demo">5 · Try it: planning in imagination</a><a href="#family">6 · The family tree</a>
+  <a href="#why">7 · Why they work</a><a href="#limits">8 · Limitations</a><a href="#vs">9 · When to use what</a>
+  <a href="#gazemate">10 · GazeMate, concretely</a><a href="#read">11 · Further reading</a>
+  <a href="../sim/" style="margin-top:12px">→ Dream Lab</a><a href="../blueprint/">→ Blueprint</a>
+</nav>
+<main>
+<div class="eyebrow">GazeMate · learning notes</div>
+<h1>World models in robotics, explained</h1>
+<p class="lede">What a world model is, the main kinds, how robots plan and learn with them, where they beat hand-written rules and plain reinforcement learning, and where they don't. The examples come from GazeMate's own simulator.</p>
+
+<h2 id="idea">1 · The idea in one sentence</h2>
+<div class="key"><b>A world model predicts what will happen next if the robot takes a certain action.</b><br>
+Given the current situation <code>s</code> and an action <code>a</code>, it predicts the next situation <code>s'</code> (and often the reward, or whether something bad happens): <code>s' ≈ f(s, a)</code>.</div>
+<p>That's all a "world model" is. You use one every time you think "if I step there, I'll slip". The power comes from what you can do once you can predict: you can <b>try things in your head</b> before doing them for real. A robot can do the same: imagine a thousand possible futures, throw away the ones that end badly, and act on the best.</p>
+<p>The word covers a wide range. A physicist's equations of motion are a world model written by hand. A neural network that watches camera frames and predicts the next ones is a world model learned from data. The modern excitement is about the second kind, because it can capture things that are hard to write down: wobbly cheap servos, a sinking mattress, how a desk edge looks from 12 cm up.</p>
+
+<h2 id="three">2 · Three ways to make a robot act</h2>
+<figure>
+<svg viewBox="0 0 760 300" role="img" aria-label="Three control approaches compared">
+  <defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" style="fill:var(--ink-2)"/></marker></defs>
+  <g transform="translate(10,10)">
+    <text x="0" y="14" font-weight="600">A · Hand-written (deterministic)</text>
+    <rect class="box" x="0" y="26" width="110" height="40"/><text x="55" y="50" text-anchor="middle" font-size="13">sensors</text>
+    <rect class="box" x="140" y="26" width="140" height="40"/><text x="210" y="44" text-anchor="middle" font-size="13">rules a human</text><text x="210" y="59" text-anchor="middle" font-size="13">wrote (if / PID)</text>
+    <rect class="box" x="310" y="26" width="90" height="40"/><text x="355" y="50" text-anchor="middle" font-size="13">action</text>
+    <path class="arrow" d="M110,46 H138"/><path class="arrow" d="M280,46 H308"/>
+    <text class="mono" x="420" y="44">knowledge lives in the engineer's head</text>
+  </g>
+  <g transform="translate(10,105)">
+    <text x="0" y="14" font-weight="600">B · Model-free reinforcement learning</text>
+    <rect class="box" x="0" y="26" width="110" height="40"/><text x="55" y="50" text-anchor="middle" font-size="13">sensors</text>
+    <rect class="box" x="140" y="26" width="140" height="40"/><text x="210" y="44" text-anchor="middle" font-size="13">policy network</text><text x="210" y="59" text-anchor="middle" font-size="13">(learned reflexes)</text>
+    <rect class="box" x="310" y="26" width="90" height="40"/><text x="355" y="50" text-anchor="middle" font-size="13">action</text>
+    <path class="arrow" d="M110,46 H138"/><path class="arrow" d="M280,46 H308"/>
+    <path class="arrow dash" d="M355,66 V84 H210 V68"/><text class="mono" x="222" y="82">reward, by trial and error</text>
+    <text class="mono" x="420" y="44">knows what to do, not why</text>
+  </g>
+  <g transform="translate(10,200)">
+    <text x="0" y="14" font-weight="600">C · World model (model-based)</text>
+    <rect class="box" x="0" y="26" width="110" height="40"/><text x="55" y="50" text-anchor="middle" font-size="13">sensors</text>
+    <rect class="box hl" x="140" y="26" width="140" height="40"/><text x="210" y="44" text-anchor="middle" font-size="13">world model</text><text x="210" y="59" text-anchor="middle" font-size="13">"what happens if…"</text>
+    <rect class="box" x="310" y="26" width="110" height="40"/><text x="365" y="44" text-anchor="middle" font-size="13">planner or</text><text x="365" y="59" text-anchor="middle" font-size="13">imagined practice</text>
+    <rect class="box" x="450" y="26" width="90" height="40"/><text x="495" y="50" text-anchor="middle" font-size="13">action</text>
+    <path class="arrow" d="M110,46 H138"/><path class="arrow" d="M280,40 H308"/><path class="arrow" d="M308,54 H282"/><path class="arrow" d="M420,46 H448"/>
+    <text class="mono" x="556" y="44">knows consequences,</text><text class="mono" x="556" y="58">so it can plan</text>
+  </g>
+</svg>
+<figcaption>All three are in GazeMate's Dream Lab: the <i>rules</i> and <i>rules + vision</i> controllers are A, PPO is B, and the world model is C.</figcaption>
+</figure>
+<p><b>A · Hand-written.</b> An engineer encodes what to do: "if the distance sensor jumps by more than 4 cm, stop". Classical control belongs here too: PID loops, and model predictive control (MPC) using physics equations someone derived. That last one is already a world model, just written by hand. Big legged robots like MIT's Cheetah use exactly this: hand-derived rigid-body dynamics inside an optimiser.</p>
+<p><b>B · Model-free RL.</b> A neural network maps observations straight to actions and improves by trial and error from a reward. It never learns to predict the world, only which reactions pay off. Train it in a fast simulator for millions of steps and it can be superb. Most modern quadruped locomotion is trained this way.</p>
+<p><b>C · World model.</b> First learn to predict the world. Then either <i>plan</i> by searching over imagined futures, or <i>practise</i> inside the model to train a policy cheaply. The robot's knowledge is split into "how the world works", which is reusable, and "what I want", the reward.</p>
+
+<h2 id="anatomy">3 · Inside a learned world model</h2>
+<p>The design behind DreamerV3 and DayDreamer, and the RSSM in this repo (<code>world_model/rssm.py</code>), is the <b>recurrent state-space model</b>:</p>
+<figure>
+<svg viewBox="0 0 760 270" role="img" aria-label="Recurrent state-space model">
+  <defs><marker id="ah2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" style="fill:var(--ink-2)"/></marker></defs>
+  <style>.a2{stroke:var(--ink-2);stroke-width:1.4;fill:none;marker-end:url(#ah2)}</style>
+  <rect class="box" x="20" y="190" width="120" height="44"/><text x="80" y="210" text-anchor="middle" font-size="13">camera frame,</text><text x="80" y="226" text-anchor="middle" font-size="13">IMU, distance</text>
+  <rect class="box" x="20" y="110" width="120" height="44"/><text x="80" y="136" text-anchor="middle" font-size="13">encoder (CNN)</text>
+  <path class="a2" d="M80,190 V156"/>
+  <rect class="box hl" x="200" y="40" width="170" height="54"/><text x="285" y="62" text-anchor="middle" font-size="13">memory h (GRU)</text><text x="285" y="80" text-anchor="middle" class="mono">what has happened so far</text>
+  <rect class="box hl" x="200" y="120" width="170" height="54"/><text x="285" y="142" text-anchor="middle" font-size="13">latent state z</text><text x="285" y="160" text-anchor="middle" class="mono">compact "now", ~1–2 kB</text>
+  <path class="a2" d="M140,132 H198"/><text class="mono" x="146" y="124">posterior</text>
+  <path class="a2" d="M285,94 V118"/><text class="mono" x="292" y="110">prior: guess z without looking</text>
+  <rect class="box" x="200" y="210" width="170" height="40"/><text x="285" y="235" text-anchor="middle" font-size="13">action a (walk, turn)</text>
+  <path class="a2" d="M370,230 C430,230 430,70 372,70"/>
+  <path class="a2" d="M370,147 C440,147 440,80 372,78"/>
+  <text class="mono" x="440" y="62">next step: h' = GRU(h, z, a)</text>
+  <rect class="box" x="560" y="30" width="180" height="40"/><text x="650" y="55" text-anchor="middle" font-size="13">decoder → predicted frame</text>
+  <rect class="box" x="560" y="85" width="180" height="40"/><text x="650" y="110" text-anchor="middle" font-size="13">reward head</text>
+  <rect class="box" x="560" y="140" width="180" height="40"/><text x="650" y="165" text-anchor="middle" font-size="13">fall / edge / continue head</text>
+  <path class="a2" d="M370,140 L558,50"/><path class="a2" d="M370,148 L558,105"/><path class="a2" d="M370,155 L558,160"/>
+</svg>
+<figcaption>The model compresses each observation into a small latent state, carries memory forward with a recurrent network, and learns to predict the next state from the action. Heads read the state out as pixels, reward and danger.</figcaption>
+</figure>
+<ul>
+<li><b>Encoder:</b> squeezes a camera frame (plus IMU and distance) into a small vector. Predicting a few hundred numbers is far easier than predicting 12,288 pixels.</li>
+<li><b>Memory <i>h</i>:</b> a recurrent network that carries the past forward. This is how the model can "remember" the desk edge after it slips out of the camera's view.</li>
+<li><b>Prior vs posterior:</b> the posterior sees the real frame and says what the state is now. The prior guesses the next state <i>without</i> seeing it. Training pulls the prior towards the posterior, and the prior is what lets the model dream: it rolls forward with no camera input at all.</li>
+<li><b>Heads:</b> read the latent state out as a reconstructed image (a training signal), a reward, and "did it fall / is this the end".</li>
+<li><b>Training data:</b> logs of (frame, sensors, action, reward). Any behaviour works, even random or scripted, as long as the interesting events (edges, tip-overs) actually appear in it.</li>
+</ul>
+
+<h2 id="use">4 · How a robot uses a world model</h2>
+<h3>a) Planning: model predictive control in imagination</h3>
+<p>At every step: sample many candidate action sequences, roll each forward in the model, score the imagined futures, execute only the <i>first</i> action of the best one, then re-plan at the next step with fresh sensor data. Re-planning constantly is what keeps small prediction errors from piling up. The usual search method is the cross-entropy method (CEM): sample, keep the top 10%, refit the sampling distribution around them, and repeat a few times. GazeMate's planner (<code>world_model/plan_cem.py</code>) uses 1,000 samples over 15 steps (1.5 s).</p>
+<h3>b) Practising in imagination: Dreamer</h3>
+<p>Instead of searching at every step, train an actor-critic policy entirely on <i>imagined</i> trajectories that start from real states. The real robot is only used to collect fresh data and keep the model honest. This is why DayDreamer could teach a real quadruped to roll over, stand up and walk in about an hour. Most of the "practice" happened inside the model, in parallel and at no cost to the hardware. (<code>world_model/train_actor.py</code> is this.)</p>
+<h3>c) As a learned simulator</h3>
+<p>A world model trained on real data is a simulator that already includes the quirks of the real hardware. You can generate extra training data from it, test a policy before risking the robot, or compare controllers.</p>
+<h3>d) As a safety layer</h3>
+<p>Predict "will this action sequence end in a fall?" and veto it. It is the same machinery used defensively, and it is exactly GazeMate's edge task: refuse the futures where the imagined distance reading jumps.</p>
+
+
+<h2 id="bridge">4b · The bridge: from a world model to a moving robot</h2>
+<p>A world model on its own is just a predictor. What makes it robotics is everything that connects its predictions to motors, sensors, time and safety. These are the pieces of that bridge, and how GazeMate builds each one.</p>
+
+<h3>1. Layers running at different speeds</h3>
+<figure>
+<svg viewBox="0 0 760 250" role="img" aria-label="Control layers and their rates">
+  <defs><marker id="ah3" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" style="fill:var(--ink-2)"/></marker></defs>
+  <style>.a3{stroke:var(--ink-2);stroke-width:1.4;fill:none;marker-end:url(#ah3)}</style>
+  <g font-size="13">
+  <rect class="box" x="20" y="14" width="470" height="40"/><text x="34" y="39">Task / goal: "patrol the desk", "find the mug"</text><text class="mono" x="500" y="39">seconds · laptop</text>
+  <rect class="box hl" x="20" y="70" width="470" height="40"/><text x="34" y="95">World model + planner: imagine 1.5 s ahead, pick walk/turn</text><text class="mono" x="500" y="95">10 Hz · laptop GPU</text>
+  <rect class="box" x="20" y="126" width="470" height="40"/><text x="34" y="151">Gait engine + reflexes: 4 servo angles, edge and fall stops</text><text class="mono" x="500" y="151">50 Hz · ESP32</text>
+  <rect class="box" x="20" y="182" width="470" height="40"/><text x="34" y="207">Servo position loop inside each SG90</text><text class="mono" x="500" y="207">~1 kHz · servo chip</text>
+  </g>
+  <path class="a3" d="M255,54 V68"/><path class="a3" d="M255,110 V124"/><path class="a3" d="M255,166 V180"/>
+  <path class="a3" d="M700,215 V62"/><text class="mono" x="610" y="234">sensors flow back up</text>
+</svg>
+<figcaption>Every real robot is a stack. The learned model sits where its slowness (it needs a GPU and Wi-Fi) is harmless, and fast, simple layers handle what must never wait.</figcaption>
+</figure>
+<p>The model can't run at the speed of the servos, and it doesn't need to. Each layer turns a slow, smart decision into a fast, dumb one. Choosing the layers is the first part of the bridge.</p>
+
+<h3>2. The action space: what the model controls</h3>
+<p>The single most important design choice. Lower-level actions are more expressive but need far more data and are easier to break:</p>
+<ul>
+<li><b>Motor torques or currents:</b> how big research robots (and DayDreamer's A1) are often driven. SG90s don't even expose this.</li>
+<li><b>Joint angle targets</b> (GazeMate's <code>joint</code> mode): full control of the gait, but a bad output can tip the robot every step.</li>
+<li><b>Gait parameters</b> (<code>gait</code> mode: tilt, swing, step period): the model shapes a gait that is always roughly sensible.</li>
+<li><b>Walk and turn commands</b> (<code>command</code> mode): safe, data-efficient, but the model can't invent new ways to move.</li>
+</ul>
+<p>GazeMate starts at the top (commands) and moves down as the model earns trust. That is the same path DayDreamer took from rolling to walking, in reverse order of risk.</p>
+
+<h3>3. State: what the robot knows about itself and the world</h3>
+<ul>
+<li><b>Proprioception</b> (the robot's own body): commanded servo angles, IMU roll, pitch and turn rate, gait phase. Cheap, clean and fast, and it carries most of the balance information.</li>
+<li><b>Exteroception</b> (the outside world): camera frames and the distance sensor. Rich, noisy and slower.</li>
+<li><b>History:</b> past actions and observations, folded into the model's memory. A single frame can't tell "edge 14 cm ahead and slowing" from "edge 14 cm ahead and speeding up".</li>
+</ul>
+<p>The model fuses them into one latent state. A good test is whether the latent alone predicts the next IMU reading and distance reading well.</p>
+
+<h3>4. Time, delay and the real hardware</h3>
+<p>On a real robot the command arrives late (Wi-Fi: 0–200 ms here), the servo takes time to move (about 0.1 s per 60°), and the camera frame is already old when it arrives. A model trained without delays will plan for a robot that doesn't exist. The fixes:</p>
+<ul>
+<li>Train and evaluate with realistic delays. The twin randomises Wi-Fi latency every episode.</li>
+<li>Give the model the actions already sent but not yet executed.</li>
+<li>Keep anything time-critical (edge stop, fall stop) on the robot itself.</li>
+</ul>
+
+<h3>5. Sim-to-real, and real-to-sim</h3>
+<p>The simulator is a hand-written world model. The learned model is a data-driven one. They work together:</p>
+<ol>
+<li><b>Calibrate the simulator</b> with simple measurements (weight, servo torque and speed, friction, camera angle).</li>
+<li><b>Randomise</b> what can't be measured exactly, so nothing depends on one lucky number.</li>
+<li><b>Pre-train</b> the world model on lots of cheap simulated data.</li>
+<li><b>Fine-tune</b> it on a smaller amount of real, tethered data. The model then corrects what the simulator gets wrong. This is something model-free RL trained purely in simulation cannot do.</li>
+</ol>
+
+<h3>6. Safety and uncertainty</h3>
+<p>Learned models are sometimes confidently wrong. The bridge must make that survivable:</p>
+<ul>
+<li><b>Hard reflexes underneath</b> that the model cannot override (GazeMate's latched edge stop and limp-on-tip).</li>
+<li><b>Constraints in the planner:</b> reject any imagined future that falls or tips, not just penalise it.</li>
+<li><b>Know when you don't know:</b> an ensemble of models that disagree, or an unusually large prediction error on the last few steps, means slow down or hand control back to the rules.</li>
+</ul>
+
+<h3>7. The data loop</h3>
+<p>Collect → train the model → plan or practise in imagination → deploy → collect again. Each loop adds data from exactly the situations the current behaviour reaches, which is where the model most needs to be right. DayDreamer ran this loop continuously on the robot. GazeMate runs it as twin data first, then tethered real sessions.</p>
+
+<h2 id="demo">5 · Try it: planning in imagination</h2>
+<div class="demo">
+  <canvas id="cv" width="760" height="360" aria-label="Top view of a robot planning near a desk edge"></canvas>
+  <div class="ctrls">
+    <label>Imagined futures <input type="range" id="nS" min="10" max="300" step="10" value="120"><output id="nSo">120</output></label>
+    <label>Look-ahead <input type="range" id="nH" min="3" max="30" step="1" value="15"><output id="nHo">1.5 s</output></label>
+    <label>Model error <input type="range" id="nE" min="0" max="100" step="5" value="20"><output id="nEo">20%</output></label>
+    <label>Sensor sees <input type="range" id="nR" min="3" max="40" step="1" value="7"><output id="nRo">7 cm</output></label>
+    <button id="go">Run</button><button id="reset">New start</button>
+  </div>
+  <div class="legend"><span><i style="background:var(--warn)"></i>imagined fall</span><span><i style="background:var(--ok)"></i>imagined stop in the 7–12 cm band</span><span><i style="background:var(--ink-2)"></i>other</span><span><i style="background:var(--accent)"></i>chosen plan</span><span><i style="background:var(--blue)"></i>reactive robot (no model)</span></div>
+  <p style="font-size:14px;color:var(--ink-2);margin:10px 0 0">Two robots walk towards the desk edge (right). The <b style="color:var(--blue)">reactive</b> one walks until its sensor sees the edge, then brakes. With the 0.2 s delay and a real braking distance it stops late or not at all. The <b style="color:var(--accent)">planner</b> imagines futures with its model, discards the ones that fall, and executes the best first step, re-planning every step. Try a short look-ahead, a high model error, or a longer sensor range, and watch which one wins.</p>
+</div>
+
+<h2 id="family">6 · The family tree</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>Kind</th><th>Examples</th><th>What it predicts</th><th>Good at</th></tr></thead>
+<tbody>
+<tr><td>Hand-derived physics</td><td>Rigid-body MPC (MIT Cheetah), ZMP walking (classic humanoids)</td><td>exact equations of motion</td><td>fast, verifiable control when the physics is known</td></tr>
+<tr><td>Learned low-dimensional dynamics</td><td>PILCO (Gaussian processes, 2011), PETS (neural ensembles, 2018), MBPO (2019)</td><td>next joint/state vector</td><td>very data-efficient on state inputs; ensembles give uncertainty</td></tr>
+<tr><td>Latent models from pixels</td><td>World Models (Ha &amp; Schmidhuber 2018), PlaNet (2019), Dreamer v1–v3 (2020–23), DayDreamer (2022)</td><td>next compact latent state</td><td>learning straight from cameras, memory, imagination training</td></tr>
+<tr><td>Decoder-free / value-equivalent</td><td>MuZero (2019), TD-MPC2 (2023)</td><td>only what matters for reward and value</td><td>skips pixel reconstruction; strong on control benchmarks</td></tr>
+<tr><td>Pretrained-feature models</td><td>DINO-WM (2024), V-JEPA 2 (2025)</td><td>next frame features from a big frozen vision model</td><td>zero-shot planning towards a goal image; reuses internet-scale vision</td></tr>
+<tr><td>Generative video models</td><td>UniSim (2023), Genie 2/3, NVIDIA Cosmos (2025)</td><td>full future video from actions or text</td><td>synthetic data and policy evaluation at scale; too heavy for onboard control</td></tr>
+</tbody></table></div>
+<p>The trend: from hand-written to learned, from state vectors to pixels, from small task-specific models to large pretrained ones. Small learned latent models like the RSSM sit in the sweet spot for a cheap robot: they train on a laptop GPU or a free Colab T4, run at 10 Hz, and learn this robot's quirks.</p>
+
+<h2 id="why">7 · Why world models work</h2>
+<ol>
+<li><b>Data efficiency.</b> Every real interaction teaches the model how the world works, not just whether one action was good. Policies then practise on imagined data for free. DayDreamer reached walking in about an hour on hardware. Model-free RL on the same robot would need far more real time, which is why model-free locomotion lives in simulation.</li>
+<li><b>Anticipation.</b> Rules and reactive policies respond to what the sensors see <i>now</i>. A model can roll forward and see a consequence that no sensor shows yet. GazeMate's distance sensor sees only ~6.5 cm past the toes, and its camera loses the edge ~11 cm out, but the stop has to happen 7–12 cm out. That can only come from prediction plus memory.</li>
+<li><b>Partial observability.</b> The memory state integrates the past: where the edge was, how the last step went, whether this surface is soft.</li>
+<li><b>Reuse.</b> One model of "how this robot and desk behave" serves many tasks. Change the reward (patrol, find the mug, stop at the edge) and re-plan, with no retraining from scratch.</li>
+<li><b>Adapting to the real hardware.</b> A hand-written simulator is wrong in fixed ways. A world model fine-tuned on real tethered runs learns the actual servo backlash, the actual foot slip and the actual camera, which shrinks the sim-to-real gap from the data side.</li>
+<li><b>Safety by imagination.</b> It can reject futures that end in a fall without ever experiencing that fall for real.</li>
+</ol>
+
+<h2 id="limits">8 · Limitations (the honest part)</h2>
+<ul>
+<li><span class="con">Compounding error.</span> Each predicted step is a little wrong, and the errors stack. Imagined futures drift from reality as the horizon grows. Re-planning every step, short horizons and uncertainty estimates (ensembles) are the defences. In the demo above, raise "model error" to see it.</li>
+<li><span class="con">Model exploitation.</span> A planner will find and use the model's mistakes ("walking through this edge is fine, apparently"). Planning only where the model is confident, and keeping hard reflexes underneath, matters. That is why GazeMate's reflexes stay on the robot.</li>
+<li><span class="con">It only knows what it has seen.</span> Trained only on wooden desks, it may hallucinate on a white bedsheet. Data coverage, randomised simulation and fine-tuning on real data are the cure. Our first head world model failed exactly here: the target was visible in too few frames, so the reward head had nothing to learn (6% success, about random).</li>
+<li><span class="con">Compute and latency.</span> 1,000 imagined futures × 15 steps every 0.1 s needs a GPU. It cannot run on an ESP32. GazeMate splits the work: the laptop GPU plans at 10 Hz, the ESP32 runs the gait at 50 Hz and the reflexes, so Wi-Fi delay can't make it fall.</li>
+<li><span class="con">You still need a reward.</span> The model says what happens, not what you want.</li>
+<li><span class="con">Harder to build and debug</span> than rules or plain PPO: more networks, more losses (reconstruction, KL balancing, heads), more ways to fail quietly. Checking imagined rollouts against real ones (open-loop prediction error) is essential.</li>
+<li><span class="con">Not always better.</span> On a well-understood task with good sensors, a hand-written controller can match or beat it, cheaply and verifiably. GazeMate's <i>rules + vision</i> baseline exists to keep us honest about that.</li>
+</ul>
+
+<h2 id="vs">9 · When to use what</h2>
+<div class="tablewrap"><table>
+<thead><tr><th></th><th>Hand-written rules</th><th>Model-free RL</th><th>World model</th></tr></thead>
+<tbody>
+<tr><td>Needs data</td><td><span class="pro">none</span></td><td><span class="con">lots</span> (usually simulation)</td><td>moderate; real data usable</td></tr>
+<tr><td>Looks ahead</td><td>only if the designer built it in</td><td><span class="con">no</span>, reacts to now</td><td><span class="pro">yes</span>, imagines futures</td></tr>
+<tr><td>Memory of past frames</td><td>hand-coded state</td><td>only with recurrent policies</td><td><span class="pro">built in</span></td></tr>
+<tr><td>New task, same robot</td><td>rewrite rules</td><td>retrain</td><td><span class="pro">change reward, re-plan</span></td></tr>
+<tr><td>Handles unforeseen situations</td><td><span class="con">poorly</span></td><td>within training distribution</td><td>within training distribution</td></tr>
+<tr><td>Verifiable / explainable</td><td><span class="pro">yes</span></td><td><span class="con">hard</span></td><td>partly: you can look at its predictions</td></tr>
+<tr><td>Compute at run time</td><td><span class="pro">tiny</span> (runs on an ESP32)</td><td>small</td><td><span class="con">large</span> (GPU)</td></tr>
+<tr><td>Best for</td><td>narrow, well-understood jobs; safety layers</td><td>skills trainable in fast simulation</td><td>real-data-limited learning, anticipation, multi-task</td></tr>
+</tbody></table></div>
+<p>Real robots combine them. GazeMate uses rules for the reflexes and the gait engine (fast, verifiable, on the ESP32), and a learned model on top for anticipation and adaptation.</p>
+
+<h2 id="gazemate">10 · GazeMate, concretely</h2>
+<ol>
+<li><b>Data:</b> episodes from the MuJoCo twin (randomised robots and worlds) plus tethered real runs. Each step logs a 64×64 frame, IMU roll/pitch, the distance reading, gait phase, the walk/turn command and the outcome (fell, tipped, warned).</li>
+<li><b>Model:</b> the RSSM predicts the next latent state from (state, command), with heads for reward, "fell off", "tipped" and the distance reading.</li>
+<li><b>Planner:</b> CEM over walk/turn sequences 1.5 s ahead. Any imagined future that falls, tips or triggers the reflex is rejected, and the best first command goes to the robot over Wi-Fi.</li>
+<li><b>Robot:</b> the ESP32 turns the command into the four-servo gait at 50 Hz, with the edge and fall reflexes as a hard safety net.</li>
+<li><b>What should improve:</b>
+  <ul>
+  <li>Edge stops in the 7–12 cm band, where the camera has already lost the edge (needs memory and prediction).</li>
+  <li>Step-down decisions from visual cues before the beam reaches the drop.</li>
+  <li>Transfer to worlds whose colours a hand-written segmenter gets wrong (the white bedsheet).</li>
+  <li>Correcting each robot's drift from experience.</li>
+  </ul></li>
+<li><b>Where it may not beat the rules:</b> walking straight on flat wood, where heading-hold already works. The benchmark will say so either way.</li>
+</ol>
+
+<h2 id="read">11 · Further reading</h2>
+<ul class="refs">
+<li>Ha &amp; Schmidhuber, <a href="https://worldmodels.github.io/">World Models</a> (2018). The readable, interactive classic.</li>
+<li>Hafner et al., <a href="https://arxiv.org/abs/1811.04551">PlaNet</a> (2019) and <a href="https://arxiv.org/abs/2301.04104">DreamerV3</a> (2023). The RSSM and imagination training.</li>
+<li>Wu et al., <a href="https://arxiv.org/abs/2206.14176">DayDreamer</a> (2022). World models learning on real robots, including an A1 quadruped walking in about an hour.</li>
+<li>Chua et al., <a href="https://arxiv.org/abs/1805.12114">PETS</a> (2018) and Janner et al., <a href="https://arxiv.org/abs/1906.08253">MBPO</a> (2019). Ensembles and when to trust a model.</li>
+<li>Schrittwieser et al., <a href="https://arxiv.org/abs/1911.08265">MuZero</a> (2019) and Hansen et al., <a href="https://arxiv.org/abs/2310.16828">TD-MPC2</a> (2023). Models that predict only what matters.</li>
+<li>Zhou et al., <a href="https://arxiv.org/abs/2411.04983">DINO-WM</a> (2024). Planning in pretrained visual features.</li>
+<li>Rudin et al., <a href="https://arxiv.org/abs/2109.11978">Learning to walk in minutes using massively parallel deep RL</a> (2021). The strong model-free counterpoint.</li>
+<li>Ha &amp; Schmidhuber's and Hafner's code, and this repo: <code>world_model/</code> (RSSM, CEM planner, Dreamer-style actor-critic) and <code>sim/biped/</code> (the twin).</li>
+</ul>
+</main>
+</div>
+<script>
+(() => {
+/* Planning-in-imagination toy: 2D top view, desk edge at x = EDGE. Unicycle robot with unknown drift.
+   The "model" is the true dynamics plus a bias and noise set by the model-error slider. */
+const cv = document.getElementById('cv'), g = cv.getContext('2d');
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const S = 10, EDGE = 68, DT = 0.1, VMAX = 4.0, LAT = 2;       // px per cm, edge x in cm, s, cm/s, latency steps
+let st, reactive, plans, running = false, timer = null, rngSeed = 1;
+const rnd = () => (rngSeed = (rngSeed * 16807) % 2147483647) / 2147483647;
+const gauss = () => Math.sqrt(-2*Math.log(rnd()+1e-9)) * Math.cos(2*Math.PI*rnd());
+const P = id => +document.getElementById(id).value;
+function reset(){ rngSeed = Math.floor(Math.random()*1e6)+1;
+  const y0 = 9 + rnd()*8, h0 = (rnd()-0.5)*0.4, drift = (rnd()-0.5)*0.12;
+  st = {x:6, y:y0, h:h0, v:0, drift, done:'', path:[]}; reactive = {x:6, y:y0+12, h:h0, v:0, drift, done:'', path:[], q:[]};
+  plans = []; draw(); }
+function stepTrue(s, cmdV, cmdW){              // the real robot: speed lag (braking distance) + drift
+  s.v += (cmdV*VMAX - s.v) * 0.35; s.h += (cmdW*0.35 + s.drift) * DT;
+  s.x += s.v*Math.cos(s.h)*DT; s.y += s.v*Math.sin(s.h)*DT; s.path.push([s.x, s.y]);
+  if (s.x + 3 > EDGE) s.done = 'fell'; }
+function imagine(s, seq, err){                 // world-model rollout: biased + noisy version of the truth
+  const m = {x:s.x, y:s.y, h:s.h, v:s.v}, pts = [[m.x, m.y]];
+  const bias = 1 - err*0.6, nz = err*0.25;
+  for (const [cv_, cw] of seq){ m.v += (cv_*VMAX*bias - m.v)*0.35; m.h += (cw*0.35 + s.drift*bias + gauss()*nz*0.1)*DT;
+    m.x += m.v*Math.cos(m.h)*DT*(1+gauss()*nz*0.2); m.y += m.v*Math.sin(m.h)*DT; pts.push([m.x, m.y]); }
+  const gap = EDGE - (m.x + 3); let cost, kind;
+  if (pts.some(p => p[0] + 3 > EDGE)){ cost = 1000; kind = 'fall'; }
+  else if (gap >= 7 && gap <= 12 && Math.abs(m.v) < 0.4){ cost = Math.abs(gap - 9.5) + Math.abs(m.v)*5; kind = 'good'; }
+  else { cost = 30 + Math.abs(gap - 9.5) + Math.abs(m.v)*8; kind = 'other'; }
+  return {pts, cost, kind};
+}
+function plan(){
+  const N = P('nS'), H = P('nH'), err = P('nE')/100;
+  let mu = Array.from({length:H}, () => [0.6, 0]), sd = Array.from({length:H}, () => [0.5, 0.3]);
+  let all = [];
+  for (let it = 0; it < 3; it++){
+    const cands = [];
+    for (let k = 0; k < N; k++){ const seq = mu.map((m, i) => [Math.max(0, Math.min(1, m[0] + gauss()*sd[i][0])), Math.max(-1, Math.min(1, m[1] + gauss()*sd[i][1]))]);
+      cands.push({seq, ...imagine(st, seq, err)}); }
+    cands.sort((a, b) => a.cost - b.cost); all = cands;
+    const el = cands.slice(0, Math.max(3, Math.floor(N*0.1)));
+    mu = mu.map((_, i) => [el.reduce((s, c) => s + c.seq[i][0], 0)/el.length, el.reduce((s, c) => s + c.seq[i][1], 0)/el.length]);
+    sd = sd.map((_, i) => [Math.max(0.05, Math.sqrt(el.reduce((s, c) => s + (c.seq[i][0]-mu[i][0])**2, 0)/el.length)), Math.max(0.05, Math.sqrt(el.reduce((s, c) => s + (c.seq[i][1]-mu[i][1])**2, 0)/el.length))]);
+  }
+  plans = all; return all[0];
+}
+function tick(){
+  if (!st.done){ const best = plan(); const a = best.seq[0]; stepTrue(st, a[0], a[1] - st.h*0.3);
+    if (st.v < 0.15 && best.seq[0][0] < 0.05 && st.path.length > 10) st.done = 'stopped'; }
+  if (!reactive.done){ const sees = (EDGE - (reactive.x + 3)) < P('nR');
+    reactive.q.push(sees ? 0 : 1); const cmd = reactive.q.length > LAT ? reactive.q.shift() : 1;
+    stepTrue(reactive, cmd, -reactive.h*0.3); if (reactive.v < 0.1 && cmd === 0 && reactive.path.length > 10) reactive.done = 'stopped'; }
+  draw();
+  if (st.done && reactive.done){ running = false; clearInterval(timer); }
+}
+function draw(){
+  const W = cv.width, H = cv.height; g.clearRect(0, 0, W, H);
+  g.fillStyle = css('--sheet'); g.fillRect(0, 0, EDGE*S, H);
+  g.strokeStyle = css('--grid'); g.lineWidth = 1;
+  for (let x = 0; x < EDGE; x += 5){ g.beginPath(); g.moveTo(x*S, 0); g.lineTo(x*S, H); g.stroke(); }
+  g.fillStyle = color(css('--ok'), 0.14); g.fillRect((EDGE-12)*S, 0, 5*S, H);
+  g.strokeStyle = css('--ink'); g.lineWidth = 2.5; g.beginPath(); g.moveTo(EDGE*S, 0); g.lineTo(EDGE*S, H); g.stroke();
+  g.fillStyle = css('--ink-2'); g.font = '12px IBM Plex Mono, monospace';
+  g.fillText('desk edge', EDGE*S + 6, 18); g.fillText('7-12 cm stop band', (EDGE-12)*S + 2, H - 8);
+  const show = plans.slice(0, 80);
+  show.forEach(p => { g.strokeStyle = color(p.kind === 'fall' ? css('--warn') : p.kind === 'good' ? css('--ok') : css('--ink-2'), 0.35); g.lineWidth = 1;
+    g.beginPath(); p.pts.forEach(([x, y], i) => i ? g.lineTo(x*S, y*S) : g.moveTo(x*S, y*S)); g.stroke(); });
+  if (plans[0]){ g.strokeStyle = css('--accent'); g.lineWidth = 2.5; g.beginPath(); plans[0].pts.forEach(([x, y], i) => i ? g.lineTo(x*S, y*S) : g.moveTo(x*S, y*S)); g.stroke(); }
+  bot(reactive, css('--blue'), 'reactive'); bot(st, css('--accent'), 'planner');
+}
+function bot(s, col, name){
+  g.strokeStyle = col; g.lineWidth = 1.5; g.beginPath(); s.path.forEach(([x, y], i) => i ? g.lineTo(x*S, y*S) : g.moveTo(x*S, y*S)); g.stroke();
+  g.save(); g.translate(s.x*S, s.y*S); g.rotate(s.h); g.fillStyle = col; g.fillRect(-3*S, -2.6*S, 6*S, 5.2*S); g.restore();
+  g.fillStyle = col; g.font = '12px IBM Plex Mono, monospace';
+  const gap = EDGE - (s.x + 3);
+  g.fillText(`${name}: ${s.done === 'fell' ? 'FELL' : s.done === 'stopped' ? 'stopped ' + gap.toFixed(1) + ' cm out' : gap.toFixed(0) + ' cm to edge'}`, 8, name === 'planner' ? 18 : 36);
+}
+function color(hex, a){ const c = hex.replace('#', ''); const n = parseInt(c.length === 3 ? c.split('').map(x => x+x).join('') : c, 16);
+  return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; }
+['nS','nH','nE','nR'].forEach(id => document.getElementById(id).addEventListener('input', e => {
+  const v = +e.target.value; document.getElementById(id + 'o').textContent = id === 'nH' ? (v/10).toFixed(1) + ' s' : id === 'nE' ? v + '%' : id === 'nR' ? v + ' cm' : v; }));
+document.getElementById('go').addEventListener('click', () => { if (running) return; if (st.done || reactive.done) reset(); running = true; timer = setInterval(tick, 90); });
+document.getElementById('reset').addEventListener('click', () => { clearInterval(timer); running = false; reset(); });
+reset();
+})();
+</script>
+</body></html>

@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GazeMate Dream Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Drafting-sheet style shared with the blueprint. Layout: title block, wall of live simulations, focus viewer, results, physics sheet. */
+:root{
+  --paper:#e9eff6; --sheet:#f5f8fb; --ink:#17365a; --ink-2:#4a6587; --line:#b9c9dc; --grid:#d3dfeb;
+  --accent:#d9831f; --ok:#2f8a57; --warn:#b5482f; --tof:#2b8fb3;
+  --display:"Chakra Petch","Bahnschrift","Segoe UI",sans-serif; --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#0b1a2b; --sheet:#0f2236; --ink:#bfe3ff; --ink-2:#7fa3c6; --line:#24476b; --grid:#16314d;
+  --accent:#f2a33a; --ok:#5cc98a; --warn:#ff7b5c; --tof:#5ac8ee; color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.5}
+.wrap{max-width:1360px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-left,0px)) 56px;display:grid;gap:22px}
+h1,h2,h3{font-family:var(--display);margin:0;letter-spacing:.01em;text-wrap:balance}
+h1{font-size:clamp(26px,4vw,40px);font-weight:700} h2{font-size:20px;font-weight:600} h3{font-size:16px;font-weight:600}
+a{color:var(--accent)}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
+.titleblock{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:end;border:1.5px solid var(--ink);background:var(--sheet);padding:14px 16px}
+.tb-cells{display:grid;grid-template-columns:repeat(4,auto);border-left:1px solid var(--line)}
+.tb-cells div{padding:2px 12px;border-right:1px solid var(--line)}
+.tb-cells b{display:block;font-family:var(--mono);font-weight:500;font-size:13px;font-variant-numeric:tabular-nums}
+.lede{max-width:78ch;color:var(--ink-2);margin:6px 0 0}
+nav.links{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font:500 12px var(--mono)}
+.card{border:1.5px solid var(--ink);background:var(--sheet);padding:16px}
+.sechead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:10px;margin-bottom:12px}
+.sechead p{margin:4px 0 0;color:var(--ink-2);max-width:80ch}
+button{font:500 12px var(--mono);letter-spacing:.04em;color:var(--ink);background:var(--sheet);border:1px solid var(--ink-2);padding:6px 10px;cursor:pointer}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button[aria-pressed="true"]{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chips .lbl{font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);margin-right:4px}
+/* wall */
+.wallbox{position:relative}
+#wallCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:block}
+.wall{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tile{position:relative;aspect-ratio:4/3;border:1.2px solid var(--ink-2);cursor:pointer;background:transparent}
+.tile.sel{border-color:var(--accent);border-width:2px}
+.tile .cap{position:absolute;left:0;right:0;top:0;padding:5px 8px;display:flex;justify-content:space-between;gap:8px;
+  font:500 11px var(--mono);background:color-mix(in srgb,var(--sheet) 88%,transparent);border-bottom:1px solid var(--line)}
+.tile .cap b{font-weight:600;color:var(--ink)}
+.tile .foot{position:absolute;left:0;right:0;bottom:0;padding:4px 8px;font:500 10.5px var(--mono);color:var(--ink-2);
+  background:color-mix(in srgb,var(--sheet) 85%,transparent);border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:6px}
+.badge{font:500 10px var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:0 6px;border:1px solid currentColor;white-space:nowrap}
+.badge.good{color:var(--ok)} .badge.bad{color:var(--warn)} .badge.mid{color:var(--accent)} .badge.na{color:var(--ink-2)}
+/* focus */
+.focus{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px}
+.vp{position:relative;min-height:540px;border:1.5px solid var(--ink);background:var(--sheet);overflow:hidden}
+#focusCanvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.toolbar{position:absolute;left:10px;top:10px;right:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.toolbar>*{pointer-events:auto}
+.pip{position:absolute;right:10px;top:52px;width:200px;aspect-ratio:4/3;border:1.5px solid var(--ink);background:#000}
+.pip canvas{width:100%;height:100%;display:block}
+.pip span{position:absolute;left:0;top:0;font:500 10px var(--mono);color:#fff;background:rgba(0,0,0,.55);padding:1px 5px}
+.scrub{position:absolute;left:10px;right:10px;bottom:10px;background:color-mix(in srgb,var(--sheet) 92%,transparent);border:1px solid var(--line);padding:8px 10px;display:grid;gap:6px}
+.scrubrow{display:flex;gap:10px;align-items:center}
+.timeline{position:relative;flex:1;height:22px;cursor:pointer}
+.timeline .bar{position:absolute;left:0;right:0;top:10px;height:2px;background:var(--line)}
+.timeline .pos{position:absolute;top:3px;width:2px;height:16px;background:var(--accent)}
+.timeline i{position:absolute;top:5px;width:3px;height:12px}
+.timeline i.reflex{background:var(--tof)} .timeline i.warn{background:var(--accent)} .timeline i.bad{background:var(--warn)}
+#clock{font:500 12px var(--mono);font-variant-numeric:tabular-nums;min-width:11ch}
+.panel{border:1.5px solid var(--ink);background:var(--sheet);padding:14px 16px;display:grid;gap:12px;align-content:start;max-height:640px;overflow:auto}
+dl.hud{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0;font-size:13px}
+dl.hud dt{font:500 11px var(--mono);color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em;padding-top:2px}
+dl.hud dd{margin:0;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.note{padding:8px 10px;border-left:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 9%,transparent);font-size:12.5px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font:500 11px var(--mono);color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:5px} .legend i{display:inline-block;width:12px;height:10px}
+/* results */
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);text-align:left;border-bottom:1.5px solid var(--ink);padding:6px 8px;vertical-align:bottom}
+td{border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:top}
+td .big{font:600 15px var(--mono);font-variant-numeric:tabular-nums}
+td .sub{font-size:12px;color:var(--ink-2)}
+.meter{height:4px;background:var(--line);margin:4px 0 2px;max-width:140px}
+.meter i{display:block;height:100%;background:var(--ok)}
+td.pending{color:var(--ink-2);font-style:italic}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+ul.tight{margin:6px 0 0;padding-left:18px} ul.tight li{margin:3px 0}
+.tag{position:absolute;transform:translate(-50%,-100%);font:500 10px var(--mono);color:var(--ink);background:var(--sheet);border:1px solid var(--line);padding:0 4px;white-space:nowrap;pointer-events:none}
+#tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.status{font:500 12px var(--mono);color:var(--ink-2)}
+@media (max-width:1000px){.focus{grid-template-columns:1fr}.panel{max-height:none}.wall{grid-template-columns:repeat(2,minmax(0,1fr))}.cols2{grid-template-columns:1fr}.titleblock{grid-template-columns:1fr}}
+@media (max-width:560px){.wall{grid-template-columns:1fr}.pip{width:130px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<div class="wrap">
+  <header class="titleblock">
+    <div>
+      <div class="eyebrow">Drawing GM-005 · Dream Lab · MuJoCo replays of the v3.1 biped</div>
+      <h1>GazeMate Dream Lab</h1>
+      <p class="lede">Every scene below is a real physics run of the 150 g, 4-servo biped twin: SG90 torque limits and slew,
+        gear backlash, foot friction and twist, soft mattress contact, sensor noise and Wi-Fi delay. Nothing is keyframed. Each tile replays
+        the recorded MuJoCo state at 25 frames per second, for the controller you pick. All controllers face the same worlds and the same randomised robot,
+        so you are comparing the brains, not the luck.</p>
+      <nav class="links"><a href="../blueprint/">3D blueprint →</a><a href="../learn/">World models, explained →</a><a href="https://github.com/nisaral/GazeMate/tree/main/sim/biped">Simulator code →</a></nav>
+    </div>
+    <div class="tb-cells">
+      <div><span class="eyebrow">Physics</span><b>MuJoCo 1 kHz</b></div>
+      <div><span class="eyebrow">Robot</span><b>150 g · 4 SG90</b></div>
+      <div><span class="eyebrow">Updated</span><b id="tbUpdated">…</b></div>
+      <div><span class="eyebrow">Commit</span><b id="tbCommit">…</b></div>
+    </div>
+  </header>
+
+  <section class="card">
+    <div class="sechead">
+      <div><div class="eyebrow">Many dreams at once</div><h2>Six worlds, running now</h2>
+        <p>Pick a brain. Every tile switches to it. Click a tile to open it in the viewer below, with the robot's own camera, the distance-sensor beam and the event timeline.</p></div>
+      <div class="chips" id="ctrlChips"><span class="lbl">Brain</span></div>
+    </div>
+    <div class="wallbox"><div class="wall" id="wall"></div><canvas id="wallCanvas"></canvas></div>
+    <div class="chips" style="margin-top:10px"><span class="lbl">Episode</span><span id="seedChips" class="chips"></span>
+      <span class="status" id="wallStatus" style="margin-left:auto"></span></div>
+  </section>
+
+  <section class="focus">
+    <div class="vp" id="vp">
+      <canvas id="focusCanvas"></canvas><div id="tags"></div>
+      <div class="toolbar">
+        <button id="bpBtn" aria-pressed="false">Blueprint</button>
+        <button id="lblBtn" aria-pressed="true">Labels</button>
+        <button id="followBtn" aria-pressed="true">Follow</button>
+        <button id="rayBtn" aria-pressed="true">Sensor beam</button>
+        <button id="pipBtn" aria-pressed="true">Robot camera</button>
+        <button id="physBtn" aria-pressed="false" title="Show the simple collision shapes the physics engine actually uses">Physics shapes</button>
+        <button id="resetBtn">Reset view</button>
+      </div>
+      <div class="pip" id="pip"><canvas id="pipCanvas" width="320" height="240"></canvas><span>ESP32-CAM view (41° fov, 25° down)</span></div>
+      <div class="scrub">
+        <div class="scrubrow"><button id="playBtn" aria-pressed="true">Pause</button>
+          <button id="speedBtn">1×</button>
+          <div class="timeline" id="timeline"><div class="bar"></div><div class="pos" id="tlPos"></div></div>
+          <span id="clock">0.0 / 0.0 s</span></div>
+        <div class="legend"><span><i style="background:var(--tof)"></i>edge reflex fired</span><span><i style="background:var(--accent)"></i>stopped + warning</span><span><i style="background:var(--warn)"></i>tip-over / fall</span></div>
+      </div>
+    </div>
+    <aside class="panel" id="panel"></aside>
+  </section>
+
+  <section class="card">
+    <div class="sechead"><div><div class="eyebrow">Benchmark</div><h2>Who does the job</h2>
+      <p id="resultsNote">Same seeds for every controller, randomised robots (mass, friction, per-servo strength, backlash, offsets), Wi-Fi delay. Re-run <code>python sim/biped/benchmark.py</code> and push to update this table. The world-model column fills in when it is trained.</p></div></div>
+    <div class="tablewrap"><table id="results"></table></div>
+  </section>
+
+  <section class="card">
+    <div class="sechead"><div><div class="eyebrow">Is it real?</div><h2>What the physics includes, and what it does not</h2>
+      <p>A simulator is a model, not a copy. These are the numbers in it, where they come from, and the gaps. The twin is calibrated to the real robot through <code>BipedEnv.from_params()</code>, and the world model is fine-tuned on real runs, so it can learn what the simulator got wrong.</p></div></div>
+    <div class="cols2">
+      <div class="tablewrap"><table>
+        <thead><tr><th>Quantity</th><th>Value in the twin</th><th>Source</th></tr></thead>
+        <tbody>
+          <tr><td>Robot mass</td><td>150.5 g (torso 114 g, legs 18 g each), ±15% per robot</td><td>parts list, kitchen-scale estimates</td></tr>
+          <tr><td>SG90 stall torque</td><td>0.15 N·m, ×0.8–1.1 per servo</td><td>datasheet 1.8 kg·cm @ 4.8 V; clones 1.2–1.6</td></tr>
+          <tr><td>Torque vs speed</td><td>falls linearly to 0 at 10.5 rad/s (back-EMF)</td><td>datasheet 0.1 s / 60°</td></tr>
+          <tr><td>Servo stiffness</td><td>0.9 N·m/rad, ×0.8–1.2 per servo</td><td>stall reached at ~10° error</td></tr>
+          <tr><td>Backlash, deadband</td><td>0.5–3° play, 0.5° deadband</td><td>typical plastic-gear SG90</td></tr>
+          <tr><td>Horn offsets</td><td>±1° after firmware trim</td><td>21-tooth spline + pot error</td></tr>
+          <tr><td>Joint range</td><td>hip ±0.9 rad, ankle ±0.7 rad</td><td>blueprint geometry</td></tr>
+          <tr><td>Foot friction (rubber pads)</td><td>wood 0.65, laptop 0.40, paper 0.55, cloth 0.90, sheet 0.50, ×0.8–1.2</td><td>published ranges; tilt-test yours</td></tr>
+          <tr><td>Foot twist friction</td><td>torsional, condim 4</td><td>the hip-twist gait needs it</td></tr>
+          <tr><td>Soft surfaces</td><td>mattress sinks 4.5 mm, pillow 9 mm (robot standing)</td><td>tuned contact softness</td></tr>
+          <tr><td>Distance sensor</td><td>45° down from 6.6 cm, ±3% noise, out-of-range past 1.2 m</td><td>VL53L0X spec</td></tr>
+          <tr><td>IMU</td><td>±0.01 rad tilt noise, gyro bias up to 0.5°/s</td><td>MPU6050 typical</td></tr>
+          <tr><td>Camera</td><td>41° vertical fov, 25° down, JPEG artefacts, noise, exposure jitter</td><td>OV2640 kit lens, MJPEG stream</td></tr>
+          <tr><td>Timing</td><td>physics 1 kHz, gait 50 Hz, brain 10 Hz, Wi-Fi delay 0–200 ms</td><td>firmware design</td></tr>
+        </tbody></table></div>
+      <div>
+        <h3>Not modelled yet</h3>
+        <ul class="tight">
+          <li>Servo heating, and the supply voltage sagging when several servos pull at once</li>
+          <li>Foam and hot-glue flex; the hip box is a rigid body here</li>
+          <li>Real deformable cloth: the blanket is a soft heightfield, not fabric that moves</li>
+          <li>The tether's pull, motion blur and rolling shutter</li>
+          <li>Objects being pushed: furniture items are fixed</li>
+        </ul>
+        <h3 style="margin-top:14px">How the gap is closed</h3>
+        <ul class="tight">
+          <li><b>Measure, then plug in:</b> weigh the robot, hang weights on a servo horn for torque, tilt-test the feet on your desk for friction, time a 90° servo sweep for speed, and check the camera with a printed checkerboard.</li>
+          <li><b>Randomise what you can't measure:</b> every episode uses a different robot, so policies can't depend on one exact number.</li>
+          <li><b>Learn the rest from real data:</b> a world model fine-tuned on tethered real runs absorbs the differences the simulator misses. That is one of its main advantages over a fixed simulator plus model-free RL.</li>
+        </ul>
+        <p class="sub" style="color:var(--ink-2);font-size:12.5px">Contact on small, light feet tends to be optimistic in simulation. Expect real walking to be slower and to slip more until calibrated.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const DATA = 'data/';
+const CTRL_NAMES = {scripted:'Scripted gait', rules:'Rules (sensors)', rules_vision:'Rules + vision', ppo:'PPO (RL)', world_model:'World model'};
+const CTRL_DESC = {
+  scripted:'Fixed gait, full forward. Only the robot\'s own edge and fall reflexes keep it safe.',
+  rules:'Hand-written state machine on the robot\'s sensors: gyro heading hold, drop height from the distance-sensor jump (walk down small, stop and warn at big), turn away from obstacles, slow on rough ground.',
+  rules_vision:'Rules plus classical computer vision: segments the surface in the camera image to see the edge before the beam does, and HSV colour detection for the mug.',
+  ppo:'Model-free reinforcement learning trained in this simulator on low-dimensional sensor readings. It reacts to the present; it has no imagination or memory of frames.',
+  world_model:'Learns a model of how this robot and its surroundings respond, then imagines futures to plan, e.g. "if I keep walking I fall". Training pending.'};
+let RES = null, ctrl = 'rules_vision', seedIx = 0, selected = null;
+const cache = {};
+const fetchJSON = u => cache[u] || (cache[u] = fetch(DATA + u).then(r => { if (!r.ok) throw new Error(u); return r.json(); }));
+const fetchBin = u => cache[u] || (cache[u] = fetch(DATA + u).then(r => r.arrayBuffer()).then(b => new Float32Array(b)));
+
+/* ---------------- geometry from MuJoCo export ---------------- */
+function mjQuat(q){ return new THREE.Quaternion(q[1], q[2], q[3], q[0]); }
+function geomMesh(g, bp){
+  let geo;
+  const [a, b, c] = g.size;
+  if (g.type === 'box') geo = new THREE.BoxGeometry(2*a, 2*b, 2*c);
+  else if (g.type === 'cylinder'){ geo = new THREE.CylinderGeometry(a, a, 2*b, 28); geo.rotateX(Math.PI/2); }
+  else if (g.type === 'sphere') geo = new THREE.SphereGeometry(a, 16, 12);
+  else if (g.type === 'capsule'){
+    const grp = new THREE.Group();
+    const m = matFor(g, bp);
+    const cy = new THREE.CylinderGeometry(a, a, 2*b, 10); cy.rotateX(Math.PI/2);
+    grp.add(new THREE.Mesh(cy, m));
+    [-b, b].forEach(z => { const s = new THREE.Mesh(new THREE.SphereGeometry(a, 10, 8), m); s.position.z = z; grp.add(s); });
+    grp.position.set(...g.pos); grp.quaternion.copy(mjQuat(g.quat)); return grp;
+  }
+  else if (g.type === 'hfield'){
+    const h = g.hfield, [rx, ry, top] = h.size;
+    geo = new THREE.PlaneGeometry(2*rx, 2*ry, h.ncol-1, h.nrow-1);
+    const p = geo.attributes.position;
+    for (let r = 0; r < h.nrow; r++) for (let col = 0; col < h.ncol; col++){
+      const vi = (h.nrow-1-r)*h.ncol + col;        // PlaneGeometry rows go +y -> -y; MuJoCo rows go -y -> +y
+      p.setZ(vi, h.data[r*h.ncol + col] * top);
+    }
+    geo.computeVertexNormals();
+  }
+  else if (g.type === 'plane') return null;
+  if (!geo) return null;
+  const mesh = new THREE.Mesh(geo, matFor(g, bp));
+  mesh.position.set(...g.pos); mesh.quaternion.copy(mjQuat(g.quat));
+  if (g.type !== 'hfield') mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), edgeMat(bp)));
+  decorate(g, mesh, bp);
+  return mesh;
+}
+/* visual detail on furniture (does not change the physics shapes) */
+function deco(mesh, geo, hex, x, y, z, rot, bp){
+  const m = matFor({rgba:[((hex>>16)&255)/255, ((hex>>8)&255)/255, (hex&255)/255, 1]}, bp);
+  const d = new THREE.Mesh(geo, m); d.position.set(x, y, z); if (rot) d.rotation.set(...rot);
+  d.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), edgeMat(bp))); mesh.add(d); return d;
+}
+/* procedural surface textures (cached per kind), sized in real metres so patterns have true scale */
+const texCache = {};
+function surfTex(kind){
+  if (texCache[kind]) return texCache[kind];
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d');
+  const R = (a, b) => a + Math.random()*(b - a);
+  if (kind === 'tiles'){ x.fillStyle = '#e4e6e8'; x.fillRect(0, 0, 256, 256); x.strokeStyle = '#9aa0a6'; x.lineWidth = 4;
+    for (let i = 0; i <= 256; i += 128){ x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 256); x.stroke(); x.beginPath(); x.moveTo(0, i); x.lineTo(256, i); x.stroke(); } }
+  else if (kind === 'wood'){ x.fillStyle = '#b8895a'; x.fillRect(0, 0, 256, 256);
+    for (let r = 0; r < 256; r += 32){ x.fillStyle = `hsl(28,${R(35,48)}%,${R(42,52)}%)`; x.fillRect(0, r, 256, 31);
+      x.strokeStyle = 'rgba(70,40,15,.25)'; for (let k = 0; k < 6; k++){ x.beginPath(); const y = r + R(2, 29); x.moveTo(0, y); x.bezierCurveTo(80, y + R(-3,3), 170, y + R(-3,3), 256, y); x.stroke(); } } }
+  else if (kind === 'rug'){ x.fillStyle = '#9e3438'; x.fillRect(0, 0, 256, 256); x.fillStyle = '#d9b26a';
+    for (let i = 16; i < 256; i += 48) x.fillRect(0, i, 256, 8); x.fillStyle = 'rgba(0,0,0,.08)'; for (let k = 0; k < 900; k++) x.fillRect(R(0,256), R(0,256), 2, 2); }
+  else if (kind === 'weave'){ x.fillStyle = '#9c7a48'; x.fillRect(0, 0, 256, 256); x.strokeStyle = 'rgba(60,40,15,.45)'; x.lineWidth = 3;
+    for (let i = 0; i < 256; i += 8){ x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 256); x.stroke(); } }
+  else if (kind === 'sheet'){ x.fillStyle = '#d4dbe6'; x.fillRect(0, 0, 256, 256); x.strokeStyle = 'rgba(80,100,140,.18)'; x.lineWidth = 2;
+    for (let i = 0; i < 256; i += 12){ x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 256); x.stroke(); } }
+  else if (kind === 'yoga'){ x.fillStyle = '#5b8db0'; x.fillRect(0, 0, 256, 256); x.fillStyle = 'rgba(255,255,255,.12)';
+    for (let i = 0; i < 256; i += 16) for (let j = 0; j < 256; j += 16) x.fillRect(i + 4, j + 4, 6, 6); }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+  return (texCache[kind] = t);
+}
+const TEX_BY_NAME = {tiles:['tiles', 0.30], wood_floor:['wood', 0.5], desk:['wood', 0.6], rug:['rug', 0.3], doormat:['weave', 0.1],
+  mattress:['sheet', 0.4], blanket:['sheet', 0.3], yoga_mat:['yoga', 0.25]};
+function decorate(g, mesh, bp){
+  const [a, b, c] = g.size, n = g.name || '';
+  const tk = TEX_BY_NAME[n] || (n.startsWith('upper') || n.startsWith('lower') ? ['wood', 0.4] : null);
+  if (tk && !bp){ const t = surfTex(tk[0]).clone(); t.needsUpdate = true;
+    const sx = g.type === 'hfield' ? g.hfield.size[0] : a, sy = g.type === 'hfield' ? g.hfield.size[1] : b;
+    t.repeat.set(2*sx/tk[1], 2*sy/tk[1]); mesh.material.map = t; mesh.material.color.set(0xffffff); mesh.material.userData.base = new THREE.Color(0xffffff); mesh.material.needsUpdate = true; }
+  if (n === 'glass_top'){ mesh.material.userData.glass = true; mesh.material.opacity = 0.45; mesh.material.metalness = 0.3; mesh.material.roughness = 0.05; }
+  if (n === 'mug'){                                   // handle + coffee
+    deco(mesh, new THREE.TorusGeometry(0.022, 0.005, 8, 20, Math.PI), 0xcc1f1a, a, 0, 0, [Math.PI/2, 0, -Math.PI/2], bp);
+    deco(mesh, new THREE.CylinderGeometry(a*0.85, a*0.85, 0.002, 24).rotateX(Math.PI/2), 0x3b2314, 0, 0, b - 0.012, null, bp);
+  } else if (n === 'pen_holder'){
+    [[0.012, 0.008, 0x2244aa], [-0.01, 0.012, 0xcc2222], [0.004, -0.014, 0x222222]].forEach(([x, y, col]) =>
+      deco(mesh, new THREE.CylinderGeometry(0.004, 0.004, 0.14, 8).rotateX(Math.PI/2), col, x, y, b + 0.02, [0.12, 0.08, 0], bp));
+  } else if (n === 'lamp_pole'){
+    deco(mesh, new THREE.CylinderGeometry(0.006, 0.006, 0.16, 8), 0x111111, -0.07, 0, b, [0, 0, Math.PI/2.4], bp);
+    deco(mesh, new THREE.ConeGeometry(0.05, 0.07, 20, 1, true).rotateX(-Math.PI/2), 0x222222, -0.14, 0, b - 0.01, null, bp);
+  } else if (n === 'book' || n === 'notebook'){
+    deco(mesh, new THREE.BoxGeometry(2*a - 0.006, 2*b - 0.004, 2*c - 0.002), 0xfbfaf4, 0.003, 0, 0, null, bp);
+    deco(mesh, new THREE.BoxGeometry(2*a, 2*b, 0.0012), n === 'book' ? 0x2c4f86 : 0x7a8f5a, 0, 0, c, null, bp);
+  } else if (n === 'laptop'){
+    deco(mesh, new THREE.BoxGeometry(2*a*0.86, 2*b*0.45, 0.0008), 0x2a2c30, 0, b*0.25, c, null, bp);
+    deco(mesh, new THREE.BoxGeometry(2*a*0.3, 2*b*0.25, 0.0008), 0x8c8f95, 0, -b*0.55, c, null, bp);
+    deco(mesh, new THREE.CylinderGeometry(0.004, 0.004, 2*a*0.9, 10).rotateZ(Math.PI/2), 0x55585e, 0, b, 0, null, bp);
+  } else if (n === 'phone'){
+    deco(mesh, new THREE.BoxGeometry(2*a*0.92, 2*b*0.88, 0.0008), 0x1a2a44, 0, 0, c, null, bp);
+  }
+}
+const matPool = [];
+function matFor(g, bp){
+  const col = new THREE.Color(g.rgba[0], g.rgba[1], g.rgba[2]);
+  const m = new THREE.MeshStandardMaterial({color:col, roughness:.75, metalness:.05, transparent:true, side:THREE.DoubleSide});
+  m.userData.base = col.clone(); matPool.push(m); applyBP(m, bp); return m;
+}
+const edgePool = [];
+function edgeMat(bp){ const m = new THREE.LineBasicMaterial({transparent:true}); edgePool.push(m); return m; }
+function applyBP(m, bp){
+  const ink = new THREE.Color(css('--ink'));
+  m.color.copy(bp ? ink : m.userData.base); m.opacity = bp ? 0.08 : (m.userData.glass ? 0.45 : 1); m.depthWrite = !bp && !m.userData.glass;
+  if (m.map){ m.userData.map = m.map; } if (bp && m.map){ m.map = null; m.needsUpdate = true; } else if (!bp && m.userData.map && !m.map){ m.map = m.userData.map; m.needsUpdate = true; }
+}
+function refreshMaterials(bp){
+  matPool.forEach(m => applyBP(m, bp));
+  const ink = new THREE.Color(css('--ink'));
+  edgePool.forEach(m => { m.color.copy(ink); m.opacity = bp ? 0.9 : 0.18; });
+}
+
+/* ---------------- CAD robot (same parts as the 3D blueprint) ----------------
+   The blueprint is drawn in cm with y up, z forward, x left. MuJoCo bodies use m with z up, x forward, y left.
+   Each physics body gets an adapter group that maps blueprint coordinates into its frame:
+   torso  <- blueprint origin (desk level under the hips)
+   strut  <- blueprint hip pivot (hip yaw axis, 5.75 cm up)
+   foot   <- blueprint ankle pivot (ankle roll axis, 1.0 cm up)                                        */
+let showPhysics = false;
+const BP2MJ = new THREE.Matrix4().set(0,0,1,0, 1,0,0,0, 0,1,0,0, 0,0,0,1).multiply(new THREE.Matrix4().makeScale(0.01, 0.01, 0.01));
+function cadAdapter(parent){ const g = new THREE.Group(); g.matrixAutoUpdate = false; g.matrix.copy(BP2MJ); parent.add(g); return g; }
+function cadPart(g, geo, hex, x, y, z, rot, bp){
+  const col = new THREE.Color(hex);
+  const m = new THREE.MeshStandardMaterial({color:col, roughness:.6, metalness:.08, transparent:true});
+  m.userData.base = col.clone(); matPool.push(m); applyBP(m, bp);
+  const mesh = new THREE.Mesh(geo, m); mesh.position.set(x, y, z); if (rot) mesh.rotation.set(rot[0]||0, rot[1]||0, rot[2]||0);
+  mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), edgeMat(bp)));
+  g.add(mesh); return mesh;
+}
+const B3 = (w, h, d) => new THREE.BoxGeometry(w, h, d), CY = (r, h, s = 20) => new THREE.CylinderGeometry(r, r, h, s);
+function sg90(g, x, y, z, rot, bp, shaftUp = true){         // SG90: body, mounting tabs, gear tower, output shaft
+  const s = new THREE.Group(); s.position.set(x, y, z); if (rot) s.rotation.set(...rot); g.add(s);
+  cadPart(s, B3(2.27, 2.25, 1.22), 0x2c6fd6, 0, 0, 0, null, bp);
+  cadPart(s, B3(3.2, 0.25, 1.22), 0x2c6fd6, 0, 0.55, 0, null, bp);
+  cadPart(s, CY(0.58, 0.45), 0x2c6fd6, 0.55, 1.35, 0, null, bp);
+  cadPart(s, CY(0.24, 0.35), 0xf2f2f2, 0.55, 1.75, 0, null, bp);
+  return s;
+}
+function buildCadRobot(B, bp){
+  const T = cadAdapter(B.torso), DECK = 8.95, HEADY = DECK + 2.52, HEADZ = 1.6, TRACK = 2.6;
+  const c = 0xe8e2d0;
+  // hip box: bottom plate, top deck, back wall (5 mm foam board)
+  cadPart(T, B3(7.6, 0.4, 5.4), c, 0, 6.0, 0, null, bp);
+  cadPart(T, B3(7.6, 0.4, 5.4), c, 0, DECK - 0.2, 0, null, bp);
+  cadPart(T, B3(7.6, 2.35, 0.4), c, 0, 7.375, -2.5, null, bp);
+  // hip servos, shaft down through the bottom plate (rotate the SG90 so its long side runs fore-aft)
+  [1, -1].forEach(sx => sg90(T, sx*TRACK, 7.33, -0.55, [Math.PI, Math.PI/2, 0], bp));
+  // PCA9685 across the back of the deck, with headers
+  const pca = new THREE.Group(); pca.position.set(0, DECK + 0.08, -1.35); T.add(pca);
+  cadPart(pca, B3(6.2, 0.16, 2.5), 0x1f4fa8, 0, 0, 0, null, bp);
+  for (let i = 0; i < 16; i++) cadPart(pca, B3(0.22, 0.55, 0.22), 0x111111, -2.75 + i*0.367, 0.35, 0.9, null, bp);
+  cadPart(pca, B3(0.6, 0.3, 0.6), 0x111111, 0.5, 0.2, -0.3, null, bp);
+  // MPU6050 + chip
+  cadPart(T, B3(1.6, 0.16, 2.0), 0x1f4fa8, 2.75, DECK + 0.08, 1.5, null, bp); cadPart(T, B3(0.5, 0.1, 0.5), 0x111111, 2.75, DECK + 0.2, 1.5, null, bp);
+  // VL53L0X, 45 deg down at the front
+  const tof = new THREE.Group(); tof.position.set(0, 6.6, 2.9); tof.rotation.x = Math.PI/4; T.add(tof);
+  cadPart(tof, B3(1.3, 0.15, 1.8), 0x5a3fa0, 0, 0, 0, null, bp); cadPart(tof, B3(0.5, 0.3, 0.3), 0x111111, 0, -0.2, 0.5, null, bp);
+  // mini breadboard on the back wall, with rails
+  cadPart(T, B3(4.6, 3.4, 0.85), 0xf3f3ee, 0, 7.4, -3.15, null, bp);
+  for (let i = 0; i < 5; i++) cadPart(T, B3(4.2, 0.08, 0.05), i % 2 ? 0xc8372d : 0x2b8fb3, 0, 8.6 - i*0.6, -3.6, null, bp);
+  // capacitors on the breadboard, screw terminal, tether stub
+  [-0.6, 0.6].forEach(x => { cadPart(T, CY(0.5, 1.6), 0x23356b, x, 9.95, -3.15, null, bp); cadPart(T, B3(0.08, 1.6, 0.9), 0xd0d5dc, x + 0.47, 9.95, -3.15, null, bp); });
+  cadPart(T, B3(1.4, 1.0, 1.3), 0x2f7d45, -2.75, DECK + 0.5, 1.5, null, bp);
+  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(-2.75, DECK + 1, 1.5), new THREE.Vector3(-2.75, DECK + 6, -0.5), new THREE.Vector3(-2.75, DECK + 12, -3)]);
+  cadPart(T, new THREE.TubeGeometry(curve, 20, 0.13, 6, false), 0x2a2a2a, 0, 0, 0, null, bp);
+  // kit U-bracket, camera plate and ESP32-CAM, tilted 25 deg down
+  const br = new THREE.Group(); br.position.set(0, DECK, HEADZ); T.add(br);
+  cadPart(br, B3(3.6, 0.15, 2.2), 0xc9d1da, 0, 0.08, 0, null, bp);
+  [1.8, -1.8].forEach(x => cadPart(br, B3(0.15, 3.0, 2.2), 0xc9d1da, x, 1.6, 0, null, bp));
+  const head = new THREE.Group(); head.position.set(0, HEADY, HEADZ); head.rotation.x = 25*Math.PI/180; T.add(head);
+  cadPart(head, B3(3.4, 4.6, 0.15), 0xc9d1da, 0, 1.3, 1.35, null, bp);
+  [1.62, -1.62].forEach(x => cadPart(head, B3(0.15, 1.0, 1.5), 0xc9d1da, x, 0, 0.65, null, bp));
+  cadPart(head, B3(2.7, 4.05, 0.12), 0x1d2a24, 0, 1.3, 1.52, null, bp);
+  cadPart(head, B3(2.5, 1.6, 0.25), 0x9aa3ad, 0, 0.55, 1.68, null, bp);
+  cadPart(head, B3(0.85, 0.85, 0.35), 0x222222, 0, 2.35, 1.75, null, bp);
+  cadPart(head, CY(0.3, 0.38), 0x111111, 0, 2.35, 2.1, [Math.PI/2, 0, 0], bp);
+  cadPart(head, CY(0.16, 0.05), 0x4b8cff, 0, 2.35, 2.3, [Math.PI/2, 0, 0], bp);
+  cadPart(head, B3(0.35, 0.35, 0.18), 0xfff4c2, -0.85, 1.6, 1.66, null, bp);
+  // legs: strut body (hip horn, ice-cream stick, ankle horn) and foot body (ankle SG90, foot, rubber pads)
+  [['L', 1], ['R', -1]].forEach(([side, sx]) => {
+    const S = cadAdapter(B['strut_' + side]);
+    cadPart(S, B3(0.5, 0.2, 1.6), 0xf0f0f0, 0, 0, 0.45, null, bp);
+    cadPart(S, CY(0.4, 0.25), 0xf0f0f0, 0, 0, 0, null, bp);
+    cadPart(S, B3(1.0, 4.6, 0.25), 0xd9b98a, 0, -2.4, 1.15, null, bp);
+    cadPart(S, B3(0.5, 1.5, 0.2), 0xf0f0f0, 0, -4.2, 0.95, null, bp);
+    const F = cadAdapter(B['foot_' + side]);
+    sg90(F, -sx*0.55, 0, -0.4, sx > 0 ? [Math.PI/2, 0, 0] : [Math.PI/2, Math.PI, 0], bp);   // shaft forward on the ankle axis
+    cadPart(F, B3(3.2, 0.4, 5.6), 0xd9b98a, 0, -0.68, 0.2, null, bp);
+    [2.2, -1.8].forEach(z => cadPart(F, B3(3.0, 0.12, 1.3), 0x2a2a2a, 0, -0.94, z, null, bp));
+  });
+}
+
+const BODY_NAMES = ['torso','strut_L','foot_L','strut_R','foot_R'], _q0 = new THREE.Quaternion(), _q1 = new THREE.Quaternion();
+/* one simulated scene: world + robot + beam, driven by a replay */
+class Dream {
+  constructor(){ this.scene = new THREE.Scene(); this.root = new THREE.Group(); this.root.rotation.x = -Math.PI/2; this.scene.add(this.root);
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 0.85));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.65); sun.position.set(1.5, 3, 2); this.scene.add(sun);
+    this.bodies = {}; this.t = 0; this.ready = false; this.key = ''; }
+  async load(scn, cname, seedIx, bp){
+    const c = scn.controllers[cname];
+    const key = scn.id + cname + seedIx;
+    if (key === this.key) return; this.key = key;
+    this.ready = false; this.scn = scn; this.cname = cname; this.status = c ? c.status : 'missing';
+    if (!c || c.status !== 'ok' || !c.replays || !c.replays.length){ this.clearRobot(); this.frames = null; this.meta = null; return; }
+    const rp = c.replays[Math.min(seedIx, c.replays.length-1)];
+    const [world, meta, frames] = await Promise.all([fetchJSON(rp.world), fetchJSON(rp.meta), fetchBin(rp.bin)]);
+    if (key !== this.key) return;
+    if (this.worldFile !== rp.world){ this.buildWorld(world, bp); this.worldFile = rp.world; }
+    this.meta = meta; this.frames = frames; this.nf = meta.frames; this.t = 0; this.ready = true; this.result = meta.result;
+    this.world = world;
+  }
+  clearRobot(){ Object.values(this.bodies).forEach(b => b.visible = false); }
+  buildWorld(w, bp){
+    while (this.root.children.length) this.root.remove(this.root.children[0]);
+    this.bodies = {};
+    w.geoms.forEach(g => { const m = geomMesh(g, bp); if (m) this.root.add(m); });
+    const grid = new THREE.GridHelper(8, 80, new THREE.Color(css('--line')), new THREE.Color(css('--grid'))); grid.rotation.x = Math.PI/2; this.root.add(grid);
+    // physics bodies: each gets the CAD parts (what you see) and the collision shapes (what the physics uses, hidden by default)
+    this.physShapes = [];
+    w.robot.forEach(g => { if (!this.bodies[g.body]){ const grp = new THREE.Group(); this.bodies[g.body] = grp; this.root.add(grp); }
+      const m = geomMesh(g, bp); if (m){ m.visible = showPhysics; this.physShapes.push(m); this.bodies[g.body].add(m); } });
+    buildCadRobot(this.bodies, bp);
+    // sensors on the torso
+    const torso = this.bodies.torso;
+    this.eye = new THREE.Object3D(); this.eye.position.set(...w.sensors.eye.pos); this.eye.quaternion.copy(mjQuat(w.sensors.eye.quat)); torso.add(this.eye);
+    this.cam = new THREE.PerspectiveCamera(w.sensors.eye.fovy, 4/3, 0.006, 10); this.eye.add(this.cam);
+    const tp = new THREE.Vector3(...w.sensors.tof.pos);
+    this.tofDir = new THREE.Vector3(0, 0, 1).applyQuaternion(mjQuat(w.sensors.tof.quat));
+    this.rayGeo = new THREE.BufferGeometry().setFromPoints([tp, tp.clone().add(this.tofDir.clone().multiplyScalar(0.1))]);
+    this.ray = new THREE.Line(this.rayGeo, new THREE.LineBasicMaterial({color:new THREE.Color(css('--tof'))})); torso.add(this.ray);
+    this.tofOrigin = tp; this.labels = w.labels || [];
+    this.stopRing = null;
+  }
+  frameAt(t){ return Math.min(this.nf - 1, Math.max(0, t * 25)); }
+  pose(t){
+    if (!this.ready) return;
+    const f = this.frameAt(t), i0 = Math.floor(f), i1 = Math.min(this.nf-1, i0+1), u = f - i0;
+    const F = this.frames, stride = 35;
+    BODY_NAMES.forEach((b, k) => {
+      const o0 = i0*stride + k*7, o1 = i1*stride + k*7, g = this.bodies[b]; if (!g) return;
+      g.visible = true;
+      g.position.set(F[o0]*(1-u)+F[o1]*u, F[o0+1]*(1-u)+F[o1+1]*u, F[o0+2]*(1-u)+F[o1+2]*u);
+      _q0.set(F[o0+4], F[o0+5], F[o0+6], F[o0+3]); _q1.set(F[o1+4], F[o1+5], F[o1+6], F[o1+3]);
+      g.quaternion.copy(_q0.slerp(_q1, u));
+    });
+    const tr = this.trackAt(t);
+    if (tr && this.rayGeo){ const L = Math.min(tr.tof, 1.2); const p = this.rayGeo.attributes.position;
+      const e = this.tofOrigin.clone().add(this.tofDir.clone().multiplyScalar(L)); p.setXYZ(1, e.x, e.y, e.z); p.needsUpdate = true; }
+    return tr;
+  }
+  trackAt(t){
+    const tr = this.meta && this.meta.track; if (!tr || !tr.length) return null;
+    const f = this.frameAt(t); let lo = 0, hi = tr.length - 1;
+    while (lo < hi){ const mid = (lo + hi) >> 1; if (tr[mid].n < f) lo = mid + 1; else hi = mid; }
+    return tr[lo];
+  }
+  duration(){ return this.ready ? (this.nf - 1) / 25 : 0; }
+  torsoPos(){ const g = this.bodies.torso; if (!g) return new THREE.Vector3(); const v = new THREE.Vector3(); g.getWorldPosition(v); return v; }
+}
+
+/* ---------------- wall: many dreams in one canvas ---------------- */
+const wallCanvas = $('#wallCanvas');
+const wallR = new THREE.WebGLRenderer({canvas:wallCanvas, antialias:true, alpha:true, preserveDrawingBuffer:true});   // tiles drawn in alternation keep their last frame
+wallR.setPixelRatio(1); wallR.setScissorTest(true);                       // many scenes per frame: keep pixels cheap
+const tiles = [];
+function outcomeBadge(o){
+  const good = ['stopped_in_band','descended','warned','reached','timeout_safe'], bad = ['tipped','fell'];
+  if (!o) return '<span class="badge na">—</span>';
+  const cls = good.includes(o) ? 'good' : bad.includes(o) ? 'bad' : 'mid';
+  return `<span class="badge ${cls}">${o.replace(/_/g,' ')}</span>`;
+}
+function buildWall(){
+  const wall = $('#wall'); wall.innerHTML = '';
+  Object.values(RES.scenarios).forEach(scn => {
+    const el = document.createElement('div'); el.className = 'tile'; el.tabIndex = 0; el.setAttribute('role','button');
+    el.innerHTML = `<div class="cap"><b>${scn.title}</b><span class="o"></span></div><div class="foot"><span class="w"></span><span class="t"></span></div>`;
+    el.addEventListener('click', () => focusOn(scn.id)); el.addEventListener('keydown', e => { if (e.key === 'Enter') focusOn(scn.id); });
+    wall.appendChild(el);
+    const cam = new THREE.PerspectiveCamera(38, 4/3, 0.01, 20);
+    tiles.push({scn, el, dream:new Dream(), cam});
+  });
+}
+async function loadWall(){
+  $('#wallStatus').textContent = 'loading replays…';
+  await Promise.all(tiles.map(t => t.dream.load(t.scn, ctrl, seedIx, false)));
+  tiles.forEach(t => {
+    const c = t.scn.controllers[ctrl] || {};
+    t.el.querySelector('.o').innerHTML = c.status === 'ok' ? outcomeBadge(t.dream.result && t.dream.result.outcome) : `<span class="badge na">${c.status || 'n/a'}</span>`;
+    t.el.querySelector('.w').textContent = t.scn.world.replace('_',' ');
+    t.el.querySelector('.t').textContent = c.headline || '';
+    t.dream.t = 0;
+  });
+  $('#wallStatus').textContent = `${CTRL_NAMES[ctrl]}: ${CTRL_DESC[ctrl].split('.')[0]}.`;
+  tiles.forEach(t => t.el.classList.toggle('sel', selected === t.scn.id));
+}
+function chaseCam(cam, dream, dist){
+  const p = dream.torsoPos(); const g = dream.bodies.torso; if (!g) return;
+  const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(g.getWorldQuaternion(new THREE.Quaternion())); fwd.y = 0; fwd.normalize();
+  const side = new THREE.Vector3(-fwd.z, 0, fwd.x);
+  const target = p.clone().add(new THREE.Vector3(0, 0.03, 0));
+  const want = target.clone().addScaledVector(fwd, -dist*0.75).addScaledVector(side, dist*0.55).add(new THREE.Vector3(0, dist*0.55, 0));
+  cam.position.lerp(want, cam.userData.init ? 0.08 : 1); cam.userData.init = true; cam.lookAt(target);
+}
+
+/* ---------------- focus viewer ---------------- */
+const focusCanvas = $('#focusCanvas'), vp = $('#vp');
+const fR = new THREE.WebGLRenderer({canvas:focusCanvas, antialias:true});
+fR.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const pipR = new THREE.WebGLRenderer({canvas:$('#pipCanvas'), antialias:true});
+const fCam = new THREE.PerspectiveCamera(36, 1, 0.005, 30);
+const controls = new THREE.OrbitControls(fCam, focusCanvas); controls.enableDamping = true;
+const focus = {dream:new Dream(), playing:true, speed:1, bp:false, follow:true};
+let lastTorso = null;
+async function focusOn(id){
+  selected = id; tiles.forEach(t => t.el.classList.toggle('sel', t.scn.id === id));
+  const scn = RES.scenarios[id];
+  await focus.dream.load(scn, ctrl, seedIx, focus.bp);
+  focus.dream.t = 0; focus.dream.pose(0); focus.dream.root.updateMatrixWorld(true); lastTorso = null; resetView(); buildTimeline(); renderPanel();
+}
+function resetView(){ const p = focus.dream.torsoPos(); fCam.position.set(p.x + 0.22, p.y + 0.16, p.z + 0.24); controls.target.copy(p).add(new THREE.Vector3(0, 0.05, 0)); controls.update(); }
+function buildTimeline(){
+  const tl = $('#timeline'); tl.querySelectorAll('i').forEach(e => e.remove());
+  const d = focus.dream; if (!d.ready) return; const T = d.duration() || 1;
+  let prevR = 0, prevW = 0;
+  d.meta.track.forEach(s => { const x = (s.n/25)/T*100;
+    if (s.reflex && !prevR) mark(x, 'reflex'); if (s.warn && !prevW) mark(x, 'warn'); prevR = s.reflex; prevW = s.warn; });
+  if (['tipped','fell'].includes(d.result.outcome)) mark(99.5, 'bad');
+  function mark(x, k){ const i = document.createElement('i'); i.className = k; i.style.left = x + '%'; tl.appendChild(i); }
+}
+$('#timeline').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); focus.dream.t = (e.clientX - r.left)/r.width*focus.dream.duration(); });
+function renderPanel(tr){
+  const d = focus.dream, scn = d.scn, el = $('#panel');
+  if (!scn){ el.innerHTML = '<p>Click a tile to open it here.</p>'; return; }
+  const c = scn.controllers[ctrl] || {};
+  const r = d.result || {};
+  el.innerHTML = `<div><div class="eyebrow">${scn.world.replace('_',' ')} · ${scn.task}</div><h3>${scn.title}</h3><p style="margin:6px 0 0;color:var(--ink-2)">${scn.goal}</p></div>
+   <div><div class="eyebrow">Brain</div><b>${CTRL_NAMES[ctrl]}</b><p style="margin:4px 0 0;font-size:12.5px;color:var(--ink-2)">${CTRL_DESC[ctrl]}</p></div>
+   ${c.status === 'ok' ? `<dl class="hud" id="hud"></dl>
+   <div class="note"><b>This episode:</b> ${outcomeBadge(r.outcome)}${r.step_h !== undefined && r.step_h !== null ? ` · drop ${(r.step_h*100).toFixed(1)} cm` : (scn.task==='step' ? ' · real cliff' : '')}<br>
+     <b>All ${c.n} runs:</b> ${c.headline}. Falls ${c.falls}/${c.n}, tip-overs ${c.tips}/${c.n}, reflex fired in ${c.reflex}/${c.n}.</div>
+   <div class="eyebrow">World</div><p style="margin:0;font-size:12.5px">${d.world ? d.world.info : ''}</p>` :
+   `<div class="note">${ctrl === 'world_model' ? 'The world model is the next thing to train. When it is, this scene replays its run, and the table below gets its column.' : 'No trained checkpoint for this scenario yet.'}</div>`}`;
+}
+function updateHUD(tr){
+  const h = $('#hud'); if (!h || !tr) return;
+  h.innerHTML = `<dt>Command</dt><dd>v ${tr.v.toFixed(2)} · turn ${tr.w.toFixed(2)}</dd>
+    <dt>Distance sensor</dt><dd>${tr.tof > 1.1 ? 'out of range (drop!)' : (tr.tof*100).toFixed(1) + ' cm'}</dd>
+    <dt>Edge reflex</dt><dd>${tr.reflex ? '<b style="color:var(--tof)">FIRED</b>' : 'clear'}</dd>
+    <dt>Warning</dt><dd>${tr.warn ? '<b style="color:var(--accent)">ON</b>' : 'off'}</dd>
+    <dt>Brain state</dt><dd>${tr.mode || '—'}</dd>
+    <dt>True edge ahead</dt><dd>${tr.edge >= 0.6 ? '> 60 cm' : (tr.edge*100).toFixed(1) + ' cm'}</dd>
+    <dt>True drop ahead</dt><dd>${tr.drop === null ? 'none in 60 cm' : (tr.drop > 1 ? 'cliff' : (tr.drop*100).toFixed(1) + ' cm')}</dd>`;
+}
+
+/* labels in focus view */
+const tagsEl = $('#tags'); let tagEls = [];
+function updateTags(){
+  const d = focus.dream, show = $('#lblBtn').getAttribute('aria-pressed') === 'true';
+  if (!d.labels || !show){ tagEls.forEach(e => e.style.display = 'none'); return; }
+  while (tagEls.length < d.labels.length){ const e = document.createElement('div'); e.className = 'tag'; tagsEl.appendChild(e); tagEls.push(e); }
+  const w = vp.clientWidth, h = vp.clientHeight, v = new THREE.Vector3();
+  tagEls.forEach((e, i) => { const L = d.labels[i]; if (!L){ e.style.display = 'none'; return; }
+    v.set(L.pos[0], L.pos[2], -L.pos[1]); v.project(fCam);
+    if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1){ e.style.display = 'none'; return; }
+    e.style.display = ''; e.textContent = L.text; e.style.left = ((v.x+1)/2*w) + 'px'; e.style.top = ((1-v.y)/2*h) + 'px'; });
+}
+
+/* ---------------- controls ---------------- */
+function toggle(id, fn){ const b = $(id); b.addEventListener('click', () => { const v = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', v); fn(v); }); }
+toggle('#bpBtn', v => { focus.bp = v; refreshMaterials(v); });
+toggle('#lblBtn', () => {});
+toggle('#followBtn', v => { focus.follow = v; });
+toggle('#rayBtn', () => {});
+toggle('#pipBtn', v => { $('#pip').style.display = v ? '' : 'none'; });
+$('#resetBtn').addEventListener('click', resetView);
+toggle('#physBtn', v => { showPhysics = v; [focus.dream, ...tiles.map(t => t.dream)].forEach(d => (d.physShapes || []).forEach(m => {
+  m.visible = v; if (m.material){ m.material.opacity = v ? 0.45 : 1; } })); });
+$('#playBtn').addEventListener('click', e => { focus.playing = !focus.playing; e.target.textContent = focus.playing ? 'Pause' : 'Play'; e.target.setAttribute('aria-pressed', focus.playing); });
+$('#speedBtn').addEventListener('click', e => { focus.speed = {1:2, 2:4, 4:0.5, 0.5:1}[focus.speed]; e.target.textContent = focus.speed + '×'; });
+
+function buildChips(){
+  const c = $('#ctrlChips');
+  Object.keys(CTRL_NAMES).forEach(k => { const b = document.createElement('button'); b.textContent = CTRL_NAMES[k]; b.dataset.k = k;
+    b.setAttribute('aria-pressed', k === ctrl); b.title = CTRL_DESC[k];
+    b.addEventListener('click', async () => { ctrl = k; c.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.k === k));
+      await loadWall(); if (selected) focusOn(selected); });
+    c.appendChild(b); });
+  const s = $('#seedChips'); const nrep = Math.max(...Object.values(RES.scenarios).flatMap(sc => Object.values(sc.controllers).map(cc => (cc.replays||[]).length)));
+  for (let i = 0; i < nrep; i++){ const b = document.createElement('button'); b.textContent = '#' + (i+1); b.setAttribute('aria-pressed', i === seedIx);
+    b.addEventListener('click', async () => { seedIx = i; s.querySelectorAll('button').forEach((x, j) => x.setAttribute('aria-pressed', j === i)); await loadWall(); if (selected) focusOn(selected); });
+    s.appendChild(b); }
+}
+
+/* ---------------- results table ---------------- */
+function buildResults(){
+  const t = $('#results'), keys = Object.keys(CTRL_NAMES);
+  let html = `<thead><tr><th>Scenario</th>${keys.map(k => `<th>${CTRL_NAMES[k]}</th>`).join('')}</tr></thead><tbody>`;
+  Object.values(RES.scenarios).forEach(scn => {
+    const best = Math.max(...keys.map(k => (scn.controllers[k] && scn.controllers[k].success) || 0));
+    html += `<tr><td><b>${scn.title}</b><div class="sub">${scn.goal}</div></td>` + keys.map(k => {
+      const c = scn.controllers[k];
+      if (!c || c.status !== 'ok') return `<td class="pending">${c ? c.headline : '—'}</td>`;
+      const pct = c.n ? c.success / c.n * 100 : 0;
+      return `<td><span class="big" style="${c.success === best && best > 0 ? 'color:var(--ok)' : ''}">${c.success}/${c.n}</span><div class="meter"><i style="width:${pct}%"></i></div>
+        <div class="sub">${c.headline}</div><div class="sub">falls ${c.falls} · tips ${c.tips} · reflex ${c.reflex}</div></td>`;
+    }).join('') + '</tr>';
+  });
+  t.innerHTML = html + '</tbody>';
+}
+
+/* ---------------- loop ---------------- */
+function sizeRenderer(r, el){ const w = el.clientWidth, h = el.clientHeight; const c = r.domElement;
+  sizeRenderer.changed = c.width !== Math.round(w * r.getPixelRatio()) || c.height !== Math.round(h * r.getPixelRatio());
+  if (sizeRenderer.changed) r.setSize(w, h, false); }
+let last = performance.now();
+function tick(now){
+  const dt = Math.min(0.05, (now - last)/1000); last = now;
+  // wall
+  const box = $('.wallbox'); sizeRenderer(wallR, box);
+  const bg = new THREE.Color(css('--sheet'));
+  if (sizeRenderer.changed){ wallR.setScissorTest(false); wallR.setClearColor(0x000000, 0); wallR.clear(); wallR.setScissorTest(true); }
+  const br = box.getBoundingClientRect();
+  const onScreen = br.bottom > 0 && br.top < innerHeight;
+  tick.k = (tick.k || 0) + 1;
+  tiles.forEach(t => { const d = t.dream; if (d.ready){ d.t += dt; if (d.t > d.duration() + 1.5) d.t = 0; } });
+  if (onScreen) tiles.forEach((t, ti) => {
+    if ((ti + tick.k) % 2) return;                                             // half the tiles per frame: each at ~30 fps
+    const r = t.el.getBoundingClientRect();
+    const x = r.left - br.left, y = br.bottom - r.bottom, w = r.width, h = r.height;
+    wallR.setViewport(x, y, w, h); wallR.setScissor(x, y, w, h); wallR.setClearColor(bg, 1); wallR.clear();
+    const d = t.dream; if (!d.ready) return;
+    d.pose(d.t); t.cam.aspect = w/h; t.cam.updateProjectionMatrix(); chaseCam(t.cam, d, 0.30);
+    wallR.render(d.scene, t.cam);
+  });
+  // focus
+  const vr = vp.getBoundingClientRect(), focusOn = vr.bottom > 0 && vr.top < innerHeight;
+  sizeRenderer(fR, vp); fR.setClearColor(bg, 1);
+  const d = focus.dream;
+  if (d.ready && focusOn){
+    if (focus.playing){ d.t += dt * focus.speed; if (d.t > d.duration()) d.t = 0; }
+    const tr = d.pose(d.t);
+    if (d.ray) d.ray.visible = $('#rayBtn').getAttribute('aria-pressed') === 'true';
+    const p = d.torsoPos();
+    if (focus.follow && lastTorso){ const dp = p.clone().sub(lastTorso); fCam.position.add(dp); controls.target.add(dp); }
+    lastTorso = p;
+    fCam.aspect = vp.clientWidth / vp.clientHeight; fCam.updateProjectionMatrix(); controls.update();
+    fR.render(d.scene, fCam);
+    if ($('#pipBtn').getAttribute('aria-pressed') === 'true' && d.cam){ if (d.ray) d.ray.visible = false; pipR.setClearColor(0xdddad4, 1); pipR.render(d.scene, d.cam); }
+    $('#tlPos').style.left = (d.t / (d.duration()||1) * 100) + '%';
+    $('#clock').textContent = `${d.t.toFixed(1)} / ${d.duration().toFixed(1)} s`;
+    if (!tick.n || ++tick.n % 6 === 0) updateHUD(tr); tick.n = tick.n || 1;
+    updateTags();
+  } else if (!d.ready){ fR.clear(); }
+  requestAnimationFrame(tick);
+}
+
+/* ---------------- boot ---------------- */
+fetchJSON('results.json').then(r => {
+  RES = r;
+  $('#tbUpdated').textContent = (r.updated || '').replace('T', ' ');
+  $('#tbCommit').textContent = r.commit || '';
+  buildChips(); buildWall(); buildResults();
+  loadWall().then(() => focusOn(Object.keys(RES.scenarios)[0]));
+  requestAnimationFrame(tick);
+}).catch(e => { $('#wallStatus').textContent = 'No results yet: run python sim/biped/benchmark.py'; console.error(e); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => refreshMaterials(focus.bp));
+})();
+</script>
+</body></html>

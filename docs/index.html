@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GazeMate</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+:root{--paper:#e9eff6;--sheet:#f5f8fb;--ink:#17365a;--ink-2:#4a6587;--line:#b9c9dc;--accent:#d9831f}
+@media (prefers-color-scheme: dark){:root{--paper:#0b1a2b;--sheet:#0f2236;--ink:#bfe3ff;--ink-2:#7fa3c6;--line:#24476b;--accent:#f2a33a;color-scheme:dark}}
+*{box-sizing:border-box} body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 "IBM Plex Sans","Segoe UI",sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:40px 18px 60px}
+h1{font:700 clamp(30px,5vw,48px) "Chakra Petch","Segoe UI",sans-serif;margin:4px 0 8px}
+.eyebrow{font:500 11px "IBM Plex Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
+p.lede{color:var(--ink-2);max-width:68ch;font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:26px}
+a.card{display:block;border:1.5px solid var(--ink);background:var(--sheet);padding:18px;color:inherit;text-decoration:none}
+a.card:hover{border-color:var(--accent)}
+a.card h2{font:600 20px "Chakra Petch","Segoe UI",sans-serif;margin:6px 0}
+a.card p{margin:0;color:var(--ink-2);font-size:14.5px}
+footer{margin-top:30px;font:500 12px "IBM Plex Mono",monospace;color:var(--ink-2)}
+footer a{color:var(--accent)}
+</style></head><body><div class="wrap">
+<div class="eyebrow">Low-cost embodied AI · world models · RL · ROS 2</div>
+<h1>GazeMate</h1>
+<p class="lede">A 4-servo desk biped, about ₹2,500 including the kit, that learns to walk on wobbly SG90 servos and to stop before the table ends. Everything here is open: the hardware, the MuJoCo twin, the controllers and the results.</p>
+<div class="grid">
+  <a class="card" href="sim/"><div class="eyebrow">Live simulations</div><h2>Dream Lab →</h2><p>Six realistic worlds (your study table, a bed, a step bench, a rough desk) replaying real physics runs. Compare rules, PPO and the world model side by side.</p></a>
+  <a class="card" href="learn/"><div class="eyebrow">Learn</div><h2>World models, explained →</h2><p>What they are, the main kinds, how robots plan and practise in imagination, why they help, where they don't, with an interactive demo.</p></a>
+  <a class="card" href="blueprint/"><div class="eyebrow">Hardware</div><h2>3D blueprint →</h2><p>Every part, the no-solder wiring, a 12-step assembly guide and the software map, in an interactive CAD-style drawing.</p></a>
+</div>
+<footer>Code: <a href="https://github.com/nisaral/GazeMate">github.com/nisaral/GazeMate</a> · Plan: <a href="https://github.com/nisaral/GazeMate/blob/main/docs/biped_plan.md">biped_plan.md</a> · MIT licence</footer>
+</div></body></html>

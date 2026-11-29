@@ -12,8 +12,19 @@ Sensors (named like the real parts):
     tof                           VL53L0X rangefinder, 45 deg down, 6.6 cm above the desk
     camera "eye"                  OV2640, 25 deg down
 
-`build_xml(p)` takes a dict that overrides DEFAULTS, so env domain randomisation and
-calibration (from_params) only change numbers, never the code.
+`build_xml(p, world)` takes a dict that overrides DEFAULTS, so env domain randomisation and
+calibration (from_params) only change numbers, never the code. `world` comes from worlds.build()
+(desk, study_table, bed, steps, rough); robot geoms are in geom group 1, world geoms in group 0.
+
+Physics notes (what each number stands for):
+    SG90 stall torque 0.15 N m (datasheet 1.8 kg cm at 4.8 V; clones measure 1.2-1.6), no-load speed
+    0.1 s / 60 deg = 10.5 rad/s. A DC servo's torque falls linearly with speed (back-EMF): when the
+    position error saturates the drive, torque = stall - (stall / w_noload) * w. That is a P-servo with a
+    force clamp plus joint damping of stall / w_noload = 0.014 N m s/rad, which is what is used here.
+    Foot contact uses condim 4: sliding plus torsional friction, which the hip-twist gait relies on to keep
+    the planted foot from spinning. MuJoCo takes the larger friction of the two touching geoms, so the
+    sole is set low and each surface carries the rubber-on-that-surface value (worlds.MAT).
+    Camera: OV2640 kit lens ~66 deg diagonal -> ~41 deg vertical at 4:3.
 """
 import math
 
@@ -29,13 +40,13 @@ DEFAULTS = dict(
     torso_mass=0.114, strut_mass=0.003, foot_mass=0.015,
     head_mass=0.032,      # part of torso_mass: bracket + plate + ESP32-CAM, high and forward
     # SG90 model: position servo, ~0.15 N m stall, P-gain that reaches stall at ~10 deg error
-    kp=0.9, torque=0.15, damping=0.004, armature=3e-5,
+    kp=0.9, torque=0.15, damping=0.014, armature=3e-5,
     hip_range=0.9, ankle_range=0.7,
     # contact
     friction=0.8,
     # desk
     desk_x=0.72, desk_y=0.44,
-    cam_fovy=48.0, cam_tilt_deg=25.0, tof_tilt_deg=45.0,
+    cam_fovy=41.0, cam_tilt_deg=25.0, tof_tilt_deg=45.0,
     timestep=0.001,
 )
 
@@ -44,9 +55,14 @@ def _f(*v):
     return " ".join(f"{x:.6g}" for x in v)
 
 
-def build_xml(p=None):
+def build_xml(p=None, world=None):
     q = dict(DEFAULTS)
     q.update(p or {})
+    if world is None:
+        import worlds as W
+        world = W.build("desk", params=q)
+    wb = world["b"]
+    spawn_z = world["top"]
     t, hz, az = q["track"], q["hip_z"], q["ankle_z"]
     hl, hw = q["foot_len"] / 2, q["foot_w"] / 2
     # torso mass split: hip box (incl. 2 hip servos), deck electronics, head, tail (terminal, breadboard, caps)
@@ -72,7 +88,7 @@ def build_xml(p=None):
           <geom name="ankle_servo_{side}" type="box" size="0.01125 0.01135 0.0061" pos="{_f(-0.004, -s * 0.0055, 0)}"
                 mass="0.009" rgba=".17 .44 .84 1"/>
           <geom name="sole_{side}" type="box" size="{_f(hl, hw, 0.002)}" pos="{_f(q['foot_x'], 0, -az + 0.002)}"
-                mass="{q['foot_mass'] - 0.009:.5f}" friction="{q['friction']} 0.005 0.0001" rgba=".85 .72 .54 1"/>
+                mass="{q['foot_mass'] - 0.009:.5f}" condim="4" friction="0.1 0.001 0.0001" rgba=".85 .72 .54 1"/>
           <site name="sole_{side}" pos="{_f(q['foot_x'], 0, -az)}" size="0.002"/>
         </body>
       </body>"""
@@ -82,6 +98,7 @@ def build_xml(p=None):
   <option timestep="{q['timestep']}" integrator="implicitfast" cone="elliptic" impratio="10"/>
   <default>
     <geom contype="1" conaffinity="0" condim="3" solref="0.004 1" solimp="0.95 0.99 0.001"/>
+    <default class="robot"><geom group="1"/></default>
   </default>
   <visual><global offwidth="640" offheight="480"/><quality shadowsize="2048"/></visual>
   <asset>
@@ -90,20 +107,16 @@ def build_xml(p=None):
     <material name="floor" texture="grid" texrepeat="8 8"/>
     <texture name="wood" type="2d" builtin="flat" rgb1=".79 .65 .49" width="64" height="64" random="0.08" mark="random" markrgb=".7 .56 .4"/>
     <material name="wood" texture="wood" texrepeat="6 4"/>
+    {chr(10).join("    " + a for a in wb.assets)}
   </asset>
   <worldbody>
     <light pos="0.4 -0.6 2.2" dir="-0.2 0.3 -1" diffuse=".8 .8 .8"/>
     <light pos="-0.6 0.4 1.8" dir="0.3 -0.2 -1" diffuse=".35 .35 .35"/>
-    <geom name="floor" type="plane" size="3 3 0.1" material="floor" contype="0" conaffinity="1"/>
-    <geom name="desk" type="box" size="{_f(q['desk_x'] / 2, q['desk_y'] / 2, 0.015)}" pos="{_f(0, 0, DESK_H - 0.015)}"
-          material="wood" contype="0" conaffinity="1" friction="{q['friction']} 0.005 0.0001"/>
-    <geom name="desk_leg1" type="box" size="0.02 0.02 {(DESK_H - 0.03) / 2:.4f}" pos="{_f(q['desk_x'] / 2 - 0.04, q['desk_y'] / 2 - 0.04, (DESK_H - 0.03) / 2)}" rgba=".5 .4 .3 1" contype="0" conaffinity="0"/>
-    <geom name="desk_leg2" type="box" size="0.02 0.02 {(DESK_H - 0.03) / 2:.4f}" pos="{_f(-q['desk_x'] / 2 + 0.04, q['desk_y'] / 2 - 0.04, (DESK_H - 0.03) / 2)}" rgba=".5 .4 .3 1" contype="0" conaffinity="0"/>
-    <geom name="desk_leg3" type="box" size="0.02 0.02 {(DESK_H - 0.03) / 2:.4f}" pos="{_f(q['desk_x'] / 2 - 0.04, -q['desk_y'] / 2 + 0.04, (DESK_H - 0.03) / 2)}" rgba=".5 .4 .3 1" contype="0" conaffinity="0"/>
-    <geom name="desk_leg4" type="box" size="0.02 0.02 {(DESK_H - 0.03) / 2:.4f}" pos="{_f(-q['desk_x'] / 2 + 0.04, -q['desk_y'] / 2 + 0.04, (DESK_H - 0.03) / 2)}" rgba=".5 .4 .3 1" contype="0" conaffinity="0"/>
-    <camera name="overhead" pos="0 0 {DESK_H + 0.9:.3f}" xyaxes="1 0 0 0 1 0" fovy="45"/>
+    <geom name="floor" type="plane" size="4 4 0.1" material="floor" contype="0" conaffinity="1" friction="0.6 0.006 0.0001"/>
+    {chr(10).join("    " + g for g in wb.body)}
+    <camera name="overhead" pos="0 0 {spawn_z + 0.9:.3f}" xyaxes="1 0 0 0 1 0" fovy="45"/>
 
-    <body name="torso" pos="{_f(0, 0, DESK_H)}">
+    <body name="torso" pos="{_f(0, 0, spawn_z)}" childclass="robot">
       <freejoint name="root"/>
       <geom name="hipbox" type="box" size="0.038 0.027 0.017" pos="0 0 0.075" mass="{m_box:.5f}" rgba=".91 .89 .82 1"/>
       <geom name="deck" type="box" size="0.0125 0.031 0.004" pos="-0.0135 0 0.094" mass="{m_deck:.5f}" rgba=".12 .31 .66 1"/>
@@ -112,7 +125,7 @@ def build_xml(p=None):
       <geom name="tof_board" type="box" size="0.009 0.0065 0.00075" pos="0.029 0 0.066" euler="0 {-tt:.4f} 0" mass="0.0005" rgba=".35 .25 .63 1" contype="0"/>
       <site name="imu" pos="0.0155 0.0275 0.0905" size="0.003"/>
       <site name="tof" pos="0.030 0 0.066" zaxis="{_f(math.cos(tt), 0, -math.sin(tt))}" size="0.002"/>
-      <camera name="eye" pos="0.030 0 0.125" xyaxes="{_f(0, -1, 0, st, 0, ct)}" fovy="{q['cam_fovy']}"/>
+      <camera name="eye" pos="0.047 0 0.126" xyaxes="{_f(0, -1, 0, st, 0, ct)}" fovy="{q['cam_fovy']}"/>
       <camera name="chase" pos="-0.32 -0.22 0.22" xyaxes="0.57 -0.82 0 0.34 0.24 0.91" mode="trackcom" fovy="40"/>
       {leg('L', 1)}
       {leg('R', -1)}
@@ -141,9 +154,9 @@ def build_xml(p=None):
 """
 
 
-def load(p=None):
+def load(p=None, world=None):
     import mujoco
-    return mujoco.MjModel.from_xml_string(build_xml(p))
+    return mujoco.MjModel.from_xml_string(build_xml(p, world))
 
 
 if __name__ == "__main__":

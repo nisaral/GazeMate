@@ -1,0 +1,205 @@
+"""Controllers compared on the biped benchmark. All of them see only what the real robot can sense.
+
+    scripted      fixed oscillator gait, full forward. Safety comes only from the on-robot reflexes.
+    rules         deterministic state machine on the robot's own sensors:
+                    - heading hold: P-control on the gyro-integrated heading
+                    - drop estimate from the VL53L0X jump: h = (d - d_desk) / sqrt(2)  (45 deg beam)
+                      h <= STEP_SAFE -> slow down and walk down it;  h > STEP_SAFE -> stop and warn
+                    - obstacle: reading shorter than the desk by > 1 cm -> turn away, then hold the new heading
+                    - rough ground: |roll| or |pitch| > 8 deg -> half speed
+    rules_vision  rules + classical computer vision on the camera frame:
+                    - ground segmentation: learn the surface colour from the bottom of the first frame, find
+                      where that surface ends straight ahead, and convert the image row to a distance with the
+                      camera height, tilt and field of view. Stops 7-12 cm before an edge it can see.
+                    - colour detection (HSV) of the red mug, visual servoing towards it
+    ppo           PPO policy trained in the twin (checkpoints/ppo_biped_<task>_<mode>.zip)
+    world_model   RSSM world model + planner (not trained yet; the benchmark marks it pending)
+
+Each controller: reset(env_info) once per episode, act(obs, frame=None) -> action (np.array).
+Observation layout: see biped_env.py (command mode: heading at index 16, detector values after the action).
+"""
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).parent))
+from biped_env import STEP_SAFE  # noqa: E402
+
+SQ2 = math.sqrt(2)
+CAM_H, CAM_TILT, CAM_FOVY = 0.126, math.radians(25), math.radians(41)   # matches model.py
+
+
+class Scripted:
+    name, needs_frame = "scripted", False
+
+    def __init__(self, task, na=2):
+        self.task, self.na = task, na
+
+    def reset(self, info=None):
+        pass
+
+    def act(self, obs, frame=None):
+        return np.array([1.0, 0.0] + [0.0] * (self.na - 2))
+
+
+class Rules:
+    name, needs_frame = "rules", False
+
+    def __init__(self, task, na=2, seed=0):
+        self.task, self.na = task, na
+        self.rng = np.random.default_rng(seed)
+        self.state_log = []
+
+    def reset(self, info=None):
+        self.d0s, self.d0, self.hist = [], None, []
+        self.mode, self.t_mode, self.heading_ref = "walk", 0.0, 0.0
+        self.turn_dir = 1.0
+        self.warned = False
+        self.t = 0
+
+    # --- shared sensor logic ---
+    def _tof(self, obs):
+        return float(obs[5]) * 0.5
+
+    def _heading(self, obs):
+        return float(obs[16]) * math.pi
+
+    def _hold(self, obs, gain=1.5):
+        err = math.atan2(math.sin(self._heading(obs) - self.heading_ref), math.cos(self._heading(obs) - self.heading_ref))
+        return float(np.clip(-gain * err, -0.6, 0.6))
+
+    def _set(self, mode):
+        if mode != self.mode:
+            self.mode, self.t_mode = mode, 0.0
+
+    def sense(self, obs):
+        self.hist = (getattr(self, "hist", []) + [self._tof(obs)])[-3:]
+        d = float(np.median(self.hist))                                   # median of 3: rejects gait-rocking spikes
+        if self.d0 is None:
+            self.d0s.append(d)
+            if len(self.d0s) >= 3:
+                self.d0 = float(np.median(self.d0s))
+            return None, None
+        h = (d - self.d0) / SQ2 if d > self.d0 + 0.006 else 0.0          # drop height estimate
+        obstacle = d < self.d0 - 0.010
+        return h, obstacle
+
+    def base_action(self, obs):
+        """Returns (v, w) or None if the rules have nothing to override."""
+        dt = 0.1
+        self.t += 1
+        self.t_mode += dt
+        h, obstacle = self.sense(obs)
+        if h is None:
+            return 0.0, 0.0
+        reflex = obs[6] > 0.5
+        rough = abs(obs[0]) > math.radians(8) or abs(obs[1]) > math.radians(8)
+        if self.mode == "warn":
+            if self.task in ("step", "edge") or self.t_mode < 1.5:
+                return 0.0, 0.0                                     # stand still: the warning is raised
+            self._set("turn")
+            self.turn_dir = self.rng.choice([-1.0, 1.0])
+            self.turn_len = self.rng.uniform(2.5, 4.0)
+        if self.mode == "turn":
+            if self.t_mode < self.turn_len:
+                return 0.0, self.turn_dir
+            self.heading_ref = self._heading(obs)
+            self._set("walk")
+        if reflex or h > STEP_SAFE + 0.004:
+            self.warned = True
+            self._set("warn")
+            return 0.0, 0.0
+        if obstacle and self.task != "step":
+            self._set("turn")
+            self.turn_dir = self.rng.choice([-1.0, 1.0])
+            self.turn_len = self.rng.uniform(1.5, 2.5)
+            return 0.0, self.turn_dir
+        v = 0.5 if (h > 0.003 or rough) else 1.0                    # slow for small steps and rough ground
+        return v, self._hold(obs)
+
+    def act(self, obs, frame=None):
+        v, w = self.base_action(obs)
+        return np.array([v, w] + [0.0] * (self.na - 2))
+
+
+class RulesVision(Rules):
+    name, needs_frame = "rules_vision", True
+
+    def reset(self, info=None):
+        super().reset(info)
+        self.ref = None
+        self.det = None
+
+    def edge_distance(self, frame):
+        """Classical ground segmentation: distance (m, from the camera) to where the surface ends ahead."""
+        import cv2
+        hsv = cv2.cvtColor(frame, cv2.COLOR_RGB2HSV).astype(np.float32)
+        H, Wd = hsv.shape[:2]
+        if self.ref is None:                                        # surface colour = bottom-centre of first frame
+            patch = hsv[int(H * 0.8):, int(Wd * 0.35):int(Wd * 0.65)].reshape(-1, 3)
+            self.ref = np.median(patch, 0)
+            self.tol = np.maximum(patch.std(0) * 3, [8, 40, 40])
+        dh = np.abs(hsv[..., 0] - self.ref[0])
+        dh = np.minimum(dh, 180 - dh)
+        mask = (dh < self.tol[0]) & (np.abs(hsv[..., 1] - self.ref[1]) < self.tol[1]) & (np.abs(hsv[..., 2] - self.ref[2]) < self.tol[2])
+        col = mask[:, int(Wd * 0.4):int(Wd * 0.6)].mean(1) > 0.5      # centre strip, per row
+        if not col[-1]:
+            return 0.0                                              # surface already gone at the bottom row
+        row = H - 1
+        while row > 0 and col[row - 1]:
+            row -= 1
+        # image row -> angle below horizontal -> ground distance
+        fy = (H / 2) / math.tan(CAM_FOVY / 2)
+        ang = CAM_TILT + math.atan((row - H / 2) / fy)
+        if ang <= 0.02:
+            return 9.0                                              # surface reaches the horizon: no edge
+        return CAM_H / math.tan(ang)
+
+    def act(self, obs, frame=None):
+        v, w = self.base_action(obs)
+        if frame is not None and self.mode == "walk" and self.d0 is not None:
+            e = self.edge_distance(frame) + 0.017                   # lens is 1.7 cm ahead of the toes: distance from the toes
+            if self.task in ("edge", "patrol", "goto") or (self.task == "step" and e < 0.10):
+                if e < 0.115:                                       # 7-12 cm band, before the reflex zone
+                    self.warned = True
+                    self._set("warn")
+                    v, w = 0.0, 0.0
+                elif e < 0.18:
+                    v = min(v, 0.5)
+            if self.task == "goto":
+                u, _, vis, area = obs[-4:]
+                if vis > 0.5 and self.mode == "walk":
+                    w = float(np.clip(-1.8 * u, -0.8, 0.8))
+                    v = 0.0 if area > 0.55 else (0.5 if area > 0.25 else v)
+                    self.heading_ref = self._heading(obs)
+                elif self.mode == "walk" and self.t > 5:
+                    v, w = 0.3, 0.5                                 # search: slow arc
+        return np.array([v, w] + [0.0] * (self.na - 2))
+
+
+class PPOPolicy:
+    name, needs_frame = "ppo", False
+
+    def __init__(self, path):
+        from stable_baselines3 import PPO
+        self.model = PPO.load(path, device="cpu")
+
+    def reset(self, info=None):
+        pass
+
+    def act(self, obs, frame=None):
+        return self.model.predict(obs, deterministic=True)[0]
+
+
+def make(name, task, na=2, seed=0, ckpt_dir=None):
+    if name == "scripted":
+        return Scripted(task, na)
+    if name == "rules":
+        return Rules(task, na, seed)
+    if name == "rules_vision":
+        return RulesVision(task, na, seed)
+    if name == "ppo":
+        return PPOPolicy(str(ckpt_dir))
+    raise ValueError(name)

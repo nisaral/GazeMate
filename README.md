@@ -19,6 +19,11 @@ instead of waiting for the last-moment distance-sensor reflex.
 > model-free RL (PPO)? DayDreamer showed world-model walking on an expensive robot dog; this
 > project tests it on hobby servos.
 
+## See it
+- **Dream Lab** (live simulations): https://nisaral.github.io/GazeMate/sim/. Seven realistic worlds replaying real MuJoCo runs on the CAD model: rules vs rules + vision vs PPO vs the world model.
+- **World models, explained**: https://nisaral.github.io/GazeMate/learn/. How world models work, the bridge to real robots, and their limits, with an interactive planning demo.
+- **3D blueprint**: https://nisaral.github.io/GazeMate/blueprint/
+
 ## Build it
 - **Interactive 3D blueprint:** open [`docs/blueprint/index.html`](docs/blueprint/index.html) in a browser. It has a 12-step assembly guide, isolate-and-measure in mm, live wiring, add/remove parts with a live parts list, a walking patrol demo (world-model anticipation vs reflex) and the software map.
 - **Biped plan (feasibility, parts, soldering, wiring, learning plan, safety):** [`docs/biped_plan.md`](docs/biped_plan.md).
