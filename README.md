@@ -21,7 +21,6 @@ instead of waiting for the last-moment distance-sensor reflex.
 
 ## See it
 - **Dream Lab** (live simulations): https://nisaral.github.io/GazeMate/sim/. Seven realistic worlds replaying real MuJoCo runs on the CAD model: rules vs rules + vision vs PPO vs the world model.
-- **Robotics field guide**: https://nisaral.github.io/GazeMate/guide/. A course covering hardware and alternatives, kinematics, control, estimation, ROS 2, simulators, RL, imitation, VLAs, world models, sim-to-real and on-chip deployment.
 - **World models, explained**: https://nisaral.github.io/GazeMate/learn/. How world models work, the bridge to real robots, and their limits, with an interactive planning demo.
 - **3D blueprint**: https://nisaral.github.io/GazeMate/blueprint/
 
