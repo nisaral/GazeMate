@@ -70,7 +70,7 @@ class GaitEngine:
             self.upright_t = 0.0
         elif self.limp:
             self.upright_t += dt
-            if tilt < 0.15 and self.upright_t > 1.0:
+            if tilt < 0.15 and self.upright_t > 1.0 - 1e-4:
                 self.limp = False
                 self.act = 0.0
         if self.limp:
@@ -86,7 +86,7 @@ class GaitEngine:
             self.clear_t = 0.0
         elif self.edge:
             self.clear_t = self.clear_t + dt if (not drop and v <= 0 and (w != 0 or v < 0)) else 0.0
-            if self.clear_t > p["edge_clear_s"]:
+            if self.clear_t > p["edge_clear_s"] - 1e-4:       # tolerance keeps the C++ port tick-identical
                 self.edge = False
         if self.edge and v > 0:
             v = 0.0

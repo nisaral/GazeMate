@@ -382,7 +382,7 @@ class BipedEnv(gym.Env):
         self.t += 1
         s = self._sense()
         self.fell_off = bool(d.qpos[2] < self.z0 - 0.10)
-        moving = abs(float(a[0])) > 0.1 or abs(float(a[1])) > 0.1
+        moving = abs(v) > 0.1 or abs(w) > 0.1               # effective walk/turn command (residual-safe)
         self.stop_t = 0.0 if moving else self.stop_t + 1.0 / self.control_hz
         info = self._info(s)
         reward, done = self._reward(info, d.qpos[0] - x0, d.qpos[1] - y0, action, self.gait.edge_events - ev0)
