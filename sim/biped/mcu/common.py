@@ -73,6 +73,8 @@ class OracleResidual:
 def run(env, policy, seed, oracle=None):
     """One episode. policy(obs) -> action. Returns (result dict, [(obs, teacher_action)] if oracle given)."""
     obs, info = env.reset(seed=seed)
+    if hasattr(policy, "reset"):
+        policy.reset()
     if oracle is not None:
         oracle.reset(info)
     pairs, done, ret, steps = [], False, 0.0, 0

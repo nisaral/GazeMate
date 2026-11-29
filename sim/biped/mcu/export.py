@@ -17,8 +17,14 @@ from pathlib import Path
 
 import numpy as np
 
+def _simnorm8(x):
+    g = x.reshape(*x.shape[:-1], -1, 8)
+    e = np.exp(g - g.max(-1, keepdims=True))
+    return (e / e.sum(-1, keepdims=True)).reshape(x.shape)
+
+
 ACTS = {"relu": lambda x: np.maximum(x, 0), "tanh": np.tanh, "elu": lambda x: np.where(x > 0, x, np.exp(np.minimum(x, 0)) - 1),
-        "none": lambda x: x}
+        "none": lambda x: x, "simnorm8": _simnorm8}
 
 
 def actor_from_torch(seq, mean, std, out_act="tanh"):
@@ -123,7 +129,12 @@ static void {name}_dense(const float* x, int nin, const int8_t* W, const float* 
   for (int o = 0; o < nout; o++){{
     int32_t acc = 0; const int8_t* w = W + o * nin;
     for (int i = 0; i < nin; i++) acc += (int32_t)xq[i] * (int32_t)w[i];
-    y[o] = {name}_act((float)acc * (as * ws[o]) + b[o], kind);
+    y[o] = {name}_act((float)acc * (as * ws[o]) + b[o], kind == 4 ? 0 : kind);
+  }}
+  if (kind == 4) for (int g = 0; g < nout; g += 8){{          // SimNorm: softmax over groups of 8 (TD-MPC2 latent)
+    float m = y[g]; for (int i = 1; i < 8; i++) if (y[g + i] > m) m = y[g + i];
+    float s = 0; for (int i = 0; i < 8; i++){{ y[g + i] = expf(y[g + i] - m); s += y[g + i]; }}
+    for (int i = 0; i < 8; i++) y[g + i] /= s;
   }}
 }}
 // One control step: obs (raw sensor vector, see sim/biped/biped_env.py obs_mode="mcu") -> actions in [-1, 1]
@@ -131,7 +142,7 @@ static void {name}_step(const float* obs, float* act){{
   static float a[{width}], c[{width}];
   for (int i = 0; i < {nin}; i++) a[i] = (obs[i] - {name}_mean[i]) / {name}_std[i];
 """)
-    kinds = {"relu": 1, "tanh": 2, "elu": 3, "none": 0}
+    kinds = {"relu": 1, "tanh": 2, "elu": 3, "none": 0, "simnorm8": 4}
     src, dst = "a", "c"
     for i, l in enumerate(L):
         o, n = l["Wq"].shape

@@ -30,6 +30,10 @@ JOBS = {
     "ppo-res-beam": ("python -u sim/biped/mcu/ppo_res.py --steps 1500000 --n-envs 4 --eval-n 20", False),
     "ars-grid": ("python -u sim/biped/mcu/ars.py --grid --iters 300 --dirs 16 --top 8 --procs 4 --eval-n 20", False),
     "ars-beam": ("python -u sim/biped/mcu/ars.py --iters 300 --dirs 16 --top 8 --procs 4 --eval-n 20", False),
+    # world-model-trained actors (GPU for the model, 4 CPUs for the rollouts)
+    "wm-tdmpc-grid": ("python -u sim/biped/mcu/wm_actor.py --method tdmpc --grid --rounds 5 --eps 16 --model-steps 8000 --actor-steps 6000 --procs 4 --eval-n 20", True),
+    "wm-jepa-grid": ("python -u sim/biped/mcu/wm_actor.py --method jepa --grid --rounds 5 --eps 16 --model-steps 8000 --actor-steps 6000 --procs 4 --eval-n 20", True),
+    "wm-dreamer-grid": ("python -u sim/biped/mcu/wm_actor.py --method dreamer --grid --rounds 5 --eps 16 --model-steps 8000 --actor-steps 6000 --procs 4 --eval-n 20", True),
     # laptop-side PPO baselines for the Dream Lab table
     "ppo-study": ("python -u sim/biped/train_ppo_biped.py --task patrol --world study_table --mode command --steps 300000 --n-envs 4 --eval-n 10", False),
     "ppo-bed": ("python -u sim/biped/train_ppo_biped.py --task patrol --world bed --mode command --steps 300000 --n-envs 4 --eval-n 10", False),
