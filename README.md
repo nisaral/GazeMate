@@ -39,6 +39,7 @@ pipeline is developed and tested.
 
 | Path | What |
 |---|---|
+| [`docs/build_walker.md`](docs/build_walker.md) | **Walker build and setup**: parts, dimensions that match the twin, pin map, flashing, servo calibration, first walk, adding a policy |
 | [`docs/biped_plan.md`](docs/biped_plan.md) | v3.1 biped: feasibility, kit reuse, buy list, no-solder build, wiring, learning plan |
 | [`docs/walker_quad_plan.md`](docs/walker_quad_plan.md) | v3.0 quadruped alternative |
 | [`docs/task.md`](docs/task.md) | v1 head: Find-and-Point task and benchmark protocol |

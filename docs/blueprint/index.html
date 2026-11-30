@@ -135,7 +135,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var
     <div>
       <div class="eyebrow">Drawing GM-004 · 4-servo desk biped · built from the EB-KIT-085 kit</div>
       <h1>GazeMate Blueprint</h1>
-      <p class="lede">GazeMate is now a small two-legged walker. It has 4 SG90 servos (2 from the kit, 2 bought). Each leg has a hip that twists the leg and an ankle that tilts the body onto one foot. A camera head made from the kit bracket and a distance sensor watch for the table edge. The world model learns when this wobbly robot can safely lift a foot, and it learns to stop <em>before</em> the edge instead of relying on the last-moment reflex. About ₹1,000 of extra parts, and no soldering if you buy pre-soldered boards. Click any part to inspect, measure or remove it, follow the assembly guide, or watch it patrol the desk.</p>
+      <p class="lede">GazeMate is now a small two-legged walker. It has 4 SG90 servos (2 from the kit, 2 bought). Each leg has a hip that twists the leg and an ankle that tilts the body onto one foot. A camera head made from the kit bracket and a distance sensor watch for the table edge. A tiny learned policy running on the ESP32 itself, trained in a matching MuJoCo twin, corrects the wobbly gait and stops <em>before</em> the edge, while the reflexes stay on as a safety net. About ₹1,000 of extra parts, and no soldering if you buy pre-soldered boards. Click any part to inspect, measure or remove it, follow the assembly guide, or watch it patrol the desk.</p>
     </div>
     <div class="tb-cells">
       <div><span class="eyebrow">Scale</span><b>1 grid = 1 cm</b></div>
@@ -182,7 +182,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var
       <div>
         <div class="eyebrow">Software ↔ hardware</div>
         <h2>How the code connects to the robot</h2>
-        <p>The ESP32-CAM streams video and runs a small gait engine. The laptop sends high-level commands (walk speed, turn), and the robot turns them into a shift-and-twist gait. Two safety reflexes run on the robot itself: an edge stop from the distance sensor and a fall stop from the IMU. The world model's job is to make those reflexes unnecessary. Dashed boxes are not built yet.</p>
+        <p>Everything that drives the robot runs on the ESP32 itself; no laptop is needed. A shift-and-twist gait engine (50 Hz) walks, a tiny int8 policy (10 Hz, about 8 KB) corrects it, and two safety reflexes always have the final say: an edge stop from the distance sensor and a fall stop from the IMU. The laptop and Kaggle are only for training in the MuJoCo twin. Dashed boxes are not built yet.</p>
       </div>
       <div class="legend"><span><i></i>data</span><span><i class="cmd"></i>motor commands</span><span><i class="off"></i>offline training</span></div>
     </div>
@@ -235,7 +235,7 @@ const COMPONENTS = [
    specs:[['Bus','I²C 0x68'],['Mount','flat on the top deck, arrow forward'],['Fall reflex','tilt > 35° → servos go limp'],['Soldering','pre-soldered versions exist (Zbotic), otherwise 4 header pins']]},
   {id:'tof', name:'VL53L0X distance sensor (edge reflex)', short:'Edge sensor', cat:'buy', price:200, parent:'rover', def:true,
    role:'Looks 45° down and ahead at the desk. When the reading suddenly jumps, the floor is gone and the gait freezes. This is the last-moment backup.',
-   specs:[['Bus','I²C 0x29'],['Sees','desk ~10 cm ahead of the hips'],['Reflex','distance jump > 4 cm → stop forward gait'],['Soldering','check the listing: many ship with loose header pins']],
+   specs:[['Bus','I²C 0x29'],['Sees','desk ~10 cm ahead of the hips'],['Reflex','distance jump > 2 cm → freeze for 0.15 s, stay stopped until clear for 1 s'],['Upgrade','VL53L5CX 8×8 grid (₹800–1,300, same I²C address, same pins): best policy 90 → 95 in simulation'],['Soldering','check the listing: many ship with loose header pins']],
    note:{t:'Test it by hand first: hold the robot at the desk edge and check the legs freeze. IR edge sensors (TCRT5000) only work within ~2 cm, and the body rocks too much for them.'}},
   {id:'bracket', name:'Kit U-bracket (neck)', short:'Neck bracket', cat:'kit', parent:'rover', def:true,
    role:'The kit’s pan-tilt bracket stands on the top deck as a fixed neck. A neck servo can be added later.', specs:[['Tilt','camera fixed 25° down']]},
@@ -249,7 +249,7 @@ const COMPONENTS = [
    role:'Absorb the current spikes when the servos move, so the ESP32 doesn’t reset.', specs:[['Rating','≥10 V'],['Polarity','stripe to −'],['Fixing','legs straight into the breadboard rails']]},
   {id:'tether', name:'2 m power tether to a phone charger', short:'Tether', cat:'buy', price:50, parent:'rover', def:true,
    role:'Training power. Thin 2-core wire from your phone charger, hung from above so it never pulls the robot sideways. No battery weight high up on a robot that balances.',
-   specs:[['Charger','one you own, 5 V 2 A+'],['Peak current','~1–1.5 A (2 ankles holding + 1 hip moving + Wi-Fi)'],['Cable','2-core, 0.5 mm², hung loosely from a shelf or lamp']]},
+   specs:[['Charger','one you own, 5 V 2 A+'],['Peak current','up to ~2 A when all 4 servos push at once + Wi-Fi; use a 2 A+ charger and a 470–1000 µF capacitor on the servo rail'],['Cable','2-core, 0.5 mm², hung loosely from a shelf or lamp']]},
   {id:'charger', name:'Phone charger 5 V 2 A+ (you own)', short:'Charger', cat:'own', price:0, parent:'bench', def:true,
    role:'Powers the robot through the tether.', specs:[['Need','2 A or more']]},
   {id:'jumpers', name:'Jumper wire pack (M-M, M-F, F-F)', short:'Jumpers', cat:'buy', price:80, parent:null, def:true,
@@ -274,25 +274,25 @@ const LEGS = ['legL','legR'];
 /* ---------------- software map ---------------- */
 const NODES = [
   {id:'cam', col:0, y:40, t:'OV2640 camera', s:'25° down, sees the edge', hw:['esp32'], d:'Streams 320×240 frames. The tilted view shows the desk 10–40 cm ahead, so the edge is visible long before the robot reaches it.'},
-  {id:'fw', col:0, y:125, t:'Walker firmware', s:'gait engine + reflexes', hw:['esp32','pca'], planned:true, badge:'to write', d:'Turns /walk?v=&w= into 4 servo angles with a shift-and-twist gait: two ankle oscillators tilt the weight onto one foot, two hip oscillators 90° later swing the lifted foot. It runs the edge and fall reflexes and holds still, standing on both feet, if no command arrives for 0.5 s.'},
+  {id:'fw', col:0, y:125, t:'Walker firmware', s:'gait + policy + reflexes', hw:['esp32','pca'], badge:'built', d:'firmware/gazemate_walker: a 50 Hz shift-and-twist gait engine (gait.h, matches the simulator to 0.00006 rad), an optional 10 Hz int8 policy (policy.h) that corrects speed, turn, tilt and step time, the edge and fall reflexes, a phone page with voice commands, and a servo calibration page saved to flash.'},
   {id:'legs', col:0, y:210, t:'2 legs · 4 servos', s:'PCA9685 ch0–3', hw:['legL','legR','pca'], d:'Hip (twist) and ankle (tilt) SG90 per leg. 12 spare PCA channels take a neck, arms or a laser.'},
   {id:'edge', col:0, y:295, t:'Edge reflex', s:'VL53L0X, 45° down', hw:['tof'], d:'Last-moment safety. A sudden jump in distance means no desk, and forward gait freezes. It never depends on Wi-Fi.'},
   {id:'imu', col:0, y:380, t:'Balance + fall reflex', s:'MPU6050 roll', hw:['imu'], d:'Body roll tells the world model whether the weight is really over the stance foot. The robot goes limp if it tips past 35°, to save the servos.'},
   {id:'stream', col:1, y:60, t:'Video + sensors', s:':81 stream · /state', hw:['esp32'], d:'Frames plus IMU, distance and servo targets, about 15 times a second.'},
-  {id:'api', col:1, y:240, t:'Control API', s:':80 /walk /pose /state', hw:['esp32'], d:'High-level commands: walk speed, turn rate, body height. The same pattern as the current /servo API, so mock_robot.py and the ROS bridge carry over.'},
+  {id:'api', col:1, y:240, t:'Phone page + API', s:':80 /cmd /mode /state /calib', hw:['esp32'], d:'Walk, stop, turn (buttons or voice), edge-safe / patrol modes, live state, and servo trims. The robot works with no laptop.'},
   {id:'det', col:2, y:30, t:'Scene cues', s:'desk vs drop, objects', hw:[], d:'Segments desk surface from the drop beyond it, and later finds objects to walk to.'},
   {id:'obs', col:2, y:115, t:'Observation', s:'image + IMU + distance', hw:[], d:'Camera frame, body tilt, distance reading and the last command. Everything the policy and world model see.'},
   {id:'over', col:2, y:205, t:'Overhead phone cam', s:'measures speed + drift', hw:['phonecam'], planned:true, d:'Optional free upgrade. It measures how far and how straight the robot walked, which becomes the training reward with no human scoring.'},
   {id:'ros', col:2, y:310, t:'ROS 2 bridge', s:'cmd_vel · imu · range', hw:['esp32'], d:'Standard ROS messages: Twist for walking, Imu, Range for the edge sensor.'},
   {id:'face', col:2, y:395, t:'Browser face', s:'face_server.py :8090', hw:[], d:'Animated eyes on a phone: walking, careful, stopped at the edge.'},
   {id:'cpg', col:3, y:30, t:'Scripted oscillator gait', s:'hand-tuned baseline', hw:[], badge:'baseline', d:'Four sine waves with fixed amplitudes, like the classic Otto-style bipeds. It walks, but drifts, tips over when the tilt is mistuned, and only stops at the reflex. This is what the learned models must beat.'},
-  {id:'ppo', col:3, y:115, t:'PPO policy', s:'model-free, trained in sim', hw:[], d:'Learns gait corrections in simulation. It reacts to what it sees now, with no imagination.'},
-  {id:'wm', col:3, y:205, t:'World model (RSSM)', s:'how this robot walks', hw:[], badge:'core', planned:true, d:'Predicts the next frame, body roll and distance from commands. It learns how far this robot must tilt before a foot can lift, how it drifts, and when it is about to tip, and it imagines the edge before the reflex sees it. The pipeline is being validated on the head task first.'},
-  {id:'plan', col:3, y:290, t:'CEM planner', s:'imagines falls safely', hw:[], planned:true, d:'Tries 1000 command sequences in imagination and rejects any where the robot walks off the desk or tips over sideways. It executes the best safe first step.'},
-  {id:'ac', col:3, y:375, t:'Dream actor-critic', s:'learns gait in imagination', hw:[], planned:true, d:'Dreamer-style: practises walking inside the world model, so the real robot is only used to collect data. DayDreamer showed a real quadruped learning to walk in about 1 hour this way. No one has published this on a ₹70-servo biped.'},
-  {id:'twin', col:4, y:30, t:'MuJoCo biped twin', s:'4 servos, desk, edge', hw:['legL','legR','body'], planned:true, badge:'next', d:'A digital copy with servo lag, backlash, foot slip and the real foot size, so training (and tipping over) can start before any part arrives.'},
-  {id:'env', col:4, y:115, t:'Gym tasks', s:'walk · stop · patrol · go-to', hw:[], planned:true, d:'Walk straight, stop before the edge with no reflex triggers, patrol the desk, walk to an object. The real robot gets calibrated values from from_params().'},
-  {id:'train', col:4, y:205, t:'Training on Colab', s:'PPO · world model', hw:[], d:'The same Colab CLI pipeline already used for the head task.'},
+  {id:'ppo', col:3, y:115, t:'Residual RL policies', s:'PPO · CrossQ · FastTD3 · ARS', hw:[], d:'Learn small corrections on top of the gait from a reward in simulation. Best so far: residual PPO 74, CrossQ 73 (int8 score, gait alone 52–54).'},
+  {id:'wm', col:3, y:205, t:'World-model actors', s:'TD-MPC2 · JEPA · JEPA-Σ', hw:[], badge:'tested', d:'Learn a compact latent model of how the robot moves, then train a small actor with it and export only the actor to the chip (41 KB). TD-MPC2-lite 65, JEPA-lite 64: better than the gait alone, behind imitation on this task.'},
+  {id:'plan', col:3, y:290, t:'Teacher → student', s:'DAgger imitation · best', hw:[], badge:'best', d:'A privileged simulator teacher that sees the true edges is copied by a tiny student that only uses the IMU and distance readings. Scores 95 (8×8 grid) and 90 (single beam) at 8 KB, 73 µs per decision. Currently the one to flash.'},
+  {id:'ac', col:3, y:375, t:'Dreamer-lite + flow student', s:'training on Kaggle', hw:[], planned:true, d:'A GRU-memory world-model actor and a flow-matching teacher distilled into a tiny student. Results are published to the Dream Lab as they finish.'},
+  {id:'twin', col:4, y:30, t:'MuJoCo biped twin', s:'4 servos, 6 worlds', hw:['legL','legR','body'], badge:'built', d:'Same dimensions and masses as this blueprint (5.2 cm hip spacing, 5.75 cm hip height, 3.2 × 5.6 cm feet, ~150 g). Models SG90 torque, speed, deadband, backlash and offsets, surface friction, sensor noise and delay. Worlds: desk, study table, bed, steps, rough desk, room. Runs live in the Dream Lab.'},
+  {id:'env', col:4, y:115, t:'Tasks + benchmark', s:'walk · edge · step · patrol · goto', hw:[], d:'The firmware builds exactly the same observation as the simulator (obs_mode mcu). Every method is scored on 6 scenarios × 20 unseen random worlds.'},
+  {id:'train', col:4, y:205, t:'Training on Kaggle', s:'free GPUs + CPUs', hw:[], d:'tools/kaggle_jobs.py pushes each method as a Kaggle job and publishes results to the Dream Lab. Each actor is quantised to int8, written to a C header, and checked against Python with gcc.'},
   {id:'collect', col:4, y:290, t:'Data collection', s:'sim + tethered real runs', hw:[], d:'Logs (frames, IMU, distance, commands). Tethered real runs fine-tune the world model on the actual robot.'},
 ];
 const EDGES = [
@@ -319,6 +319,7 @@ const STEPS = [
   {t:'Power: terminal, capacitors, tether', add:['terminal','caps','tether','charger'], w:'none', x:'Fix the screw terminal on the deck. Screw in the tether and run two jumpers to the breadboard rails. Push both capacitors into the rails, <b>stripe to −</b>. Hang the tether from above so it can’t pull the robot sideways.'},
   {t:'Wiring (no soldering)', add:['jumpers'], w:'sig', x:'I²C: <code>GPIO14</code> → SCL rail and <code>GPIO15</code> → SDA rail on the breadboard, then one jumper from each rail to the PCA9685, MPU6050 and VL53L0X. Servos plug into the PCA9685: hips ch0 (L) / ch1 (R), ankles ch2 (L) / ch3 (R).'},
   {t:'Power wiring', add:[], w:'all', x:'Breadboard 5 V rail goes to PCA9685 <code>V+</code> and ESP32 <code>5V</code>. The GND rail goes to every GND. The sensor boards take power from the ESP32’s 3.3 V pin via the 3.3 V rail.'},
+  {t:'Calibrate the servos', add:[], w:'all', x:'Flash the walker firmware, open the robot’s web page, and open <b>Servo calibration</b>. Press Start (all joints to 0), nudge each servo until the legs are straight and the feet flat, check each direction with <b>Test +</b> (flip any that go the wrong way), then Save. The trims stay in flash.'},
   {t:'First steps', add:[], w:'all', x:'Hold it in the air and check the ankles tilt the same way and the hips swing the lifted foot forward. Tune the tilt on the floor until one foot clearly lifts without tipping. Test both reflexes by hand. Only then let it walk on the desk.'},
 ];
 
@@ -587,7 +588,7 @@ function renderInspector(){
   if (!selected){
     el.innerHTML = `<div class="eyebrow">Assembly</div><h3>GazeMate biped, v3.1</h3>
       <p class="role">A ~16 cm tall two-legged walker with big flat feet. Each leg has a hip servo that twists the leg and an ankle servo that tilts the robot onto one foot. All 4 servos, the IMU and the edge sensor share one PCA9685 I²C bus, split on a mini breadboard so nothing needs soldering. A camera head made from the kit bracket looks ahead and down.</p>
-      <dl class="specs"><dt>Speed</dt><dd>~1–2 cm/s shift-and-twist gait</dd><dt>Size</dt><dd>8.4 × 5.6 cm footprint, ~16 cm tall, ~150 g</dd><dt>Power</dt><dd>2 m tether from a phone charger</dd><dt>Brain</dt><dd>laptop over Wi-Fi; gait engine + reflexes on the robot</dd></dl>
+      <dl class="specs"><dt>Speed</dt><dd>~1–1.5 cm/s shift-and-twist gait (simulated)</dd><dt>Size</dt><dd>8.4 × 5.6 cm footprint, ~16 cm tall, ~150 g</dd><dt>Power</dt><dd>2 m tether from a phone charger</dd><dt>Brain</dt><dd>all on the ESP32: gait engine + 8 KB int8 policy + reflexes; laptop only for training</dd></dl>
       <div class="note good">Watch the body roll onto one foot before the other foot lifts and twists forward. With <b>World model</b> on, it sees the edge coming (green ring) and slows to a stop early. Switch it off and only the distance-sensor reflex stops it, much closer to the edge. Remove the edge sensor <i>and</i> switch the world model off to see why both exist.</div>`;
     return;
   }

@@ -16,6 +16,7 @@
 #include <Wire.h>
 #include <WiFi.h>
 #include <WebServer.h>
+#include <Preferences.h>         // built into the ESP32 core: servo trims survive power-off
 #include "gait.h"
 #include "secrets.h"            // const char* WIFI_SSID, WIFI_PASS (copy secrets.example.h)
 #ifdef GM_POLICY
@@ -36,6 +37,26 @@ const int SERVO_CH[4] = {0, 1, 2, 3};
 // pulse (us) at 0 rad and us per rad; SG90: ~1500 us centre, ~600 us per 60 deg. Trim per servo after assembly.
 float SERVO_CENTER_US[4] = {1500, 1500, 1500, 1500};
 float SERVO_US_PER_RAD[4] = {573, -573, 573, -573};   // signs follow the mounting (mirror on the right side)
+const char* SERVO_NAME[4] = {"hip_L", "hip_R", "ankle_L", "ankle_R"};
+Preferences prefs;
+bool calibMode = false;                // servo calibration: gait off, servos hold the commanded test pose
+float calibQ[4] = {0, 0, 0, 0};
+void trimsLoad() {
+  prefs.begin("gm", true);
+  for (int i = 0; i < 4; i++) {
+    char k[8]; snprintf(k, sizeof k, "c%d", i); SERVO_CENTER_US[i] = prefs.getFloat(k, SERVO_CENTER_US[i]);
+    snprintf(k, sizeof k, "s%d", i); SERVO_US_PER_RAD[i] = prefs.getFloat(k, SERVO_US_PER_RAD[i]);
+  }
+  prefs.end();
+}
+void trimsSave() {
+  prefs.begin("gm", false);
+  for (int i = 0; i < 4; i++) {
+    char k[8]; snprintf(k, sizeof k, "c%d", i); prefs.putFloat(k, SERVO_CENTER_US[i]);
+    snprintf(k, sizeof k, "s%d", i); prefs.putFloat(k, SERVO_US_PER_RAD[i]);
+  }
+  prefs.end();
+}
 
 void pcaWrite(uint8_t reg, uint8_t v) { Wire.beginTransmission(PCA); Wire.write(reg); Wire.write(v); Wire.endTransmission(); }
 void pcaInit() {
@@ -135,7 +156,14 @@ const char PAGE[] PROGMEM = R"HTML(<!doctype html><meta name=viewport content="w
 <h2>GazeMate</h2><button id=mic>🎤 Say a command</button><br>
 <button onclick="c('walk')">Walk</button><button onclick="c('stop')">Stop</button><button onclick="c('left')">Left</button><button onclick="c('right')">Right</button><br>
 Mode: <button onclick="m(1)">Edge-safe</button><button onclick="m(3)">Patrol</button><button onclick="m(0)">Walk only</button><button onclick="c('calibrate')">Calibrate</button>
+<details><summary>Servo calibration (do this once after building)</summary>
+<p>1. Press <b>Start</b>: all servos go to 0 (straight legs, flat feet). 2. Nudge each servo until its leg is straight and its foot flat.
+3. Hold the robot in the air and press <b>Test +</b> (same sign convention as the simulator, same for both legs):
+a hip should turn its toe to the <b>left</b> (anticlockwise seen from above); an ankle should lift the <b>left edge</b> of its foot. If it goes the other way, press <b>Flip</b>. 4. <b>Save</b>.</p>
+<button onclick="k('start')">Start</button><button onclick="k('save')">Save</button><button onclick="k('end')">Finish</button><div id=cal></div></details>
 <p id=heard></p><div id=s></div><script>
+function k(x,i,v){fetch('/calib?a='+x+'&i='+(i??0)+'&v='+(v??0))}
+const N=['hip_L','hip_R','ankle_L','ankle_R'];cal.innerHTML=N.map((n,i)=>`<div>${n}: <button onclick="k('trim',${i},-10)">−10 µs</button><button onclick="k('trim',${i},-2)">−2</button><button onclick="k('trim',${i},2)">+2</button><button onclick="k('trim',${i},10)">+10 µs</button><button onclick="k('test',${i},0.3)">Test +</button><button onclick="k('flip',${i})">Flip</button></div>`).join('');
 function c(x){fetch('/cmd?c='+x)} function m(i){fetch('/mode?m='+i)}
 setInterval(()=>fetch('/state').then(r=>r.text()).then(t=>s.textContent=t),500);
 const R=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -146,6 +174,7 @@ r.onresult=e=>{const t=e.results[0][0].transcript.toLowerCase();heard.textConten
 
 void handleCmd() {
   String c = server.arg("c");
+  if (calibMode) { server.send(200, "text/plain", "finish calibration first"); return; }
   if (c == "walk") { running = true; vCmd = 1; wCmd = 0; }
   else if (c == "stop") { running = false; vCmd = 0; wCmd = 0; }
   else if (c == "left") { running = true; vCmd = 0; wCmd = 0.8f; }
@@ -153,11 +182,24 @@ void handleCmd() {
   else if (c == "calibrate") { running = false; calibrate(); }
   server.send(200, "text/plain", "ok");
 }
+void handleCalib() {
+  String a = server.arg("a"); int i = constrain(server.arg("i").toInt(), 0, 3); float v = server.arg("v").toFloat();
+  if (a == "start") { running = false; calibMode = true; for (int j = 0; j < 4; j++) calibQ[j] = 0; }
+  else if (a == "trim") { SERVO_CENTER_US[i] = constrain(SERVO_CENTER_US[i] + v, 1000.f, 2000.f); calibQ[i] = 0; }
+  else if (a == "test") { for (int j = 0; j < 4; j++) calibQ[j] = 0; calibQ[i] = constrain(v, -0.5f, 0.5f); }
+  else if (a == "flip") { SERVO_US_PER_RAD[i] = -SERVO_US_PER_RAD[i]; calibQ[i] = 0; }
+  else if (a == "save") trimsSave();
+  else if (a == "end") { calibMode = false; for (int j = 0; j < 4; j++) calibQ[j] = 0; }
+  if (calibMode) servosSet(calibQ);
+  server.send(200, "text/plain", "ok");
+}
 void handleState() {
-  char b[320];
-  snprintf(b, sizeof b, "mode %s | %s\nroll %.1f pitch %.1f deg | heading %.0f deg\ndistance %.1f cm (desk %.1f) | edge reflex %s | fall %s\ngait act %.2f | cmd v %.1f w %.1f",
+  char b[480];
+  int n = snprintf(b, sizeof b, "mode %s | %s\nroll %.1f pitch %.1f deg | heading %.0f deg\ndistance %.1f cm (desk %.1f) | edge reflex %s | fall %s\ngait act %.2f | cmd v %.1f w %.1f",
            MODES[mode], running ? "RUNNING" : "stopped", roll * RAD_TO_DEG, pitch * RAD_TO_DEG, heading * RAD_TO_DEG,
            tof * 100, gait.tof_desk * 100, gait.edge ? "FIRED (warning)" : "clear", gait.limp ? "LIMP" : "ok", gait.act, vCmd, wCmd);
+  for (int i = 0; i < 4 && n < (int)sizeof b; i++)
+    n += snprintf(b + n, sizeof b - n, "\n%s centre %.0f us, %+.0f us/rad%s", SERVO_NAME[i], SERVO_CENTER_US[i], SERVO_US_PER_RAD[i], calibMode ? " (calibrating)" : "");
   server.send(200, "text/plain", b);
 }
 
@@ -165,6 +207,7 @@ void handleState() {
 void setup() {
   Serial.begin(115200);
   Wire.begin(15, 14, 400000);
+  trimsLoad();
   pcaInit(); imuInit();
 #ifdef GM_TOF_GRID
   grid.begin(); grid.setResolution(64); grid.setRangingFrequency(15); grid.startRanging();
@@ -180,6 +223,7 @@ void setup() {
   server.on("/cmd", handleCmd);
   server.on("/mode", [] { mode = constrain(server.arg("m").toInt(), 0, 4); server.send(200, "text/plain", "ok"); });
   server.on("/state", handleState);
+  server.on("/calib", handleCalib);
   server.begin();
   Serial.printf("GazeMate walker ready: http://%s/\n", WiFi.localIP().toString().c_str());
 }
@@ -192,6 +236,7 @@ void loop() {
   if (now - lastTick < 20000) return;                  // 50 Hz
   float dt = (now - lastTick) * 1e-6f; lastTick = now;
   imuRead(dt); tofRead();
+  if (calibMode) { servosSet(calibQ); return; }        // calibration holds the test pose; gait and policy are paused
   float v = running ? vCmd : 0, w = running ? wCmd : 0;
 #ifdef GM_POLICY
   if (running && vCmd > 0 && (tick % 5) == 0) {         // 10 Hz, like training (control_hz=10)
