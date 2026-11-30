@@ -105,6 +105,38 @@
    "minutes": 106.7
   },
   {
+   "name": "CrossQ",
+   "family": "off-policy RL",
+   "year": 2024,
+   "sensor": "8x8 ToF",
+   "status": "done",
+   "cost": {
+    "params": 7108,
+    "flash_kb": 8.2,
+    "macs": 6976,
+    "esp32s3_us": 72.7
+   },
+   "score_fp32": 75,
+   "score_int8": 73,
+   "fp32": {
+    "edge": "0/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 13/20 big ones",
+    "rough": "-0.0 cm/s, 8.8 cm drift per 30 cm, 2/20 tip-overs",
+    "study": "13/20 runs safe, 90 cm2 covered",
+    "bed": "20/20 runs safe, 281 cm2 covered",
+    "room": "1.0 cm/s, 5.7 cm drift per 30 cm, 0/20 tip-overs"
+   },
+   "int8": {
+    "edge": "0/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 13/20 big ones",
+    "rough": "1.2 cm/s, 5.8 cm drift per 30 cm, 2/20 tip-overs",
+    "study": "13/20 runs safe, 93 cm2 covered",
+    "bed": "20/20 runs safe, 304 cm2 covered",
+    "room": "1.0 cm/s, 5.1 cm drift per 30 cm, 1/20 tip-overs"
+   },
+   "minutes": 125.5
+  },
+  {
    "name": "PPO (residual)",
    "family": "model-free RL",
    "year": 2017,
@@ -346,13 +378,6 @@
    "name": "FastSAC / FlashSAC-style",
    "family": "off-policy RL",
    "year": 2026,
-   "sensor": "8x8 ToF",
-   "status": "training on Kaggle"
-  },
-  {
-   "name": "CrossQ",
-   "family": "off-policy RL",
-   "year": 2024,
    "sensor": "8x8 ToF",
    "status": "training on Kaggle"
   },
