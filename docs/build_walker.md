@@ -90,6 +90,9 @@ I²C addresses: PCA9685 `0x40`, MPU6050 `0x68`, VL53L0X or VL53L5CX `0x29`.
 3. **Flash.** Connect the CP2102 (TX→U0R, RX→U0T, GND, 5V), connect `IO0` to GND, press reset, and
    upload `firmware/gazemate_walker/gazemate_walker.ino`. Then remove the `IO0` wire and press reset
    again.
+   Command-line alternative: `arduino-cli compile -b esp32:esp32:esp32cam firmware/gazemate_walker`. Checked with
+   ESP32 core 4.0.0: gait only uses 1.05 MB of the 3 MB program space and 52 KB of the 320 KB RAM; with the 8×8 sensor and its
+   policy, 1.15 MB and 55 KB.
 4. **Open the page.** The serial monitor (115200) prints `GazeMate walker ready: http://<ip>/`. Open that
    address on your phone, on the same Wi-Fi.
 
