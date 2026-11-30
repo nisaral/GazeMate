@@ -73,6 +73,38 @@
    "minutes": 14.9
   },
   {
+   "name": "FastTD3-style",
+   "family": "off-policy RL",
+   "year": 2025,
+   "sensor": "8x8 ToF",
+   "status": "done",
+   "cost": {
+    "params": 7108,
+    "flash_kb": 8.2,
+    "macs": 6976,
+    "esp32s3_us": 72.7
+   },
+   "score_fp32": 76,
+   "score_int8": 77,
+   "fp32": {
+    "edge": "0/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 0/20 big ones",
+    "rough": "0.6 cm/s, 9.0 cm drift per 30 cm, 2/20 tip-overs",
+    "study": "20/20 runs safe, 26 cm2 covered",
+    "bed": "20/20 runs safe, 25 cm2 covered",
+    "room": "0.0 cm/s, 119.8 cm drift per 30 cm, 0/20 tip-overs"
+   },
+   "int8": {
+    "edge": "1/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 0/20 big ones",
+    "rough": "-0.0 cm/s, 51.4 cm drift per 30 cm, 2/20 tip-overs",
+    "study": "20/20 runs safe, 26 cm2 covered",
+    "bed": "20/20 runs safe, 25 cm2 covered",
+    "room": "0.0 cm/s, 61.1 cm drift per 30 cm, 0/20 tip-overs"
+   },
+   "minutes": 129.1
+  },
+  {
    "name": "PPO (residual)",
    "family": "model-free RL",
    "year": 2017,
@@ -364,13 +396,6 @@
    "name": "Flow-matching teacher -> student",
    "family": "flow matching + on-policy distillation",
    "year": 2026,
-   "sensor": "8x8 ToF",
-   "status": "training on Kaggle"
-  },
-  {
-   "name": "FastTD3-style",
-   "family": "off-policy RL",
-   "year": 2025,
    "sensor": "8x8 ToF",
    "status": "training on Kaggle"
   },
