@@ -169,6 +169,38 @@
    "minutes": 125.5
   },
   {
+   "name": "FastSAC / FlashSAC-style",
+   "family": "off-policy RL",
+   "year": 2026,
+   "sensor": "8x8 ToF",
+   "status": "done",
+   "cost": {
+    "params": 7108,
+    "flash_kb": 8.2,
+    "macs": 6976,
+    "esp32s3_us": 72.7
+   },
+   "score_fp32": 66,
+   "score_int8": 66,
+   "fp32": {
+    "edge": "0/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 0/20 big ones",
+    "rough": "-0.2 cm/s, 9.3 cm drift per 30 cm, 2/20 tip-overs",
+    "study": "15/20 runs safe, 75 cm2 covered",
+    "bed": "20/20 runs safe, 375 cm2 covered",
+    "room": "1.0 cm/s, 3.6 cm drift per 30 cm, 0/20 tip-overs"
+   },
+   "int8": {
+    "edge": "0/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 0/20 big ones",
+    "rough": "-0.2 cm/s, 7.5 cm drift per 30 cm, 2/20 tip-overs",
+    "study": "15/20 runs safe, 80 cm2 covered",
+    "bed": "20/20 runs safe, 424 cm2 covered",
+    "room": "1.1 cm/s, 3.7 cm drift per 30 cm, 0/20 tip-overs"
+   },
+   "minutes": 145.3
+  },
+  {
    "name": "PPO (residual)",
    "family": "model-free RL",
    "year": 2017,
@@ -395,13 +427,6 @@
   {
    "name": "Flow-matching teacher -> student",
    "family": "flow matching + on-policy distillation",
-   "year": 2026,
-   "sensor": "8x8 ToF",
-   "status": "training on Kaggle"
-  },
-  {
-   "name": "FastSAC / FlashSAC-style",
-   "family": "off-policy RL",
    "year": 2026,
    "sensor": "8x8 ToF",
    "status": "training on Kaggle"
