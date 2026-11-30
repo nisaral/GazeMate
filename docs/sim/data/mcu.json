@@ -169,6 +169,38 @@
    "minutes": 84.2
   },
   {
+   "name": "JEPA actor",
+   "family": "world model",
+   "year": 2025,
+   "sensor": "8x8 ToF",
+   "status": "done",
+   "cost": {
+    "params": 38724,
+    "flash_kb": 41.2,
+    "macs": 38272,
+    "esp32s3_us": 398.7
+   },
+   "score_fp32": 60,
+   "score_int8": 64,
+   "fp32": {
+    "edge": "0/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 0/20 big ones",
+    "rough": "-0.0 cm/s, 5.9 cm drift per 30 cm, 3/20 tip-overs",
+    "study": "15/20 runs safe, 99 cm2 covered",
+    "bed": "20/20 runs safe, 91 cm2 covered",
+    "room": "1.2 cm/s, 5.9 cm drift per 30 cm, 2/20 tip-overs"
+   },
+   "int8": {
+    "edge": "0/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 2/20 big ones",
+    "rough": "0.8 cm/s, 5.0 cm drift per 30 cm, 2/20 tip-overs",
+    "study": "15/20 runs safe, 94 cm2 covered",
+    "bed": "20/20 runs safe, 88 cm2 covered",
+    "room": "1.1 cm/s, 6.1 cm drift per 30 cm, 1/20 tip-overs"
+   },
+   "minutes": 98.8
+  },
+  {
    "name": "ARS (linear)",
    "family": "random search",
    "year": 2018,
@@ -321,13 +353,6 @@
    "name": "CrossQ",
    "family": "off-policy RL",
    "year": 2024,
-   "sensor": "8x8 ToF",
-   "status": "training on Kaggle"
-  },
-  {
-   "name": "JEPA actor",
-   "family": "world model",
-   "year": 2025,
    "sensor": "8x8 ToF",
    "status": "training on Kaggle"
   },
