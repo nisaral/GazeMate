@@ -38,7 +38,8 @@
     "bed": "20/20 runs safe, 151 cm2 covered",
     "room": "1.1 cm/s, 2.2 cm drift per 30 cm, 1/20 tip-overs"
    },
-   "minutes": 27.5
+   "minutes": 27.5,
+   "teacher_score": null
   },
   {
    "name": "Flow-matching teacher -> student",
@@ -70,7 +71,8 @@
     "bed": "20/20 runs safe, 139 cm2 covered",
     "room": "1.2 cm/s, 1.5 cm drift per 30 cm, 3/20 tip-overs"
    },
-   "minutes": 32.3
+   "minutes": 32.3,
+   "teacher_score": null
   },
   {
    "name": "Teacher-student (DAgger)",
@@ -102,7 +104,8 @@
     "bed": "20/20 runs safe, 102 cm2 covered",
     "room": "1.0 cm/s, 2.4 cm drift per 30 cm, 0/20 tip-overs"
    },
-   "minutes": 14.9
+   "minutes": 14.9,
+   "teacher_score": null
   },
   {
    "name": "FastTD3-style",
@@ -134,7 +137,36 @@
     "bed": "20/20 runs safe, 25 cm2 covered",
     "room": "0.0 cm/s, 61.1 cm drift per 30 cm, 0/20 tip-overs"
    },
-   "minutes": 129.1
+   "minutes": 129.1,
+   "teacher_score": null
+  },
+  {
+   "name": "Dreamer-lite (GRU memory)",
+   "family": "world model",
+   "year": 2023,
+   "sensor": "8x8 ToF",
+   "status": "done",
+   "cost": null,
+   "score_fp32": 76,
+   "score_int8": 76,
+   "fp32": {
+    "edge": "13/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 3/20 big ones",
+    "rough": "-0.1 cm/s, 8.3 cm drift per 30 cm, 4/20 tip-overs",
+    "study": "15/20 runs safe, 86 cm2 covered",
+    "bed": "20/20 runs safe, 265 cm2 covered",
+    "room": "1.1 cm/s, 7.5 cm drift per 30 cm, 1/20 tip-overs"
+   },
+   "int8": {
+    "edge": "13/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 3/20 big ones",
+    "rough": "-0.1 cm/s, 8.3 cm drift per 30 cm, 4/20 tip-overs",
+    "study": "15/20 runs safe, 86 cm2 covered",
+    "bed": "20/20 runs safe, 265 cm2 covered",
+    "room": "1.1 cm/s, 7.5 cm drift per 30 cm, 1/20 tip-overs"
+   },
+   "minutes": 163.1,
+   "teacher_score": null
   },
   {
    "name": "PPO (residual)",
@@ -166,7 +198,8 @@
     "bed": "20/20 runs safe, 25 cm2 covered",
     "room": "1.0 cm/s, 9.1 cm drift per 30 cm, 1/20 tip-overs"
    },
-   "minutes": 106.7
+   "minutes": 106.7,
+   "teacher_score": null
   },
   {
    "name": "CrossQ",
@@ -198,7 +231,8 @@
     "bed": "20/20 runs safe, 304 cm2 covered",
     "room": "1.0 cm/s, 5.1 cm drift per 30 cm, 1/20 tip-overs"
    },
-   "minutes": 125.5
+   "minutes": 125.5,
+   "teacher_score": null
   },
   {
    "name": "JEPA-Sigma actor",
@@ -230,7 +264,8 @@
     "bed": "18/20 runs safe, 315 cm2 covered",
     "room": "1.2 cm/s, 4.0 cm drift per 30 cm, 4/20 tip-overs"
    },
-   "minutes": 98.2
+   "minutes": 98.2,
+   "teacher_score": null
   },
   {
    "name": "FastSAC / FlashSAC-style",
@@ -262,7 +297,8 @@
     "bed": "20/20 runs safe, 424 cm2 covered",
     "room": "1.1 cm/s, 3.7 cm drift per 30 cm, 0/20 tip-overs"
    },
-   "minutes": 145.3
+   "minutes": 145.3,
+   "teacher_score": null
   },
   {
    "name": "PPO (residual)",
@@ -294,7 +330,8 @@
     "bed": "20/20 runs safe, 356 cm2 covered",
     "room": "0.9 cm/s, 4.7 cm drift per 30 cm, 0/20 tip-overs"
    },
-   "minutes": 177.9
+   "minutes": 177.9,
+   "teacher_score": null
   },
   {
    "name": "TD-MPC2 actor",
@@ -326,7 +363,8 @@
     "bed": "19/20 runs safe, 349 cm2 covered",
     "room": "0.9 cm/s, 7.6 cm drift per 30 cm, 0/20 tip-overs"
    },
-   "minutes": 84.2
+   "minutes": 84.2,
+   "teacher_score": null
   },
   {
    "name": "JEPA actor",
@@ -358,7 +396,8 @@
     "bed": "20/20 runs safe, 88 cm2 covered",
     "room": "1.1 cm/s, 6.1 cm drift per 30 cm, 1/20 tip-overs"
    },
-   "minutes": 98.8
+   "minutes": 98.8,
+   "teacher_score": null
   },
   {
    "name": "ARS (linear)",
@@ -390,7 +429,8 @@
     "bed": "19/20 runs safe, 405 cm2 covered",
     "room": "0.9 cm/s, 6.9 cm drift per 30 cm, 0/20 tip-overs"
    },
-   "minutes": 166.9
+   "minutes": 166.9,
+   "teacher_score": null
   },
   {
    "name": "Tuned gait + reflexes (no network)",
@@ -422,7 +462,8 @@
     "bed": "20/20 runs safe, 69 cm2 covered",
     "room": "1.2 cm/s, 10.5 cm drift per 30 cm, 2/20 tip-overs"
    },
-   "minutes": 0
+   "minutes": 0,
+   "teacher_score": null
   },
   {
    "name": "Tuned gait + reflexes (no network)",
@@ -454,7 +495,8 @@
     "bed": "20/20 runs safe, 60 cm2 covered",
     "room": "1.2 cm/s, 10.6 cm drift per 30 cm, 2/20 tip-overs"
    },
-   "minutes": 0
+   "minutes": 0,
+   "teacher_score": null
   },
   {
    "name": "ARS (linear)",
@@ -486,12 +528,13 @@
     "bed": "19/20 runs safe, 213 cm2 covered",
     "room": "1.2 cm/s, 5.0 cm drift per 30 cm, 4/20 tip-overs"
    },
-   "minutes": 258.6
+   "minutes": 258.6,
+   "teacher_score": null
   },
   {
-   "name": "Dreamer-lite (GRU memory)",
-   "family": "world model",
-   "year": 2023,
+   "name": "World-model planner teacher -> student",
+   "family": "world model (MPPI planning) + distillation",
+   "year": 2026,
    "sensor": "8x8 ToF",
    "status": "training on Kaggle"
   }
