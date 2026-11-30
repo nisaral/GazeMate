@@ -40,6 +40,8 @@ JOBS = {
     "op-crossq-grid": ("python -u sim/biped/mcu/offpolicy.py --algo crossq --grid --steps 800000 --envs 4 --eval-n 20", True),
     "flow-grid": ("python -u sim/biped/mcu/flow_distill.py --grid --teacher-rounds 4 --student-rounds 4 --eps 12 --procs 4 --eval-n 20", True),
     "wm-jepasigma-grid": ("python -u sim/biped/mcu/wm_actor.py --method jepa_sigma --grid --rounds 5 --eps 16 --model-steps 8000 --actor-steps 6000 --procs 4 --eval-n 20", True),
+    # world model as teacher: MPPI planning in a TD-MPC2-style latent model, distilled (DAgger) into the tiny student
+    "wmteacher-grid": ("python -u sim/biped/mcu/wm_teacher.py --grid --wm-rounds 5 --eps 16 --model-steps 8000 --actor-steps 6000 --dagger-iters 5 --dagger-eps 12 --procs 4 --eval-n 20 --teacher-eval-n 10", True),
     "cpg-grid": ("python -u sim/biped/mcu/baseline.py --grid --eval-n 20", False),
     "cpg-beam": ("python -u sim/biped/mcu/baseline.py --eval-n 20", False),
     # laptop-side PPO baselines for the Dream Lab table

@@ -48,6 +48,7 @@ pipeline is developed and tested.
 | [`docs/hardware.md`](docs/hardware.md) | Parts list (India prices), power design, wiring, soldering notes |
 | [`docs/architecture.md`](docs/architecture.md) | Software stack, compute split (RTX 4050 / Kaggle T4), operating modes |
 | [`docs/roadmap.md`](docs/roadmap.md) | 9 phases, deliverables, evaluation protocol |
+| [`docs/world_model_plan.md`](docs/world_model_plan.md) | World model as teacher (plan A), world-model tasks for the real robot (plan B), hardware limits |
 | [`firmware/gazemate_esp32cam/`](firmware/gazemate_esp32cam) | ESP32-CAM firmware: MJPEG stream, HTTP servo control, interlocked laser |
 | [`ros2_ws/src/gazemate_bridge/`](ros2_ws/src/gazemate_bridge) | ROS 2 Jazzy nodes: camera bridge, servo bridge, teleop |
 | [`sim/biped/`](sim/biped) | **v3.1 biped twin**: MuJoCo model, SG90 servo model, gait engine + reflexes (firmware reference), Gym tasks walk/edge/patrol, PPO trainer |
