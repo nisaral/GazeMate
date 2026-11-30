@@ -265,6 +265,38 @@
    "minutes": 0
   },
   {
+   "name": "ARS (linear)",
+   "family": "random search",
+   "year": 2018,
+   "sensor": "8x8 ToF",
+   "status": "done",
+   "cost": {
+    "params": 168,
+    "flash_kb": 0.5,
+    "macs": 164,
+    "esp32s3_us": 1.7
+   },
+   "score_fp32": 58,
+   "score_int8": 52,
+   "fp32": {
+    "edge": "0/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 0/20 big ones",
+    "rough": "1.0 cm/s, 4.1 cm drift per 30 cm, 4/20 tip-overs",
+    "study": "14/20 runs safe, 90 cm2 covered",
+    "bed": "19/20 runs safe, 196 cm2 covered",
+    "room": "1.1 cm/s, 5.5 cm drift per 30 cm, 0/20 tip-overs"
+   },
+   "int8": {
+    "edge": "0/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 0/20 big ones",
+    "rough": "-0.1 cm/s, 7.6 cm drift per 30 cm, 3/20 tip-overs",
+    "study": "14/20 runs safe, 99 cm2 covered",
+    "bed": "19/20 runs safe, 213 cm2 covered",
+    "room": "1.2 cm/s, 5.0 cm drift per 30 cm, 4/20 tip-overs"
+   },
+   "minutes": 258.6
+  },
+  {
    "name": "Flow-matching teacher -> student",
    "family": "flow matching + on-policy distillation",
    "year": 2026,
@@ -289,13 +321,6 @@
    "name": "CrossQ",
    "family": "off-policy RL",
    "year": 2024,
-   "sensor": "8x8 ToF",
-   "status": "training on Kaggle"
-  },
-  {
-   "name": "ARS (linear)",
-   "family": "random search",
-   "year": 2018,
    "sensor": "8x8 ToF",
    "status": "training on Kaggle"
   },
