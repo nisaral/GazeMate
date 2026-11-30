@@ -41,6 +41,38 @@
    "minutes": 27.5
   },
   {
+   "name": "Flow-matching teacher -> student",
+   "family": "flow matching + on-policy distillation",
+   "year": 2026,
+   "sensor": "8x8 ToF",
+   "status": "done",
+   "cost": {
+    "params": 7108,
+    "flash_kb": 8.2,
+    "macs": 6976,
+    "esp32s3_us": 72.7
+   },
+   "score_fp32": 101,
+   "score_int8": 95,
+   "fp32": {
+    "edge": "18/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 13/20 big ones",
+    "rough": "-0.4 cm/s, 5.6 cm drift per 30 cm, 3/20 tip-overs",
+    "study": "20/20 runs safe, 84 cm2 covered",
+    "bed": "20/20 runs safe, 138 cm2 covered",
+    "room": "1.2 cm/s, 1.6 cm drift per 30 cm, 2/20 tip-overs"
+   },
+   "int8": {
+    "edge": "18/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 14/20 big ones",
+    "rough": "-0.1 cm/s, 3.9 cm drift per 30 cm, 3/20 tip-overs",
+    "study": "18/20 runs safe, 83 cm2 covered",
+    "bed": "20/20 runs safe, 139 cm2 covered",
+    "room": "1.2 cm/s, 1.5 cm drift per 30 cm, 3/20 tip-overs"
+   },
+   "minutes": 32.3
+  },
+  {
    "name": "Teacher-student (DAgger)",
    "family": "imitation",
    "year": 2011,
@@ -423,13 +455,6 @@
     "room": "1.2 cm/s, 5.0 cm drift per 30 cm, 4/20 tip-overs"
    },
    "minutes": 258.6
-  },
-  {
-   "name": "Flow-matching teacher -> student",
-   "family": "flow matching + on-policy distillation",
-   "year": 2026,
-   "sensor": "8x8 ToF",
-   "status": "training on Kaggle"
   },
   {
    "name": "JEPA-Sigma actor",
