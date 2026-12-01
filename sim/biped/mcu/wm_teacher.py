@@ -14,6 +14,14 @@ Stage 3  DAgger: the student drives, the planner labels every visited state, the
          transitions also refine the world model, so it stays accurate where the student actually goes.
 Only the student ships (int8, same size as policy_distill_grid.h).
 
+v3 fixes (--name wmteacher3), after an edge replay showed v1/v2 students *do* halt 6-12 cm from the edge but only
+because the edge reflex freezes them: the task counts a stop only when the brain commands one (speed <= -0.9,
+|turn| < 0.17) held for 1 s, and the planner's weighted-average plan and the world model's lack of "how long have I
+been stopped" blurred that decision:
+  * --best-plan: execute the single best imagined plan (and warm-start from it) instead of the weighted average
+  * --hold-feature: the world model and planner get one extra input, the time the robot has been commanding a stop
+    (its own command history, available on the chip too); the student is still trained on the normal sensor vector
+
 v2 fixes (--name wmteacher2), after v1 never stopped at an edge (planner score 32/10 runs, student 58):
   * horizon 20 (2 s): the edge task only pays its stop bonus after standing still 1.0 s; v1 looked 0.8 s ahead
   * structured candidates: "stop now", "stop after k steps", "keep walking" are always among the imagined plans
@@ -48,7 +56,9 @@ A = W.A
 
 class Planner:
     """Batched MPPI in the TD-MPC latent space. plan(obs [E, D]) -> actions [E, A]; keeps a warm start per env."""
-    def __init__(self, model, H=8, N=256, n_pi=32, iters=4, elites=32, temp=0.5, gamma=0.97, fail_w=10.0, structured=False):
+    def __init__(self, model, H=8, N=256, n_pi=32, iters=4, elites=32, temp=0.5, gamma=0.97, fail_w=10.0, structured=False,
+                 best_plan=False, hold=False):
+        self.best_plan, self.hold = best_plan, hold
         self.m, self.H, self.N, self.n_pi, self.iters, self.k, self.temp = model, H, N, n_pi, iters, elites, temp
         fixed = []
         if structured:                                # residual action [speed, turn, tilt, period]; speed -1 = stop
@@ -104,6 +114,8 @@ class Planner:
             w = torch.softmax((top_v - top_v.max(1, keepdim=True)[0]) / self.temp, 1)[:, :, None, None]
             mean = (w * elite).sum(1)
             std = ((w * (elite - mean[:, None]) ** 2).sum(1)).sqrt().clamp(0.05, 1.0)
+        if self.best_plan:                            # the single best imagined plan: crisp stop / go decisions
+            mean = elite[:, 0]
         self.mean = mean
         return mean[:, 0].clamp(-1, 1).cpu().numpy()
 
@@ -149,15 +161,34 @@ def collect_teacher(grid, eps, rnd, procs, sids=("edge", "step")):
                 ep=np.asarray([r[5] + 10_000 * k for r, k in rows]) + 3_000_000 + 100_000 * rnd)
 
 
+def is_stop(a):
+    a = np.asarray(a)
+    return (a[..., 0] <= -0.9) & (np.abs(a[..., 1]) < 0.16)
+
+
+def add_hold(d):
+    """Append the stop-hold feature (seconds of commanded stop before this step, capped at 1.5 s, in units of 1 s)."""
+    hold = np.zeros(len(d["obs"]), np.float32)
+    ep, st = d["ep"], is_stop(d["act"])
+    for i in range(1, len(hold)):
+        if ep[i] == ep[i - 1]:
+            hold[i] = min(hold[i - 1] + 0.1, 1.5) if st[i - 1] else 0.0
+    return {**d, "obs": np.concatenate([d["obs"], hold[:, None]], 1)}
+
+
 class PlannerPolicy:
     """Single-env wrapper so common.evaluate can score the teacher itself."""
     def __init__(self, planner):
-        self.p = planner
+        self.p, self.h = planner, 0.0
 
     def reset(self):
-        self.p.reset(1)
+        self.p.reset(1); self.h = 0.0
 
     def __call__(self, o):
+        if getattr(self.p, "hold", False):
+            a = self.p.plan(np.r_[o, self.h][None].astype(np.float32))[0]
+            self.h = min(self.h + 0.1, 1.5) if is_stop(a) else 0.0
+            return a
         return self.p.plan(o[None])[0]
 
 
@@ -172,11 +203,16 @@ def gather(planner, student, grid, eps, it, batch=48):
         obs = [e.reset(seed=int(sd))[0] for e, (_, sd) in zip(envs, part)]
         rows = [[] for _ in part]
         live = list(range(len(part)))
+        hold = np.zeros(len(part), np.float32)
+        use_hold = getattr(planner, "hold", False)
         planner.reset(len(part))
         while live:
             ob = np.stack([obs[i] for i in live])
-            lab = planner.plan(ob)
+            lab = planner.plan(np.c_[ob, hold[live]] if use_hold else ob)
             act = lab if student is None else np.stack([X.fp32_forward(student, o) for o in ob])
+            st = is_stop(act)
+            for j, i in enumerate(live):
+                hold[i] = min(hold[i] + 0.1, 1.5) if st[j] else 0.0
             keep = []
             for j, i in enumerate(live):
                 O.append(ob[j]); Y.append(lab[j])
@@ -217,26 +253,30 @@ def main():
     ap.add_argument("--name", default="wmteacher", help="report / header stem (wmteacher2 for the v2 run)")
     ap.add_argument("--structured", action="store_true", help="always include stop / keep-walking plans")
     ap.add_argument("--event-replay", action="store_true", help="oversample windows ending in success or a fall")
+    ap.add_argument("--best-plan", action="store_true", help="execute the best imagined plan, not the weighted average")
+    ap.add_argument("--hold-feature", action="store_true", help="world model / planner see how long a stop has been held")
     ap.add_argument("--teacher-eps", type=int, default=0, help="extra privileged-behaviour episodes per round on edge/step")
     a = ap.parse_args()
     tag = "grid" if a.grid else "beam"
     CK.mkdir(parents=True, exist_ok=True); FW.mkdir(parents=True, exist_ok=True)
     t0, rng = time.time(), np.random.default_rng(0)
     log = lambda s: print(f"[{a.name}/{tag} {time.time() - t0:5.0f}s] {s}", flush=True)
-    D = K.make_env(K.SID[0], a.grid).observation_space.shape[0]
+    D = K.make_env(K.SID[0], a.grid).observation_space.shape[0] + (1 if a.hold_feature else 0)
+    prep = add_hold if a.hold_feature else (lambda d: d)
 
     # stage 1: world model (same recipe as the TD-MPC2 actor job)
     model, buf = W.build("tdmpc", D).to(DEV), (EventBuffer() if a.event_replay else W.Buffer())
     for rnd in range(a.wm_rounds):
-        state = None if rnd == 0 else {k: v.cpu() for k, v in model.state_dict().items()}
-        d = W.collect(a.grid, a.eps, rnd, state, "tdmpc", a.procs)
+        # (the collection actor runs on the plain sensor vector, so with the extra hold input it is not used)
+        state = None if (rnd == 0 or a.hold_feature) else {k: v.cpu() for k, v in model.state_dict().items()}
+        d = prep(W.collect(a.grid, a.eps, rnd, state, "tdmpc", a.procs))
         buf.add(d)
         if a.teacher_eps:
-            buf.add(collect_teacher(a.grid, a.teacher_eps, rnd, a.procs))
+            buf.add(prep(collect_teacher(a.grid, a.teacher_eps, rnd, a.procs)))
         log(f"world model round {rnd}: +{len(d['obs'])} steps (buffer {len(buf.d['obs'])})")
         W.train_round(model, buf, "tdmpc", a.model_steps, a.actor_steps, rng, log)
     model.eval()
-    planner = Planner(model, H=a.horizon, N=a.samples, structured=a.structured)
+    planner = Planner(model, H=a.horizon, N=a.samples, structured=a.structured, best_plan=a.best_plan, hold=a.hold_feature)
 
     # stage 2 + 3: planner teaches, student drives (DAgger), world model refined on the student's data
     O, Y, d, summ = gather(planner, None, a.grid, a.dagger_eps, 0)
@@ -246,7 +286,7 @@ def main():
         actor, loss = train_mlp(O, Y)
         save_actor(actor, npz)
         log(f"dagger {it}: student trained on {len(O)} states, loss {loss:.4f}")
-        buf.add({k: v for k, v in d.items() if k != "sid"})
+        buf.add(prep({k: v for k, v in d.items() if k != "sid"}))
         model.train(); W.train_round(model, buf, "tdmpc", a.refine_steps, a.refine_steps, rng, log); model.eval()
         if it < a.dagger_iters:
             O2, Y2, d, summ = gather(planner, actor, a.grid, a.dagger_eps, it)

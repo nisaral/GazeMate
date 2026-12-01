@@ -17,6 +17,12 @@ Stage 3  DAgger into the 64x64 student (the WAM labels what the student visits);
 At run time the WAM sees only the robot's sensors. Only the student ships (int8).
 
     python sim/biped/mcu/wam_teacher.py --grid
+
+v2 (--name wam2), after v1's student spun in place (turn and tilt saturated): the generator ignored the return
+condition (one scalar among ~730 inputs; its output barely changed between rank 0.5 and 0.9), and one fixed noise
+vector shared by every state gave it a constant left-turn bias. Fixes: FiLM conditioning (time, sensors and return
+rank modulate every hidden layer), a zero-noise start (the deterministic central sample), and returns ranked after
+a small penalty on turning (--spin-cost) so circling is never the "good" mode.
 """
 import argparse
 import json
@@ -49,17 +55,33 @@ def fourier(t, n=16):
 
 
 class WAMNet(nn.Module):
-    def __init__(self, D, H, h=512):
+    def __init__(self, D, H, h=512, film=False):
         super().__init__()
-        self.D, self.H = D, H
+        self.D, self.H, self.film = D, H, film
         self.X = H * (A + D)
-        self.net = nn.Sequential(nn.Linear(self.X + D + 16 + 2, h), nn.SiLU(), nn.Linear(h, h), nn.SiLU(),
-                                 nn.Linear(h, h), nn.SiLU(), nn.Linear(h, self.X))
+        if not film:
+            self.net = nn.Sequential(nn.Linear(self.X + D + 16 + 2, h), nn.SiLU(), nn.Linear(h, h), nn.SiLU(),
+                                     nn.Linear(h, h), nn.SiLU(), nn.Linear(h, self.X))
+            return
+        self.cond = nn.Sequential(nn.Linear(D + 16 + 16 + 1, 256), nn.SiLU(), nn.Linear(256, 256), nn.SiLU())
+        self.inp = nn.Linear(self.X, h)
+        self.hid = nn.ModuleList([nn.Linear(h, h) for _ in range(3)])
+        self.mod = nn.ModuleList([nn.Linear(256, 2 * h) for _ in range(4)])
+        self.out = nn.Linear(h, self.X)
 
     def forward(self, x, t, s0, rank):
         # rank < 0 = unconditional (dropped) token for classifier-free guidance
         has = (rank >= 0).float()[:, None]
-        return self.net(torch.cat([x, fourier(t), s0, rank.clamp(min=0)[:, None] * has, has], -1))
+        if not self.film:
+            return self.net(torch.cat([x, fourier(t), s0, rank.clamp(min=0)[:, None] * has, has], -1))
+        c = self.cond(torch.cat([s0, fourier(t), fourier(rank.clamp(min=0) * 4) * has, has], -1))
+        z = self.inp(x)
+        for k in range(4):
+            g, b = self.mod[k](c).chunk(2, -1)
+            z = nn.functional.silu(z * (1 + g) + b)
+            if k < 3:
+                z = self.hid[k](z)
+        return self.out(z)
 
 
 class Episodes:
@@ -75,14 +97,14 @@ class Episodes:
             sid = int(d["sid"][s]) if "sid" in d else sid_of(int(ep[s]))
             self.eps.append(dict(obs=d["obs"][s:e], act=d["act"][s:e], rew=d["rew"][s:e], sid=sid))
 
-    def tensors(self, H, gamma=0.97):
+    def tensors(self, H, gamma=0.97, spin_cost=0.0):
         S0, X_, R, sids = [], [], [], []
         for e in self.eps:
             T = len(e["obs"])
             rtg = np.zeros(T, np.float32)
             g = 0.0
             for t in reversed(range(T)):
-                g = e["rew"][t] + gamma * g
+                g = e["rew"][t] - spin_cost * abs(float(e["act"][t, 1])) + gamma * g
                 rtg[t] = g
             obs_p = np.concatenate([e["obs"], np.repeat(e["obs"][-1:], H + 1, 0)])
             act_p = np.concatenate([e["act"], np.zeros((H, A), np.float32)])
@@ -101,9 +123,10 @@ class Episodes:
 
 class WAM:
     """Receding-horizon teacher with the same interface as wm_teacher.Planner (reset / keep / plan)."""
-    def __init__(self, D, H=15, steps=10, rank=0.9, guide=1.5, obs_w=0.3):
+    def __init__(self, D, H=15, steps=10, rank=0.9, guide=1.5, obs_w=0.3, film=False, zero_noise=False, spin_cost=0.0):
         self.D, self.H, self.steps, self.rank, self.guide, self.obs_w = D, H, steps, rank, guide, obs_w
-        self.net = WAMNet(D, H).to(DEV)
+        self.zero_noise, self.spin_cost = zero_noise, spin_cost
+        self.net = WAMNet(D, H, film=film).to(DEV)
         self.mean = torch.zeros(D, device=DEV); self.std = torch.ones(D, device=DEV)
         self.noise = None
 
@@ -112,7 +135,7 @@ class WAM:
         return torch.cat([a, ((o - self.mean) / self.std).reshape(len(X_), -1)], -1)
 
     def fit(self, data, iters, log, bs=512, lr=3e-4):
-        S0, X_, rank = data.tensors(self.H)
+        S0, X_, rank = data.tensors(self.H, spin_cost=self.spin_cost)
         self.mean = torch.as_tensor(S0.mean(0), device=DEV); self.std = torch.as_tensor(S0.std(0) + 1e-2, device=DEV)
         s0 = (torch.as_tensor(S0, device=DEV) - self.mean) / self.std
         x1 = self._norm_x(torch.as_tensor(X_, device=DEV))
@@ -132,6 +155,9 @@ class WAM:
         self.net.eval()
 
     def reset(self, E):
+        if self.zero_noise:
+            self.noise = None
+            return
         g = torch.Generator(device=DEV).manual_seed(0)
         self.noise = torch.randn(1, self.net.X, generator=g, device=DEV)   # fixed noise: deterministic labels
 
@@ -190,11 +216,15 @@ def main():
     ap.add_argument("--procs", type=int, default=4)
     ap.add_argument("--eval-n", type=int, default=20)
     ap.add_argument("--teacher-eval-n", type=int, default=10)
+    ap.add_argument("--name", default="wam")
+    ap.add_argument("--film", action="store_true")
+    ap.add_argument("--zero-noise", action="store_true")
+    ap.add_argument("--spin-cost", type=float, default=0.0)
     a = ap.parse_args()
     tag = "grid" if a.grid else "beam"
     CK.mkdir(parents=True, exist_ok=True); FW.mkdir(parents=True, exist_ok=True)
     t0, rng = time.time(), np.random.default_rng(0)
-    log = lambda s: print(f"[wam/{tag} {time.time() - t0:5.0f}s] {s}", flush=True)
+    log = lambda s: print(f"[{a.name}/{tag} {time.time() - t0:5.0f}s] {s}", flush=True)
     D = K.make_env(K.SID[0], a.grid).observation_space.shape[0]
 
     data = Episodes()
@@ -202,12 +232,12 @@ def main():
         eps, nf = collect_mix(a.grid, a.eps, rnd, a.procs, a.teacher_eps)
         data.eps += eps
         log(f"data round {rnd}: +{len(eps)} episodes ({sum(len(e['obs']) for e in eps)} steps, {nf} failure steps)")
-    wam = WAM(D, H=a.horizon, rank=a.rank, guide=a.guide)
+    wam = WAM(D, H=a.horizon, rank=a.rank, guide=a.guide, film=a.film, zero_noise=a.zero_noise, spin_cost=a.spin_cost)
     wam.fit(data, a.fit_iters, log)
 
     O, Y, d, summ = gather(wam, None, a.grid, a.dagger_eps, 0)
     log(f"dagger 0 (WAM drives): {len(O)} labelled states; {summ}")
-    npz = CK / f"wam_{tag}.npz"
+    npz = CK / f"{a.name}_{tag}.npz"
     for it in range(1, a.dagger_iters + 1):
         actor, loss = train_mlp(O, Y)
         save_actor(actor, npz)
@@ -218,13 +248,13 @@ def main():
             O2, Y2, d, summ = gather(wam, actor, a.grid, a.dagger_eps, it)
             log(f"dagger {it} (student drives): +{len(O2)} states; {summ}")
             O, Y = np.concatenate([O, O2]), np.concatenate([Y, Y2])
-    torch.save(dict(net=wam.net.state_dict(), mean=wam.mean.cpu(), std=wam.std.cpu(), H=a.horizon), CK / f"wam_model_{tag}.pt")
+    torch.save(dict(net=wam.net.state_dict(), mean=wam.mean.cpu(), std=wam.std.cpu(), H=a.horizon), CK / f"{a.name}_model_{tag}.pt")
 
     q = X.quantize(actor, O[rng.choice(len(O), min(4000, len(O)), replace=False)])
-    h = X.write_header(q, FW / f"policy_wam_{tag}.h", "policy", note=f"world-action model teacher -> DAgger student, {tag} sensor")
+    h = X.write_header(q, FW / f"policy_{a.name}_{tag}.h", "policy", note=f"world-action model teacher -> DAgger student, {tag} sensor")
     fp = K.evaluate(lambda o: X.fp32_forward(actor, o), a.grid, a.eval_n)
     i8 = K.evaluate(X.Int8Actor(q), a.grid, a.eval_n)
-    rep = dict(method="wam", sensor=tag, cost=X.cost(actor), c_parity=X.c_parity(q, h, O[:300]),
+    rep = dict(method=a.name, sensor=tag, cost=X.cost(actor), c_parity=X.c_parity(q, h, O[:300]),
                fp32={k: v["headline"] for k, v in fp.items()}, int8={k: v["headline"] for k, v in i8.items()},
                score_fp32=K.score(fp), score_int8=K.score(i8))
     log(f"student scores: fp32 {rep['score_fp32']}, int8 {rep['score_int8']}; scoring the WAM teacher")
@@ -232,7 +262,7 @@ def main():
         te = K.evaluate(PlannerPolicy(wam), a.grid, a.teacher_eval_n)
         rep.update(teacher={k: v["headline"] for k, v in te.items()}, teacher_score=K.score(te), teacher_eval_n=a.teacher_eval_n)
     rep["minutes"] = round((time.time() - t0) / 60, 1)
-    (CK / f"wam_{tag}.json").write_text(json.dumps(rep, indent=1))
+    (CK / f"{a.name}_{tag}.json").write_text(json.dumps(rep, indent=1))
     print(json.dumps(rep, indent=1))
 
 
