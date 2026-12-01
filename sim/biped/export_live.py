@@ -37,6 +37,7 @@ META = {
     "wam": ("World-action model teacher -> student", 2026, "Generates future sensing and actions together; distilled"),
     "wmteacher3": ("World-model planner teacher v3 -> student", 2026, "Crisp stop decisions + stop-hold input; distilled"),
     "wam2": ("World-action model v2 teacher -> student", 2026, "FiLM-conditioned, no spin bias; distilled"),
+    "wam3": ("World-action model v3 teacher -> student", 2026, "Temporal ensembling, wider student, quantization-aware training"),
     "ppo_res": ("PPO, residual", 2017, "Model-free baseline; corrections on top of the tuned gait"),
     "ars": ("ARS, linear", 2018, "One matrix: the cheapest possible policy"),
     "td3": ("FastTD3-style", 2025, "Parallel off-policy RL"),

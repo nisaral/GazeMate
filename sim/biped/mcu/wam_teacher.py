@@ -23,6 +23,14 @@ condition (one scalar among ~730 inputs; its output barely changed between rank 
 vector shared by every state gave it a constant left-turn bias. Fixes: FiLM conditioning (time, sensors and return
 rank modulate every hidden layer), a zero-noise start (the deterministic central sample), and returns ranked after
 a small penalty on turning (--spin-cost) so circling is never the "good" mode.
+
+v3 (--name wam3), after v2 (student 82 fp32 / 76 int8, 14/20 edge stops; the WAM itself 0/10, its per-step
+decisions flickered between stop and go):
+  * --ensemble K: temporal ensembling (ACT-style). Each step's label averages what the last K generated chunks said
+    about *this* step, so a stop decision stays a stop instead of flickering
+  * --student-hidden: a wider student (96 instead of 64; ~14 KB int8, still ~0.15 ms on the chip)
+  * --qat-epochs: quantization-aware fine-tuning of the student (weights and activations pass through the same
+    int8 rounding as policy_step() on the chip, straight-through gradients), to close the fp32 -> int8 gap
 """
 import argparse
 import json
@@ -123,8 +131,10 @@ class Episodes:
 
 class WAM:
     """Receding-horizon teacher with the same interface as wm_teacher.Planner (reset / keep / plan)."""
-    def __init__(self, D, H=15, steps=10, rank=0.9, guide=1.5, obs_w=0.3, film=False, zero_noise=False, spin_cost=0.0):
+    def __init__(self, D, H=15, steps=10, rank=0.9, guide=1.5, obs_w=0.3, film=False, zero_noise=False, spin_cost=0.0,
+                 ensemble=0, ens_decay=0.2):
         self.D, self.H, self.steps, self.rank, self.guide, self.obs_w = D, H, steps, rank, guide, obs_w
+        self.ensemble, self.ens_decay, self.hist = ensemble, ens_decay, []
         self.zero_noise, self.spin_cost = zero_noise, spin_cost
         self.net = WAMNet(D, H, film=film).to(DEV)
         self.mean = torch.zeros(D, device=DEV); self.std = torch.ones(D, device=DEV)
@@ -155,6 +165,7 @@ class WAM:
         self.net.eval()
 
     def reset(self, E):
+        self.hist = []
         if self.zero_noise:
             self.noise = None
             return
@@ -162,7 +173,7 @@ class WAM:
         self.noise = torch.randn(1, self.net.X, generator=g, device=DEV)   # fixed noise: deterministic labels
 
     def keep(self, idx):
-        pass
+        self.hist = [(c[idx], age) for c, age in self.hist]
 
     @torch.no_grad()
     def generate(self, obs):
@@ -179,7 +190,64 @@ class WAM:
         return acts, fut
 
     def plan(self, obs):
-        return self.generate(obs)[0][:, 0].cpu().numpy()
+        acts = self.generate(obs)[0]
+        if self.ensemble <= 1:
+            return acts[:, 0].cpu().numpy()
+        # temporal ensembling: every stored chunk's prediction for *this* step, newer chunks weighted a little more
+        self.hist = [(c, age + 1) for c, age in self.hist if age + 1 < self.H][-(self.ensemble - 1):] + [(acts, 0)]
+        w = torch.tensor([np.exp(-self.ens_decay * age) for _, age in self.hist], device=DEV)
+        a = sum(wi * c[:, age] for wi, (c, age) in zip(w, self.hist)) / w.sum()
+        return a.clamp(-1, 1).cpu().numpy()
+
+
+def train_student(O, Y, hidden=64, epochs=60, qat_epochs=0, dev="cpu", calib_n=4000):
+    """The DAgger student (same layout as distill.train), optionally followed by quantization-aware fine-tuning that
+    mimics export.quantize / Int8Actor: per-row int8 weights, per-layer int8 input activations (99.9th-pct scale)."""
+    mean, std = O.mean(0), O.std(0) + 1e-3
+    lin = [nn.Linear(O.shape[1], hidden), nn.Linear(hidden, hidden), nn.Linear(hidden, Y.shape[1])]
+    acts = [nn.functional.elu, nn.functional.elu, torch.tanh]
+    x = torch.as_tensor((O - mean) / std, dtype=torch.float32, device=dev)
+    y = torch.as_tensor(Y, dtype=torch.float32, device=dev)
+    for m in lin:
+        m.to(dev)
+    params = [p for m in lin for p in m.parameters()]
+
+    def fq(v, s):                                        # fake-quantise with a straight-through gradient
+        q = torch.clamp(torch.round(v / s), -127, 127) * s
+        return v + (q - v).detach()
+
+    def fwd(z, qat=False, scales=None):
+        for k, (m, f) in enumerate(zip(lin, acts)):
+            if qat:
+                z = fq(z, scales[k])
+                ws = m.weight.abs().amax(1, keepdim=True).clamp(min=1e-8) / 127.0
+                z = f(z @ fq(m.weight, ws).T + m.bias)
+            else:
+                z = f(m(z))
+        return z
+
+    def act_scales():
+        with torch.no_grad():
+            z = x[torch.randperm(len(x), device=dev)[:calib_n]]
+            out = []
+            for m, f in zip(lin, acts):
+                out.append(torch.clamp(torch.quantile(z.abs().flatten(), 0.999), min=1e-6) / 127.0)
+                z = f(m(z))
+            return out
+    opt = torch.optim.Adam(params, 1e-3, weight_decay=1e-5)
+    for ep in range(epochs + qat_epochs):
+        qat = ep >= epochs
+        if qat and ep == epochs:
+            for g in opt.param_groups:
+                g["lr"] = 2e-4
+        scales = act_scales() if qat else None
+        perm = torch.randperm(len(x), device=dev)
+        for i in range(0, len(x), 512):
+            idx = perm[i:i + 512]
+            loss = ((fwd(x[idx], qat, scales) - y[idx]) ** 2).mean()
+            opt.zero_grad(); loss.backward(); opt.step()
+    seq = nn.Sequential(lin[0], nn.ELU(), lin[1], nn.ELU(), lin[2], nn.Tanh()).cpu()
+    return X.actor_from_torch(seq, mean, std), float(loss)
 
 
 def collect_mix(grid, eps, rnd, procs, teacher_eps):
@@ -220,6 +288,9 @@ def main():
     ap.add_argument("--film", action="store_true")
     ap.add_argument("--zero-noise", action="store_true")
     ap.add_argument("--spin-cost", type=float, default=0.0)
+    ap.add_argument("--ensemble", type=int, default=0, help="temporal ensembling over the last K chunks (0 = off)")
+    ap.add_argument("--student-hidden", type=int, default=64)
+    ap.add_argument("--qat-epochs", type=int, default=0)
     a = ap.parse_args()
     tag = "grid" if a.grid else "beam"
     CK.mkdir(parents=True, exist_ok=True); FW.mkdir(parents=True, exist_ok=True)
@@ -232,14 +303,16 @@ def main():
         eps, nf = collect_mix(a.grid, a.eps, rnd, a.procs, a.teacher_eps)
         data.eps += eps
         log(f"data round {rnd}: +{len(eps)} episodes ({sum(len(e['obs']) for e in eps)} steps, {nf} failure steps)")
-    wam = WAM(D, H=a.horizon, rank=a.rank, guide=a.guide, film=a.film, zero_noise=a.zero_noise, spin_cost=a.spin_cost)
+    wam = WAM(D, H=a.horizon, rank=a.rank, guide=a.guide, film=a.film, zero_noise=a.zero_noise, spin_cost=a.spin_cost,
+              ensemble=a.ensemble)
     wam.fit(data, a.fit_iters, log)
 
     O, Y, d, summ = gather(wam, None, a.grid, a.dagger_eps, 0)
     log(f"dagger 0 (WAM drives): {len(O)} labelled states; {summ}")
     npz = CK / f"{a.name}_{tag}.npz"
     for it in range(1, a.dagger_iters + 1):
-        actor, loss = train_mlp(O, Y)
+        last = it == a.dagger_iters
+        actor, loss = train_student(O, Y, a.student_hidden, qat_epochs=a.qat_epochs if last else 0)
         save_actor(actor, npz)
         log(f"dagger {it}: student trained on {len(O)} states, loss {loss:.4f}")
         data.add_dict(d, None)
