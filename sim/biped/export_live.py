@@ -33,6 +33,8 @@ META = {
     "distill": ("Teacher-student (DAgger)", 2011, "Privileged teacher -> small student on the robot's own sensors"),
     "flowstudent": ("Flow-matching teacher -> student", 2026, "Flow policy distilled on-policy into the tiny actor"),
     "wmteacher": ("World-model planner teacher -> student", 2026, "Planning in imagination off the chip, distilled into the tiny actor"),
+    "wmteacher2": ("World-model planner teacher v2 -> student", 2026, "Longer imagination, stop plans, event replay; distilled"),
+    "wam": ("World-action model teacher -> student", 2026, "Generates future sensing and actions together; distilled"),
     "ppo_res": ("PPO, residual", 2017, "Model-free baseline; corrections on top of the tuned gait"),
     "ars": ("ARS, linear", 2018, "One matrix: the cheapest possible policy"),
     "td3": ("FastTD3-style", 2025, "Parallel off-policy RL"),

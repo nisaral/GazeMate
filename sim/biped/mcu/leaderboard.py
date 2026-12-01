@@ -13,6 +13,8 @@ FIELD = [  # (report stem, name, family, year, sensor)
     ("distill_grid", "Teacher-student (DAgger)", "imitation", 2011, "8x8 ToF"), ("distill_beam", "Teacher-student (DAgger)", "imitation", 2011, "1 beam"),
     ("flowstudent_grid", "Flow-matching teacher -> student", "flow matching + on-policy distillation", 2026, "8x8 ToF"),
     ("wmteacher_grid", "World-model planner teacher -> student", "world model (MPPI planning) + distillation", 2026, "8x8 ToF"),
+    ("wmteacher2_grid", "World-model planner teacher v2 -> student", "world model (MPPI planning) + distillation", 2026, "8x8 ToF"),
+    ("wam_grid", "World-action model teacher -> student", "world-action model (joint future + action flow) + distillation", 2026, "8x8 ToF"),
     ("ppo_res_grid", "PPO (residual)", "model-free RL", 2017, "8x8 ToF"), ("ppo_res_beam", "PPO (residual)", "model-free RL", 2017, "1 beam"),
     ("td3_grid", "FastTD3-style", "off-policy RL", 2025, "8x8 ToF"), ("sac_grid", "FastSAC / FlashSAC-style", "off-policy RL", 2026, "8x8 ToF"),
     ("crossq_grid", "CrossQ", "off-policy RL", 2024, "8x8 ToF"),

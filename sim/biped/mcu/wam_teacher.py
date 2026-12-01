@@ -1,0 +1,240 @@
+"""World-action model (WAM) as teacher -> tiny int8 student, for the ESP32.
+
+A world-action model generates the *future* and the *actions that cause it* together, as one sample: given what the
+robot senses now and how well it wants the episode to go, it imagines the next H sensor readings and the H actions
+jointly (flow matching over [a_1..a_H, s_1..s_H]). This is the joint video+action / "unified world model" idea
+(UniPi, Decision Diffuser, UWM, video-action models 2023-26) at the scale of a 41-number sensor vector:
+  * the world half forces the model to understand consequences (what I will sense if I walk on);
+  * the action half is read off directly, no separate planner or value function;
+  * conditioning on a high return rank (classifier-free guidance) asks for a *good* future, so the model can be
+    trained on mixed-quality data (exploration, failures, demonstrations) and still pick the successful mode.
+
+Stage 1  Data: mixed behaviour (exploration, plain gait, privileged-teacher demonstrations) on all scenarios. Every
+         timestep gets its discounted return-to-go, ranked within its scenario (0 = worst, 1 = best).
+Stage 2  Train the WAM. Receding horizon: each step, generate a 1.5 s future at return rank 0.9, execute action 1.
+Stage 3  DAgger into the 64x64 student (the WAM labels what the student visits); the student's own outcomes are
+         added to the WAM's data and it is fine-tuned, so it learns from where the student actually goes.
+At run time the WAM sees only the robot's sensors. Only the student ships (int8).
+
+    python sim/biped/mcu/wam_teacher.py --grid
+"""
+import argparse
+import json
+import multiprocessing as mp
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn as nn
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import common as K  # noqa: E402
+import export as X  # noqa: E402
+import wm_actor as W  # noqa: E402
+from distill import save_actor, train as train_mlp  # noqa: E402
+from wm_teacher import PlannerPolicy, gather  # noqa: E402
+
+ROOT = HERE.parents[2]
+CK, FW = ROOT / "checkpoints" / "mcu", ROOT / "firmware" / "policies"
+DEV = W.DEV
+A = W.A
+
+
+def fourier(t, n=16):
+    f = torch.exp(torch.linspace(0, 4, n // 2, device=t.device))
+    return torch.cat([torch.sin(t[:, None] * f), torch.cos(t[:, None] * f)], -1)
+
+
+class WAMNet(nn.Module):
+    def __init__(self, D, H, h=512):
+        super().__init__()
+        self.D, self.H = D, H
+        self.X = H * (A + D)
+        self.net = nn.Sequential(nn.Linear(self.X + D + 16 + 2, h), nn.SiLU(), nn.Linear(h, h), nn.SiLU(),
+                                 nn.Linear(h, h), nn.SiLU(), nn.Linear(h, self.X))
+
+    def forward(self, x, t, s0, rank):
+        # rank < 0 = unconditional (dropped) token for classifier-free guidance
+        has = (rank >= 0).float()[:, None]
+        return self.net(torch.cat([x, fourier(t), s0, rank.clamp(min=0)[:, None] * has, has], -1))
+
+
+class Episodes:
+    def __init__(self):
+        self.eps = []
+
+    def add_dict(self, d, sid_of):
+        """d: transition dict with 'ep' (and optionally 'sid'); sid_of(ep_id) -> scenario index if 'sid' missing."""
+        ep = d["ep"]
+        starts = np.r_[0, np.where(np.diff(ep) != 0)[0] + 1]
+        ends = np.r_[starts[1:], len(ep)]
+        for s, e in zip(starts, ends):
+            sid = int(d["sid"][s]) if "sid" in d else sid_of(int(ep[s]))
+            self.eps.append(dict(obs=d["obs"][s:e], act=d["act"][s:e], rew=d["rew"][s:e], sid=sid))
+
+    def tensors(self, H, gamma=0.97):
+        S0, X_, R, sids = [], [], [], []
+        for e in self.eps:
+            T = len(e["obs"])
+            rtg = np.zeros(T, np.float32)
+            g = 0.0
+            for t in reversed(range(T)):
+                g = e["rew"][t] + gamma * g
+                rtg[t] = g
+            obs_p = np.concatenate([e["obs"], np.repeat(e["obs"][-1:], H + 1, 0)])
+            act_p = np.concatenate([e["act"], np.zeros((H, A), np.float32)])
+            act_p[T:, 0] = -1.0                                 # after the episode: standing still
+            for t in range(T):
+                S0.append(e["obs"][t])
+                X_.append(np.concatenate([act_p[t:t + H].ravel(), obs_p[t + 1:t + H + 1].ravel()]))
+                R.append(rtg[t]); sids.append(e["sid"])
+        S0, X_, R, sids = np.asarray(S0, np.float32), np.asarray(X_, np.float32), np.asarray(R, np.float32), np.asarray(sids)
+        rank = np.zeros_like(R)
+        for s in np.unique(sids):                               # return rank within each scenario
+            m = sids == s
+            rank[m] = (np.argsort(np.argsort(R[m])) / max(1, m.sum() - 1)).astype(np.float32)
+        return S0, X_, rank
+
+
+class WAM:
+    """Receding-horizon teacher with the same interface as wm_teacher.Planner (reset / keep / plan)."""
+    def __init__(self, D, H=15, steps=10, rank=0.9, guide=1.5, obs_w=0.3):
+        self.D, self.H, self.steps, self.rank, self.guide, self.obs_w = D, H, steps, rank, guide, obs_w
+        self.net = WAMNet(D, H).to(DEV)
+        self.mean = torch.zeros(D, device=DEV); self.std = torch.ones(D, device=DEV)
+        self.noise = None
+
+    def _norm_x(self, X_):
+        a, o = X_[:, :self.H * A], X_[:, self.H * A:].reshape(len(X_), self.H, self.D)
+        return torch.cat([a, ((o - self.mean) / self.std).reshape(len(X_), -1)], -1)
+
+    def fit(self, data, iters, log, bs=512, lr=3e-4):
+        S0, X_, rank = data.tensors(self.H)
+        self.mean = torch.as_tensor(S0.mean(0), device=DEV); self.std = torch.as_tensor(S0.std(0) + 1e-2, device=DEV)
+        s0 = (torch.as_tensor(S0, device=DEV) - self.mean) / self.std
+        x1 = self._norm_x(torch.as_tensor(X_, device=DEV))
+        rk = torch.as_tensor(rank, device=DEV)
+        w = torch.ones(x1.shape[1], device=DEV); w[self.H * A:] = self.obs_w
+        opt = torch.optim.AdamW(self.net.parameters(), lr, weight_decay=1e-5)
+        self.net.train()
+        for it in range(iters):
+            i = torch.randint(0, len(x1), (bs,), device=DEV)
+            r = rk[i].clone(); r[torch.rand(bs, device=DEV) < 0.1] = -1.0
+            x0 = torch.randn_like(x1[i]); t = torch.rand(bs, device=DEV)
+            xt = (1 - t[:, None]) * x0 + t[:, None] * x1[i]
+            loss = (((self.net(xt, t, s0[i], r) - (x1[i] - x0)) ** 2) * w).mean()
+            opt.zero_grad(set_to_none=True); loss.backward(); nn.utils.clip_grad_norm_(self.net.parameters(), 10); opt.step()
+            if it % 2000 == 0:
+                log(f"    wam step {it:6d} | flow loss {loss.item():.4f} | {len(x1)} windows")
+        self.net.eval()
+
+    def reset(self, E):
+        g = torch.Generator(device=DEV).manual_seed(0)
+        self.noise = torch.randn(1, self.net.X, generator=g, device=DEV)   # fixed noise: deterministic labels
+
+    def keep(self, idx):
+        pass
+
+    @torch.no_grad()
+    def generate(self, obs):
+        E = len(obs)
+        s0 = (torch.as_tensor(np.asarray(obs), dtype=torch.float32, device=DEV) - self.mean) / self.std
+        x = (self.noise if self.noise is not None else torch.zeros(1, self.net.X, device=DEV)).expand(E, -1).clone()
+        rc, ru = torch.full((E,), self.rank, device=DEV), torch.full((E,), -1.0, device=DEV)
+        for k in range(self.steps):
+            t = torch.full((E,), k / self.steps, device=DEV)
+            vc, vu = self.net(x, t, s0, rc), self.net(x, t, s0, ru)
+            x = x + (vu + self.guide * (vc - vu)) / self.steps
+        acts = x[:, :self.H * A].reshape(E, self.H, A).clamp(-1, 1)
+        fut = x[:, self.H * A:].reshape(E, self.H, self.D) * self.std + self.mean
+        return acts, fut
+
+    def plan(self, obs):
+        return self.generate(obs)[0][:, 0].cpu().numpy()
+
+
+def collect_mix(grid, eps, rnd, procs, teacher_eps):
+    """Mixed behaviour on every scenario plus extra demonstrations, keeping the scenario of each episode."""
+    jobs = [(sid, grid, [60000 + 10000 * rnd + 100 * k + j for j in range(eps)], "mix", None, "tdmpc", 0.0) for k, sid in enumerate(K.SID)]
+    jobs += [(sid, grid, [80000 + 10000 * rnd + 100 * k + j for j in range(teacher_eps)], "teacher", None, "tdmpc", 0.0) for k, sid in enumerate(K.SID)]
+    with mp.get_context("spawn").Pool(min(procs, len(jobs))) as pool:
+        outs = pool.map(W._collect, jobs)
+    eps_out, n_fail = [], 0
+    for sid, rows in outs:
+        cur = {}
+        for o, a, r, t, f, ep in rows:
+            cur.setdefault(ep, []).append((o, a, r))
+            n_fail += int(f)
+        for ep, rr in cur.items():
+            eps_out.append(dict(obs=np.asarray([x[0] for x in rr], np.float32), act=np.asarray([x[1] for x in rr], np.float32),
+                                rew=np.asarray([x[2] for x in rr], np.float32), sid=K.SID.index(sid)))
+    return eps_out, n_fail
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--grid", action="store_true")
+    ap.add_argument("--data-rounds", type=int, default=3)
+    ap.add_argument("--eps", type=int, default=16, help="mixed-behaviour episodes per scenario per round")
+    ap.add_argument("--teacher-eps", type=int, default=6, help="demonstration episodes per scenario per round")
+    ap.add_argument("--horizon", type=int, default=15)
+    ap.add_argument("--fit-iters", type=int, default=20000)
+    ap.add_argument("--refine-iters", type=int, default=4000)
+    ap.add_argument("--dagger-iters", type=int, default=5)
+    ap.add_argument("--dagger-eps", type=int, default=12)
+    ap.add_argument("--rank", type=float, default=0.9)
+    ap.add_argument("--guide", type=float, default=1.5)
+    ap.add_argument("--procs", type=int, default=4)
+    ap.add_argument("--eval-n", type=int, default=20)
+    ap.add_argument("--teacher-eval-n", type=int, default=10)
+    a = ap.parse_args()
+    tag = "grid" if a.grid else "beam"
+    CK.mkdir(parents=True, exist_ok=True); FW.mkdir(parents=True, exist_ok=True)
+    t0, rng = time.time(), np.random.default_rng(0)
+    log = lambda s: print(f"[wam/{tag} {time.time() - t0:5.0f}s] {s}", flush=True)
+    D = K.make_env(K.SID[0], a.grid).observation_space.shape[0]
+
+    data = Episodes()
+    for rnd in range(a.data_rounds):
+        eps, nf = collect_mix(a.grid, a.eps, rnd, a.procs, a.teacher_eps)
+        data.eps += eps
+        log(f"data round {rnd}: +{len(eps)} episodes ({sum(len(e['obs']) for e in eps)} steps, {nf} failure steps)")
+    wam = WAM(D, H=a.horizon, rank=a.rank, guide=a.guide)
+    wam.fit(data, a.fit_iters, log)
+
+    O, Y, d, summ = gather(wam, None, a.grid, a.dagger_eps, 0)
+    log(f"dagger 0 (WAM drives): {len(O)} labelled states; {summ}")
+    npz = CK / f"wam_{tag}.npz"
+    for it in range(1, a.dagger_iters + 1):
+        actor, loss = train_mlp(O, Y)
+        save_actor(actor, npz)
+        log(f"dagger {it}: student trained on {len(O)} states, loss {loss:.4f}")
+        data.add_dict(d, None)
+        wam.fit(data, a.refine_iters, log)
+        if it < a.dagger_iters:
+            O2, Y2, d, summ = gather(wam, actor, a.grid, a.dagger_eps, it)
+            log(f"dagger {it} (student drives): +{len(O2)} states; {summ}")
+            O, Y = np.concatenate([O, O2]), np.concatenate([Y, Y2])
+    torch.save(dict(net=wam.net.state_dict(), mean=wam.mean.cpu(), std=wam.std.cpu(), H=a.horizon), CK / f"wam_model_{tag}.pt")
+
+    q = X.quantize(actor, O[rng.choice(len(O), min(4000, len(O)), replace=False)])
+    h = X.write_header(q, FW / f"policy_wam_{tag}.h", "policy", note=f"world-action model teacher -> DAgger student, {tag} sensor")
+    fp = K.evaluate(lambda o: X.fp32_forward(actor, o), a.grid, a.eval_n)
+    i8 = K.evaluate(X.Int8Actor(q), a.grid, a.eval_n)
+    rep = dict(method="wam", sensor=tag, cost=X.cost(actor), c_parity=X.c_parity(q, h, O[:300]),
+               fp32={k: v["headline"] for k, v in fp.items()}, int8={k: v["headline"] for k, v in i8.items()},
+               score_fp32=K.score(fp), score_int8=K.score(i8))
+    log(f"student scores: fp32 {rep['score_fp32']}, int8 {rep['score_int8']}; scoring the WAM teacher")
+    if a.teacher_eval_n > 0:
+        te = K.evaluate(PlannerPolicy(wam), a.grid, a.teacher_eval_n)
+        rep.update(teacher={k: v["headline"] for k, v in te.items()}, teacher_score=K.score(te), teacher_eval_n=a.teacher_eval_n)
+    rep["minutes"] = round((time.time() - t0) / 60, 1)
+    (CK / f"wam_{tag}.json").write_text(json.dumps(rep, indent=1))
+    print(json.dumps(rep, indent=1))
+
+
+if __name__ == "__main__":
+    main()
