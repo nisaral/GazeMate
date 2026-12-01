@@ -169,6 +169,39 @@
    "teacher_score": null
   },
   {
+   "name": "World-action model teacher -> student",
+   "family": "world-action model (joint future + action flow) + distillation",
+   "year": 2026,
+   "sensor": "8x8 ToF",
+   "status": "done",
+   "cost": {
+    "params": 7108,
+    "flash_kb": 8.2,
+    "macs": 6976,
+    "esp32s3_us": 72.7
+   },
+   "score_fp32": 74,
+   "score_int8": 74,
+   "fp32": {
+    "edge": "0/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 0/20 big ones",
+    "rough": "0.2 cm/s, 39.9 cm drift per 30 cm, 2/20 tip-overs",
+    "study": "19/20 runs safe, 64 cm2 covered",
+    "bed": "20/20 runs safe, 83 cm2 covered",
+    "room": "0.1 cm/s, 14.0 cm drift per 30 cm, 0/20 tip-overs"
+   },
+   "int8": {
+    "edge": "0/20 stopped 7-12 cm out",
+    "step": "walked down 0/0 small drops, warned at 0/20 big ones",
+    "rough": "-0.3 cm/s, 64.3 cm drift per 30 cm, 2/20 tip-overs",
+    "study": "19/20 runs safe, 65 cm2 covered",
+    "bed": "20/20 runs safe, 83 cm2 covered",
+    "room": "0.1 cm/s, 12.8 cm drift per 30 cm, 0/20 tip-overs"
+   },
+   "minutes": 52.5,
+   "teacher_score": 38
+  },
+  {
    "name": "PPO (residual)",
    "family": "model-free RL",
    "year": 2017,
@@ -563,6 +596,13 @@
    },
    "minutes": 258.6,
    "teacher_score": null
+  },
+  {
+   "name": "World-model planner teacher v2 -> student",
+   "family": "world model (MPPI planning) + distillation",
+   "year": 2026,
+   "sensor": "8x8 ToF",
+   "status": "training on Kaggle"
   }
  ],
  "note": "score = successes - 2 x falls - tip-overs over 6 scenarios x 20 runs"
