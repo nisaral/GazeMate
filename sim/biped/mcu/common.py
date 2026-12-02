@@ -24,11 +24,39 @@ from biped_env import BipedEnv  # noqa: E402
 SCENARIOS = [s for s in B.SCENARIOS if s["id"] != "goto"]
 SID = [s["id"] for s in SCENARIOS]
 
+# Benchmark v2: new scenarios on top of the original six. They reuse the existing task modes, so every brain already
+# trained can be scored on them unchanged. "train" ones are open for training future brains; "heldout" ones must never
+# be trained on: they measure generalisation (new physics, broken sensors, unseen furniture).
+SCENARIOS_V2 = [
+    dict(id="slope", world="slope", task="walk", split="train", title="Walk up or down a 5-10 deg slope",
+         goal="Walk straight on a tilted board without tipping or falling off."),
+    dict(id="push", world="desk", task="walk", split="train", perturb=dict(push=(0.15, 0.35)), world_params=dict(desk_x=1.6, desk_y=1.6),
+         title="Walk while being shoved", goal="Keep walking on a big desk while side shoves hit every 2-4 s."),
+    dict(id="plank", world="plank", task="walk", split="train", episode_s=30, title="Cross a narrow plank",
+         goal="Walk along a 12 cm wide plank 75 cm up without falling off either side."),
+    dict(id="deadend", world="deadend", task="patrol", split="train", episode_s=40, title="Escape a dead end",
+         goal="Patrol a nook boxed in by walls on three sides for 40 s without going off the open edge."),
+    dict(id="edge_weak", world="desk", task="edge", split="heldout", perturb=dict(weak=0.7),
+         title="Desk edge with tired servos", goal="The edge task with 30% weaker servos (low battery, worn gears)."),
+    dict(id="edge_fault", world="desk", task="edge", split="heldout", perturb=dict(tof_fault=0.08),
+         title="Desk edge with a glitchy sensor", goal="The edge task while 8% of distance readings drop out."),
+    dict(id="edge_newdesk", world="desk", task="edge", split="heldout", perturb=dict(desk_rand=True),
+         title="Edges of unseen desks", goal="The edge task on desks from 50 x 35 to 120 x 80 cm."),
+    dict(id="room_weak", world="room", task="walk", split="heldout", perturb=dict(weak=0.7, push=(0.1, 0.25)), episode_s=30,
+         title="Room floor, tired and shoved", goal="Cross the room floor with weaker servos and occasional shoves."),
+]
+SCN = {s["id"]: s for s in B.SCENARIOS + SCENARIOS_V2}
+SID_V2 = [s["id"] for s in SCENARIOS_V2]
+
 
 def make_env(sid, grid=False, **kw):
-    scn = [s for s in B.SCENARIOS if s["id"] == sid][0]
+    scn = SCN[sid]
     if scn.get("episode_s"):
         kw.setdefault("episode_s", scn["episode_s"])
+    if scn.get("perturb"):
+        kw.setdefault("perturb", scn["perturb"])
+    if scn.get("world_params"):
+        kw.setdefault("world_params", scn["world_params"])
     return BipedEnv(task=scn["task"], world=scn["world"], obs_mode="mcu", action_mode="residual", tof_grid=grid, **kw)
 
 
@@ -99,7 +127,7 @@ def evaluate(policy, grid=False, n=20, seed0=5000, sids=None):
     """Same seeds and summary as the Dream Lab benchmark. Returns {sid: summary}."""
     out = {}
     for sid in (sids or SID):
-        scn = [s for s in B.SCENARIOS if s["id"] == sid][0]
+        scn = SCN[sid]
         env = make_env(sid, grid)
         rows = [run(env, policy, seed0 + k)[0] for k in range(n)]
         out[sid] = B.summarize(scn, rows)

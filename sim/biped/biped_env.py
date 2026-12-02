@@ -80,13 +80,16 @@ class BipedEnv(gym.Env):
     def __init__(self, task="walk", world=None, action_mode="command", control_hz=10, gait_hz=50, randomize=True,
                  edge_reflex=True, latency_steps=(0, 2), render_mode=None, render_size=(120, 160), camera_fx=True,
                  detector=False, episode_s=None, model_params=None, gait_params=None, world_params=None,
-                 obs_mode="full", tof_grid=False, v_cmd=1.0):
+                 obs_mode="full", tof_grid=False, v_cmd=1.0, perturb=None):
         """obs_mode "mcu": only signals the ESP32 itself has (no foot-contact flag), and no Wi-Fi delay, because the
         policy runs on the chip. action_mode "residual": [speed, turn, tilt, period] corrections on top of the tuned
         gait; zero output = the plain gait walking at v_cmd. tof_grid: add a VL53L5CX 8x8 zone grid (16 pooled zones)."""
         assert task in ("walk", "edge", "step", "patrol", "goto") and action_mode in ("command", "gait", "joint", "residual")
         assert obs_mode in ("full", "mcu")
         self.obs_mode, self.tof_grid, self.v_cmd = obs_mode, tof_grid, v_cmd
+        # perturb (benchmark v2): weak=servo strength factor (e.g. 0.7), push=(min N, max N) side shoves every 2-4 s,
+        # tof_fault=probability a distance reading / grid zone drops out, desk_rand=True for a new desk size every episode
+        self.perturb = dict(perturb or {})
         if obs_mode == "mcu" and latency_steps == (0, 2):
             latency_steps = (0, 0)
         self.task, self.action_mode, self.randomize, self.edge_reflex = task, action_mode, randomize, edge_reflex
@@ -150,6 +153,11 @@ class BipedEnv(gym.Env):
         m.actuator_biasprm[:, 1] = -kp
         m.actuator_forcerange[:] = nom["force"] * rng.uniform(0.8, 1.1, (4, 1))
         self.servo.randomize(rng)
+        wk = self.perturb.get("weak")
+        if wk:                                           # tired battery / worn servos: less torque and stiffness
+            m.actuator_forcerange[:] *= wk
+            m.actuator_gainprm[:, 0] *= (1 + wk) / 2
+            m.actuator_biasprm[:, 1] = -m.actuator_gainprm[:, 0]
 
     @classmethod
     def from_params(cls, path, **kw):
@@ -217,9 +225,14 @@ class BipedEnv(gym.Env):
         out = dict(roll=r + rng.normal(0, 0.01), pitch=p + rng.normal(0, 0.01), yaw=yaw,
                    gyro=d.sensor("imu_gyro").data.copy() + rng.normal(0, 0.02, 3),
                    tof=tof * (1 + rng.normal(0, 0.03)) if tof < 1.2 else 2.0)
+        pf = self.perturb.get("tof_fault", 0.0)
+        if pf and rng.random() < pf:                      # dropout: no return, reads like a drop
+            out["tof"] = 2.0
         if self.tof_grid:
             g = d.sensordata[self.grid_adr]
             g = np.where((g < 0) | (g > 1.2), 2.0, g * (1 + rng.normal(0, 0.03, g.shape)))
+            if pf:
+                g = np.where(rng.random(g.shape) < pf, 2.0, g)
             out["grid"] = g.reshape(8, 8)
         return out
 
@@ -293,6 +306,9 @@ class BipedEnv(gym.Env):
     # ---------------- gym API ----------------
     def reset(self, seed=None, options=None):
         super().reset(seed=seed)
+        if self.perturb.get("desk_rand"):                  # an unseen desk size every episode
+            self.world_params["desk_x"] = float(self.np_random.uniform(0.5, 1.2))
+            self.world_params["desk_y"] = float(self.np_random.uniform(0.35, 0.8))
         self._build(self.np_random)                        # new layout every episode (object jitter, bumps, folds)
         self._randomize_physics()
         d = self.data
@@ -325,6 +341,7 @@ class BipedEnv(gym.Env):
         self.z0 = float(d.qpos[2])
         self.sup0 = self._support()
         self.stop_t, self.visited = 0.0, set()
+        self.next_push = self.np_random.uniform(2, 4) * self.control_hz
         self.tipped = self.fell_off = False
         self.outcome = None
         self.target = self.wspec.get("target")
@@ -361,6 +378,12 @@ class BipedEnv(gym.Env):
         d, dtg = self.data, 1.0 / self.gait_hz
         x0, y0 = d.qpos[0], d.qpos[1]
         ev0 = self.gait.edge_events
+        push = self.perturb.get("push")
+        if push and self.t >= self.next_push:              # a side shove lasting one control step (0.1 s)
+            ang = self.np_random.uniform(0, 2 * math.pi)
+            f = self.np_random.uniform(*push)
+            d.xfrc_applied[self.torso_id, :2] = [f * math.cos(ang), f * math.sin(ang)]
+            self.next_push = self.t + self.np_random.uniform(2, 4) * self.control_hz
         for _ in range(self.gait_ticks):
             s = self._sense()
             q = self.gait.step(dtg, v, w, s["roll"], s["pitch"], s["tof"] if self.edge_reflex else None)
@@ -379,6 +402,7 @@ class BipedEnv(gym.Env):
                 mujoco.mj_step(self.model, d)
             if self.recorder:
                 self.recorder(self)
+        d.xfrc_applied[self.torso_id, :] = 0
         self.t += 1
         s = self._sense()
         self.fell_off = bool(d.qpos[2] < self.z0 - 0.10)

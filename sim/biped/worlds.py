@@ -270,7 +270,46 @@ def room(rng, p):
                      "a 1 cm door threshold, a yoga mat (1.05), chair legs and a shoe.")
 
 
-WORLDS = dict(desk=desk, study_table=study_table, bed=bed, steps=steps, rough=rough, room=room)
+def slope(rng, p):
+    """A tilted board (5-10 deg, random sign): the robot walks straight up or down it. The distance sensor reads
+    longer downhill and shorter uphill than at calibration, so a reflex tuned on a flat desk can fire falsely."""
+    b = Builder()
+    top = 0.75
+    ang = math.radians(p.get("slope_deg", rng.uniform(5, 10))) * (1 if rng.random() < 0.5 else -1)
+    L, W = 1.20, 0.60
+    b.box("ramp", (L / 2, W / 2, 0.0125), (0, 0, top - 0.0125), "wood", euler=(0, ang, 0), label=f"slope {math.degrees(abs(ang)):.0f} deg")
+    region = dict(x=(-0.06, 0.06), y=(-0.08, 0.08), yaw=(-0.25, 0.25))
+    return dict(b=b, spawn={"*": region}, top=top, title="Slope", info="A 120 x 60 cm board tilted 5-10 degrees.")
+
+
+def plank(rng, p):
+    """A narrow raised plank: drops on both sides, so drift is fatal and edges come from the side, not only ahead."""
+    b = Builder()
+    top = 0.75
+    w = p.get("plank_w", 0.12)
+    b.box("plank", (0.60, w / 2, 0.0125), (0, 0, top - 0.0125), "wood", label=f"plank ({w * 100:.0f} cm wide)")
+    region = dict(x=(-0.50, -0.44), y=(-0.01, 0.01), yaw=(-0.08, 0.08))
+    return dict(b=b, spawn={"*": region}, top=top, title="Narrow plank", info=f"A {w * 100:.0f} cm wide, 120 cm long plank, 75 cm up.")
+
+
+def deadend(rng, p):
+    """A small desk boxed in by walls on three sides (a shelf nook): the open side is a drop. The robot has to turn
+    away from walls instead of freezing, and not take the only open side off the edge."""
+    b = Builder()
+    top = 0.75
+    w, d = 0.50, 0.40
+    b.table("desk", w, d, top)
+    open_side = int(rng.integers(4))
+    walls = [((w / 2 + 0.01, 0, 0), (0.01, d / 2, 0.15)), ((-w / 2 - 0.01, 0, 0), (0.01, d / 2, 0.15)),
+             ((0, d / 2 + 0.01, 0), (w / 2, 0.01, 0.15)), ((0, -d / 2 - 0.01, 0), (w / 2, 0.01, 0.15))]
+    for k, ((x, y, _), half) in enumerate(walls):
+        if k != open_side:
+            b.box(f"wall{k}", half, (x, y, top + 0.15), "wall")
+    region = dict(x=(-w / 2 + 0.12, w / 2 - 0.12), y=(-d / 2 + 0.12, d / 2 - 0.12), yaw=(-math.pi, math.pi))
+    return dict(b=b, spawn={"*": region}, top=top, title="Dead end", info="50 x 40 cm nook, walls on three sides, a drop on the fourth.")
+
+
+WORLDS = dict(desk=desk, study_table=study_table, bed=bed, steps=steps, rough=rough, room=room, slope=slope, plank=plank, deadend=deadend)
 
 
 def build(name, rng=None, params=None):
