@@ -33,17 +33,27 @@ VL53L0X tofSensor;
 
 // ---------------------------------------------------------------- servo output (PCA9685, raw registers)
 const uint8_t PCA = 0x40, IMU = 0x68;
-const int SERVO_CH[4] = {0, 1, 2, 3};
+// Biped+ (v3.2): build with -DGM_BIPED_PLUS for the two knee servos on PCA9685 channels 4-5.
+#ifdef GM_BIPED_PLUS
+#define NSERVO 6
+const int SERVO_CH[NSERVO] = {0, 1, 2, 3, 4, 5};
+float SERVO_CENTER_US[NSERVO] = {1500, 1500, 1500, 1500, 1500, 1500};
+float SERVO_US_PER_RAD[NSERVO] = {573, -573, 573, -573, 573, -573};
+const char* SERVO_NAME[NSERVO] = {"hip_L", "hip_R", "ankle_L", "ankle_R", "knee_L", "knee_R"};
+#else
+#define NSERVO 4
+const int SERVO_CH[NSERVO] = {0, 1, 2, 3};
 // pulse (us) at 0 rad and us per rad; SG90: ~1500 us centre, ~600 us per 60 deg. Trim per servo after assembly.
-float SERVO_CENTER_US[4] = {1500, 1500, 1500, 1500};
-float SERVO_US_PER_RAD[4] = {573, -573, 573, -573};   // signs follow the mounting (mirror on the right side)
-const char* SERVO_NAME[4] = {"hip_L", "hip_R", "ankle_L", "ankle_R"};
+float SERVO_CENTER_US[NSERVO] = {1500, 1500, 1500, 1500};
+float SERVO_US_PER_RAD[NSERVO] = {573, -573, 573, -573};   // signs follow the mounting (mirror on the right side)
+const char* SERVO_NAME[NSERVO] = {"hip_L", "hip_R", "ankle_L", "ankle_R"};
+#endif
 Preferences prefs;
 bool calibMode = false;                // servo calibration: gait off, servos hold the commanded test pose
-float calibQ[4] = {0, 0, 0, 0};
+float calibQ[NSERVO] = {0};
 void trimsLoad() {
   prefs.begin("gm", true);
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < NSERVO; i++) {
     char k[8]; snprintf(k, sizeof k, "c%d", i); SERVO_CENTER_US[i] = prefs.getFloat(k, SERVO_CENTER_US[i]);
     snprintf(k, sizeof k, "s%d", i); SERVO_US_PER_RAD[i] = prefs.getFloat(k, SERVO_US_PER_RAD[i]);
   }
@@ -51,7 +61,7 @@ void trimsLoad() {
 }
 void trimsSave() {
   prefs.begin("gm", false);
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < NSERVO; i++) {
     char k[8]; snprintf(k, sizeof k, "c%d", i); prefs.putFloat(k, SERVO_CENTER_US[i]);
     snprintf(k, sizeof k, "s%d", i); prefs.putFloat(k, SERVO_US_PER_RAD[i]);
   }
@@ -69,9 +79,9 @@ void servoUs(int ch, float us) {
   Wire.beginTransmission(PCA); Wire.write(0x06 + 4 * ch); Wire.write(0); Wire.write(0); Wire.write(off & 0xFF); Wire.write(off >> 8);
   Wire.endTransmission();
 }
-void servosLimp() { for (int i = 0; i < 4; i++) { Wire.beginTransmission(PCA); Wire.write(0x06 + 4 * SERVO_CH[i]); Wire.write(0); Wire.write(0); Wire.write(0); Wire.write(0); Wire.endTransmission(); } }
-void servosSet(const float q[4]) {
-  for (int i = 0; i < 4; i++) servoUs(SERVO_CH[i], constrain(SERVO_CENTER_US[i] + SERVO_US_PER_RAD[i] * q[i], 600.f, 2400.f));
+void servosLimp() { for (int i = 0; i < NSERVO; i++) { Wire.beginTransmission(PCA); Wire.write(0x06 + 4 * SERVO_CH[i]); Wire.write(0); Wire.write(0); Wire.write(0); Wire.write(0); Wire.endTransmission(); } }
+void servosSet(const float q[NSERVO]) {
+  for (int i = 0; i < NSERVO; i++) servoUs(SERVO_CH[i], constrain(SERVO_CENTER_US[i] + SERVO_US_PER_RAD[i] * q[i], 600.f, 2400.f));
 }
 
 // ---------------------------------------------------------------- IMU (MPU6050) with a complementary filter
@@ -106,7 +116,7 @@ void tofRead() { uint16_t mm = tofSensor.readRangeContinuousMillimeters(); tof =
 
 // ---------------------------------------------------------------- state, commands
 GaitEngine gait;
-float q[4] = {0, 0, 0, 0}, prevAct[4] = {0, 0, 0, 0};
+float q[NSERVO] = {0}, prevAct[4] = {0, 0, 0, 0};
 float vCmd = 0, wCmd = 0;             // user command (from voice/buttons)
 const char* MODES[5] = {"walk", "edge", "step", "patrol", "goto"};
 int mode = 1;                         // default: walk and stop before edges
@@ -123,7 +133,7 @@ int buildObs(float* o) {
   o[n++] = fminf(tof, 0.5f) / 0.5f;
   o[n++] = gait.edge ? 1.f : 0.f;
   o[n++] = sinf(gait.phase); o[n++] = cosf(gait.phase); o[n++] = gait.act;
-  for (int i = 0; i < 4; i++) o[n++] = q[i] / 0.7f;
+  for (int i = 0; i < NSERVO; i++) o[n++] = q[i] / 0.7f;
   o[n++] = constrain(roll * 5.f, -1.f, 1.f);
   for (int i = 0; i < 5; i++) o[n++] = (i == mode) ? 1.f : 0.f;
   float h = atan2f(sinf(heading), cosf(heading)); o[n++] = h / PI;
@@ -183,13 +193,13 @@ void handleCmd() {
   server.send(200, "text/plain", "ok");
 }
 void handleCalib() {
-  String a = server.arg("a"); int i = constrain(server.arg("i").toInt(), 0, 3); float v = server.arg("v").toFloat();
-  if (a == "start") { running = false; calibMode = true; for (int j = 0; j < 4; j++) calibQ[j] = 0; }
+  String a = server.arg("a"); int i = constrain(server.arg("i").toInt(), 0, NSERVO - 1); float v = server.arg("v").toFloat();
+  if (a == "start") { running = false; calibMode = true; for (int j = 0; j < NSERVO; j++) calibQ[j] = 0; }
   else if (a == "trim") { SERVO_CENTER_US[i] = constrain(SERVO_CENTER_US[i] + v, 1000.f, 2000.f); calibQ[i] = 0; }
-  else if (a == "test") { for (int j = 0; j < 4; j++) calibQ[j] = 0; calibQ[i] = constrain(v, -0.5f, 0.5f); }
+  else if (a == "test") { for (int j = 0; j < NSERVO; j++) calibQ[j] = 0; calibQ[i] = constrain(v, -0.5f, 0.5f); }
   else if (a == "flip") { SERVO_US_PER_RAD[i] = -SERVO_US_PER_RAD[i]; calibQ[i] = 0; }
   else if (a == "save") trimsSave();
-  else if (a == "end") { calibMode = false; for (int j = 0; j < 4; j++) calibQ[j] = 0; }
+  else if (a == "end") { calibMode = false; for (int j = 0; j < NSERVO; j++) calibQ[j] = 0; }
   if (calibMode) servosSet(calibQ);
   server.send(200, "text/plain", "ok");
 }
@@ -198,7 +208,7 @@ void handleState() {
   int n = snprintf(b, sizeof b, "mode %s | %s\nroll %.1f pitch %.1f deg | heading %.0f deg\ndistance %.1f cm (desk %.1f) | edge reflex %s | fall %s\ngait act %.2f | cmd v %.1f w %.1f",
            MODES[mode], running ? "RUNNING" : "stopped", roll * RAD_TO_DEG, pitch * RAD_TO_DEG, heading * RAD_TO_DEG,
            tof * 100, gait.tof_desk * 100, gait.edge ? "FIRED (warning)" : "clear", gait.limp ? "LIMP" : "ok", gait.act, vCmd, wCmd);
-  for (int i = 0; i < 4 && n < (int)sizeof b; i++)
+  for (int i = 0; i < NSERVO && n < (int)sizeof b; i++)
     n += snprintf(b + n, sizeof b - n, "\n%s centre %.0f us, %+.0f us/rad%s", SERVO_NAME[i], SERVO_CENTER_US[i], SERVO_US_PER_RAD[i], calibMode ? " (calibrating)" : "");
   server.send(200, "text/plain", b);
 }
@@ -213,6 +223,9 @@ void setup() {
   grid.begin(); grid.setResolution(64); grid.setRangingFrequency(15); grid.startRanging();
 #else
   tofSensor.init(); tofSensor.setTimeout(30); tofSensor.setMeasurementTimingBudget(20000); tofSensor.startContinuous();
+#endif
+#ifdef GM_BIPED_PLUS
+  gait.p.knees = true;
 #endif
   base = gait.p;
   delay(500); calibrate();

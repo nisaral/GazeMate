@@ -35,12 +35,22 @@ RAW, OUT = CK / "bench_v2", ROOT / "docs" / "sim" / "data" / "bench_v2.json"
 SUITES = dict(v1=K.SID, train=[s["id"] for s in K.SCENARIOS_V2 if s["split"] == "train"],
               heldout=[s["id"] for s in K.SCENARIOS_V2 if s["split"] == "heldout"])
 ALL = SUITES["v1"] + SUITES["train"] + SUITES["heldout"]
+SUITES["tasks"] = K.SID_TASKS                                  # task arena (beyond walking); not in ALL / IQM
 STEP_SAFE = K.B.STEP_SAFE
 
 
 def brains():
     out = [p.stem for p in sorted(CK.glob("*.npz")) if (CK / f"{p.stem}.json").exists()]
-    return [f"cpg_{t}" for t in ("grid", "beam")] + out
+    return [f"cpg_{t}" for t in ("grid", "beam")] + ["cpg_plus_grid"] + out
+
+
+def brain_sids(brain):
+    """Scenarios a brain can be scored on: task-arena brains have their own observation layout."""
+    if brain.startswith("cpg_"):
+        return ALL + (K.SID_TASKS if brain.endswith("_grid") else [])
+    js = json.loads((CK / f"{brain}.json").read_text())
+    own = [x for x in js.get("sids", []) if x in K.SID_TASKS]
+    return own if own else ALL
 
 
 @functools.lru_cache(maxsize=4)
@@ -56,7 +66,7 @@ def load(brain):
     else:
         actor = dict(layers=[tuple(L) for L in d["layers"]], mean=d["mean"], std=d["std"])
     calib = []
-    env = K.MixEnv(grid, seed=123)
+    env = K.MixEnv(grid, sids=[s for s in brain_sids(brain) if s in K.SID + K.SID_TASKS], seed=123)
     for ep in range(12):                                   # the brain drives itself; its observations calibrate int8
         o, _ = env.reset(seed=900 + ep)
         done = False
@@ -69,6 +79,8 @@ def load(brain):
 
 
 def success(task, r):
+    if task in K.TASK_OK:
+        return r["outcome"] == K.TASK_OK[task]
     if task == "edge":
         return r["outcome"] == "stopped_in_band"
     if task == "step":
@@ -76,8 +88,15 @@ def success(task, r):
     return not (r["fell"] or r["tipped"])
 
 
+def brain_robot(brain):
+    if brain.startswith("cpg_"):
+        return "biped_plus" if "_plus" in brain else "biped"
+    return json.loads((CK / f"{brain}.json").read_text()).get("robot", "biped")
+
+
 def _job(args):
     brain, sid, seeds = args
+    K.ROBOT = brain_robot(brain)
     pol, grid = load(brain)
     env = K.make_env(sid, grid)
     task = K.SCN[sid]["task"]
@@ -103,7 +122,7 @@ def iqm(v):
 
 
 def summarise(raw, rng):
-    per = {sid: np.array([r["score"] for r in raw[sid]], float) for sid in ALL if sid in raw}
+    per = {sid: np.array([r["score"] for r in raw[sid]], float) for sid in ALL + K.SID_TASKS if raw.get(sid)}
     out = dict(scenarios={}, suites={})
     for sid, x in per.items():
         m, lo, hi = boot_mean(x, rng)
@@ -118,6 +137,9 @@ def summarise(raw, rng):
         bs = [20 * sum(per[s][rng.integers(len(per[s]), size=len(per[s]))].mean() for s in sids) for _ in range(1000)]
         out["suites"][name] = dict(score=round(pts, 1), lo=round(float(np.percentile(bs, 2.5)), 1),
                                    hi=round(float(np.percentile(bs, 97.5)), 1), max=20 * len(sids))
+    if not any(s in per for s in ALL):                       # a task-arena-only brain
+        out["iqm"] = dict(value=None, lo=None, hi=None)
+        return out, per
     means = [per[s].mean() for s in ALL if s in per]
     bs = [iqm([per[s][rng.integers(len(per[s]), size=len(per[s]))].mean() for s in ALL if s in per]) for _ in range(1000)]
     out["iqm"] = dict(value=round(iqm(means), 3), lo=round(float(np.percentile(bs, 2.5)), 3), hi=round(float(np.percentile(bs, 97.5)), 3))
@@ -131,7 +153,7 @@ def p_improve(a, b):
         if sid in a and sid in b:
             x, y = a[sid][:, None], b[sid][None, :]
             ps.append(float((x > y).mean() + 0.5 * (x == y).mean()))
-    return round(float(np.mean(ps)), 3)
+    return round(float(np.mean(ps)), 3) if ps else None
 
 
 def main():
@@ -145,17 +167,19 @@ def main():
     ap.add_argument("--summary-only", action="store_true")
     a = ap.parse_args()
     names = a.brains.split(",") if a.brains else brains()
-    sids = a.scenarios.split(",") if a.scenarios else ALL
+    sids = a.scenarios.split(",") if a.scenarios else ALL + K.SID_TASKS
     RAW.mkdir(parents=True, exist_ok=True)
     if not a.summary_only:
-        jobs = [(b, s, list(range(a.seed0 + k, a.seed0 + min(k + a.chunk, a.n)))) for b in names for s in sids for k in range(0, a.n, a.chunk)]
+        jobs = [(b, s, list(range(a.seed0 + k, a.seed0 + min(k + a.chunk, a.n)))) for b in names for s in sids
+                if s in brain_sids(b) for k in range(0, a.n, a.chunk)]
         raw = {b: json.loads((RAW / f"{b}.json").read_text()) if (RAW / f"{b}.json").exists() else {} for b in names}
-        done_ = {(b, s) for b in names for s in sids if len(raw[b].get(s, [])) >= a.n}
+        done_ = {(b, s) for b in names for s in sids if len(raw[b].get(s, [])) >= a.n or s not in brain_sids(b)}
         jobs = [j for j in jobs if (j[0], j[1]) not in done_]
         for b in names:
             for s in sids:
                 if (b, s) not in done_:
                     raw[b][s] = []
+        raw = {b: {s: v for s, v in r.items() if v or s in brain_sids(b)} for b, r in raw.items()}
         print(f"{len(done_)} brain x scenario pairs already done, {len(jobs)} jobs to run", flush=True)
         t0 = time.time()
         with Pool(a.procs) as pool:
@@ -167,7 +191,8 @@ def main():
                         (RAW / f"{bb}.json").write_text(json.dumps(raw[bb]))
         for b in names:
             for s in sids:
-                raw[b][s].sort(key=lambda r: r["seed"])
+                if s in raw[b]:
+                    raw[b][s].sort(key=lambda r: r["seed"])
             (RAW / f"{b}.json").write_text(json.dumps(raw[b]))
     rng = np.random.default_rng(0)
     res, per = {}, {}
@@ -177,7 +202,7 @@ def main():
     for b in res:
         res[b]["p_beats_best"] = p_improve(per[b], per[best]) if b != best else None
     scn = {s: dict(title=K.SCN[s]["title"], goal=K.SCN[s]["goal"], task=K.SCN[s]["task"],
-                   split=K.SCN[s].get("split", "v1")) for s in ALL}
+                   split=K.SCN[s].get("split", "v1")) for s in ALL + K.SID_TASKS}
     OUT.write_text(json.dumps(dict(n=a.n, seed0=a.seed0, best=best, suites={k: v for k, v in SUITES.items()}, scenarios=scn,
                                    brains=res), indent=1))
     print(f"\n{'brain':22s} {'v1 (/120)':>18s} {'train (/80)':>18s} {'held-out (/80)':>18s} {'IQM':>6s} {'P>best':>6s}")
@@ -185,7 +210,7 @@ def main():
         su = res[b]["suites"]
         f = lambda k: f"{su[k]['score']:6.1f} [{su[k]['lo']:5.1f},{su[k]['hi']:5.1f}]" if k in su else " " * 18
         pb = res[b]["p_beats_best"]
-        print(f"{b:22s} {f('v1')} {f('train')} {f('heldout')} {res[b]['iqm']['value']:6.2f} {'' if pb is None else pb:>6}")
+        print(f"{b:22s} {f('v1')} {f('train')} {f('heldout')} {res[b]['iqm']['value'] or 0:6.2f} {'' if pb is None else pb:>6}")
     print("wrote", OUT)
 
 

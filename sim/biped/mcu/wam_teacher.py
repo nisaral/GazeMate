@@ -293,13 +293,20 @@ def main():
     ap.add_argument("--student-hidden", type=int, default=64)
     ap.add_argument("--qat-epochs", type=int, default=0)
     ap.add_argument("--train-v2", action="store_true", help="also train on the benchmark-v2 train split (never held-out)")
+    ap.add_argument("--robot", default="biped", choices=["biped", "biped_plus"])
+    ap.add_argument("--sids", default="", help="train only on these scenarios, e.g. dock or dock,push (task arena brains)")
     a = ap.parse_args()
+    import os
+    os.environ["GAZEMATE_ROBOT"] = K.ROBOT = a.robot
     sids = K.SID + ([s["id"] for s in K.SCENARIOS_V2 if s["split"] == "train"] if a.train_v2 else [])
+    if a.sids:
+        sids = a.sids.split(",")
+    base = sids if a.sids else K.SID                       # what the student is scored on
     tag = "grid" if a.grid else "beam"
     CK.mkdir(parents=True, exist_ok=True); FW.mkdir(parents=True, exist_ok=True)
     t0, rng = time.time(), np.random.default_rng(0)
     log = lambda s: print(f"[{a.name}/{tag} {time.time() - t0:5.0f}s] {s}", flush=True)
-    D = K.make_env(K.SID[0], a.grid).observation_space.shape[0]
+    D = K.make_env(sids[0], a.grid).observation_space.shape[0]
 
     data = Episodes()
     for rnd in range(a.data_rounds):
@@ -328,16 +335,16 @@ def main():
 
     q = X.quantize(actor, O[rng.choice(len(O), min(4000, len(O)), replace=False)])
     h = X.write_header(q, FW / f"policy_{a.name}_{tag}.h", "policy", note=f"world-action model teacher -> DAgger student, {tag} sensor")
-    fp = K.evaluate(lambda o: X.fp32_forward(actor, o), a.grid, a.eval_n)
-    i8 = K.evaluate(X.Int8Actor(q), a.grid, a.eval_n)
-    rep = dict(method=a.name, sensor=tag, cost=X.cost(actor), c_parity=X.c_parity(q, h, O[:300]),
+    fp = K.evaluate(lambda o: X.fp32_forward(actor, o), a.grid, a.eval_n, sids=base)
+    i8 = K.evaluate(X.Int8Actor(q), a.grid, a.eval_n, sids=base)
+    rep = dict(method=a.name, sensor=tag, sids=base, robot=a.robot, cost=X.cost(actor), c_parity=X.c_parity(q, h, O[:300]),
                fp32={k: v["headline"] for k, v in fp.items()}, int8={k: v["headline"] for k, v in i8.items()},
                score_fp32=K.score(fp), score_int8=K.score(i8))
     log(f"student scores: fp32 {rep['score_fp32']}, int8 {rep['score_int8']}; scoring the WAM teacher")
     if a.teacher_eval_n > 0:
-        te = K.evaluate(PlannerPolicy(wam), a.grid, a.teacher_eval_n)
+        te = K.evaluate(PlannerPolicy(wam), a.grid, a.teacher_eval_n, sids=base)
         rep.update(teacher={k: v["headline"] for k, v in te.items()}, teacher_score=K.score(te), teacher_eval_n=a.teacher_eval_n)
-    if a.train_v2:
+    if a.train_v2 and not a.sids:
         tv = K.evaluate(X.Int8Actor(q), a.grid, a.eval_n, sids=sids[len(K.SID):])
         rep["int8_train_v2"] = {k: v["headline"] for k, v in tv.items()}
     rep["minutes"] = round((time.time() - t0) / 60, 1)

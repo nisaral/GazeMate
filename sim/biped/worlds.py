@@ -59,6 +59,7 @@ def _f(*v):
 class Builder:
     def __init__(self):
         self.assets, self.body, self.labels = [], [], []
+        self.after = []        # bodies placed after the robot in the XML (free / mocap objects), so the robot keeps qpos[0:7]
         self.n = 0
 
     def _surf(self, mat, collide=True):
@@ -96,6 +97,17 @@ class Builder:
         self.body.append(f'<geom name="{name}" type="hfield" hfield="{name}" pos="{_f(*pos)}" {self._surf(mat)}/>')
         if label:
             self.labels.append(dict(text=label, pos=[pos[0], pos[1], pos[2] + height + 0.03]))
+
+    def free_box(self, name, half, pos, mass, rgba, friction=0.5):
+        """A loose object the robot can push (cardboard / foam box). Collides with the robot and the world."""
+        self.after.append(f'<body name="{name}" pos="{_f(*pos)}"><freejoint name="{name}_free"/>'
+                          f'<geom name="{name}" type="box" size="{_f(*half)}" mass="{mass}" rgba="{_f(*rgba)}" group="2" '
+                          f'friction="{friction} 0.005 0.0001" contype="1" conaffinity="1" condim="4"/></body>')
+
+    def mocap_ball(self, name, r, pos, rgba):
+        """A ball whose path the env scripts (rolled by hand / a toy): the robot bumps into it, it doesn't get pushed."""
+        self.after.append(f'<body name="{name}" mocap="true" pos="{_f(*pos)}">'
+                          f'<geom name="{name}" type="sphere" size="{r}" rgba="{_f(*rgba)}" group="2" contype="0" conaffinity="1"/></body>')
 
     def table(self, name, w, d, h, mat="wood", leg_mat="leg", label=None):
         t = 0.025
@@ -309,7 +321,79 @@ def deadend(rng, p):
     return dict(b=b, spawn={"*": region}, top=top, title="Dead end", info="50 x 40 cm nook, walls on three sides, a drop on the fourth.")
 
 
-WORLDS = dict(desk=desk, study_table=study_table, bed=bed, steps=steps, rough=rough, room=room, slope=slope, plank=plank, deadend=deadend)
+# ---------------------------------------------------------------- task arena (dock / push / follow / dodge)
+COLORS = dict(pad=(0.12, 0.62, 0.30, 1), box=(0.85, 0.20, 0.12, 1), ball=(0.98, 0.55, 0.08, 1))
+ARENA_TASKS = ("dock", "push", "follow", "dodge")
+
+
+def arena(rng, p):
+    """A plain desk with the objects one task needs, placed at random each episode. Everything is something you can put
+    on a real desk for a few rupees: a green paper square (dock target / goal), a 4.5 cm cardboard cube (20 g), a 5 cm
+    orange ball (rolled by hand or a toy car). The robot finds them with an on-chip colour-blob detector (biped_env).
+        dock    walk onto the green pad and stop with both feet on it
+        push    push the red box onto the green pad without pushing it off the desk
+        follow  keep 8-25 cm behind a slowly moving orange ball, facing it
+        dodge   cross to the green pad at the far end while a ball rolls across the path; don't get hit"""
+    task = p.get("task", "dock")
+    w, d = p.get("desk_x", 0.90 if task != "dodge" else 1.00), p.get("desk_y", 0.60 if task != "dodge" else 0.50)
+    top = 0.75
+    b = Builder()
+    b.table("desk", w, d, top, label="desk")
+    mx, my = w / 2 - 0.12, d / 2 - 0.12
+    U = lambda lo, hi: float(rng.uniform(lo, hi))
+    inside = lambda x, y, m=0.12: abs(x) < w / 2 - m and abs(y) < d / 2 - m
+    out = dict(b=b, top=top, title=f"Task arena: {task}", objects={}, spawn={"*": dict(x=(-mx, mx), y=(-my, my), yaw=(-math.pi, math.pi))})
+
+    def pad(x, y):
+        b.box("pad", (0.045, 0.045, 0.0005), (x, y, top + 0.0005), "wood", collide=False, label="green pad")
+        b.body[-1] = b.body[-1].replace(f'rgba="{_f(*MAT["wood"]["rgba"])}"', f'rgba="{_f(*COLORS["pad"])}"')
+        out["objects"]["pad"] = (x, y, top)
+
+    if task == "dock":
+        for _ in range(200):
+            px, py, rx, ry = U(-mx, mx), U(-my, my), U(-mx, mx), U(-my, my)
+            if 0.25 < math.hypot(px - rx, py - ry) < 0.55:
+                break
+        pad(px, py)
+        yaw = math.atan2(py - ry, px - rx) + U(-0.6, 0.6)                  # roughly towards it: the pad starts in view
+        out["pose"] = (rx, ry, yaw)
+        out["info"] = "Walk onto a 9 x 9 cm green paper pad and stop on it."
+    elif task == "push":
+        for _ in range(500):
+            gx, gy = U(-mx, mx), U(-my, my)
+            a = U(-math.pi, math.pi)
+            bx, by = gx + U(0.15, 0.25) * math.cos(a), gy + U(0.15, 0.25) * math.sin(a)
+            a2 = a + U(-0.5, 0.5)
+            rx, ry = bx + U(0.12, 0.20) * math.cos(a2), by + U(0.12, 0.20) * math.sin(a2)
+            if inside(bx, by, 0.10) and inside(rx, ry, 0.10):
+                break
+        pad(gx, gy)
+        b.free_box("box", (0.0225, 0.0225, 0.0225), (bx, by, top + 0.0226), 0.020, COLORS["box"])
+        out["objects"]["box0"] = (bx, by, top)
+        out["pose"] = (rx, ry, math.atan2(by - ry, bx - rx) + U(-0.3, 0.3))
+        out["info"] = "Push a 4.5 cm, 20 g cardboard cube onto the green pad. Off the desk = fail."
+    elif task == "follow":
+        pts = [(U(-mx, mx) * 0.8, U(-my, my) * 0.8) for _ in range(6)]
+        x0, y0 = pts[0]
+        b.mocap_ball("ball", 0.025, (x0, y0, top + 0.025), COLORS["ball"])
+        a = U(-math.pi, math.pi)
+        rx, ry = x0 - 0.18 * math.cos(a), y0 - 0.18 * math.sin(a)
+        rx, ry = max(-mx, min(mx, rx)), max(-my, min(my, ry))
+        out["pose"] = (rx, ry, math.atan2(y0 - ry, x0 - rx) + U(-0.3, 0.3))
+        out["ball"] = dict(path=pts, speed=U(0.012, 0.025), mode="loop")
+        out["info"] = "Follow a 5 cm orange ball moving slowly around the desk, 8-25 cm behind it."
+    else:  # dodge
+        gx = w / 2 - 0.10
+        pad(gx, U(-0.08, 0.08))
+        out["pose"] = (-w / 2 + 0.12, U(-0.05, 0.05), U(-0.15, 0.15))
+        b.mocap_ball("ball", 0.025, (0, d / 2 + 0.3, top + 0.025), COLORS["ball"])
+        out["ball"] = dict(mode="cross", speed=U(0.06, 0.10), x_rng=(-w / 2 + 0.25, w / 2 - 0.25), y_half=d / 2 + 0.05,
+                           gap=(3.0, 7.0))
+        out["info"] = "Cross a 1 m desk to the green pad while an orange ball rolls across the path every few seconds."
+    return out
+
+
+WORLDS = dict(arena=arena, desk=desk, study_table=study_table, bed=bed, steps=steps, rough=rough, room=room, slope=slope, plank=plank, deadend=deadend)
 
 
 def build(name, rng=None, params=None):

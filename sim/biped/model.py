@@ -47,6 +47,8 @@ DEFAULTS = dict(
     # desk
     desk_x=0.72, desk_y=0.44,
     cam_fovy=41.0, cam_tilt_deg=25.0, tof_tilt_deg=45.0,
+    knees=False,          # Biped+ (v3.2): an SG90 knee (pitch) halfway down each leg, +2 servos (~Rs 150), PCA9685 ch 4-5
+    knee_range=0.8,
     tof_grid=False,       # True: VL53L5CX 8x8 multizone ToF (45 x 45 deg FoV) at the front, in addition to the centre beam
     timestep=0.001,
 )
@@ -84,7 +86,43 @@ def build_xml(p=None, world=None):
                 gr.append(f'<rangefinder name="tg{zr}{zc}" site="tg{zr}{zc}" cutoff="2.0"/>')
         grid_sites, grid_sensors = "\n      ".join(gs), "\n    ".join(gr)
 
+    def foot(side, s, dz):
+        return f"""
+        <body name="foot_{side}" pos="{_f(0, 0, dz)}">
+          <joint name="ankle_{side}" type="hinge" axis="1 0 0" range="{_f(-q['ankle_range'], q['ankle_range'])}"
+                 damping="{q['damping']}" armature="{q['armature']}"/>
+          <geom name="ankle_servo_{side}" type="box" size="0.01125 0.01135 0.0061" pos="{_f(-0.004, -s * 0.0055, 0)}"
+                mass="0.009" rgba=".17 .44 .84 1"/>
+          <geom name="sole_{side}" type="box" size="{_f(hl, hw, 0.002)}" pos="{_f(q['foot_x'], 0, -az + 0.002)}"
+                mass="{q['foot_mass'] - 0.009:.5f}" condim="4" friction="0.1 0.001 0.0001" rgba=".85 .72 .54 1"/>
+          <site name="sole_{side}" pos="{_f(q['foot_x'], 0, -az)}" size="0.002"/>
+        </body>"""
+
+    def leg_knee(side, s):
+        """Biped+: hip yaw -> thigh stick -> knee pitch servo (horizontal axis, sideways) -> shin stick -> ankle roll.
+        The leg is 1.2 cm longer to fit the servo body, so hip_z grows by that much."""
+        y = s * t
+        L = hz + 0.012 - az                       # hip to ankle
+        k = L / 2                                 # knee halfway
+        return f"""
+      <body name="strut_{side}" pos="{_f(0, y, hz + 0.012)}">
+        <joint name="hip_{side}" type="hinge" axis="0 0 1" range="{_f(-q['hip_range'], q['hip_range'])}"
+               damping="{q['damping']}" armature="{q['armature']}"/>
+        <geom name="horn_{side}" type="box" size="0.0025 0.008 0.001" pos="0.0045 0 0" mass="0.0005" rgba=".95 .95 .95 1"/>
+        <geom name="stick_{side}" type="box" size="0.00125 0.005 {k / 2:.5f}" pos="0.0115 0 {-k / 2:.5f}"
+              mass="0.0015" rgba=".85 .72 .54 1"/>
+        <body name="shin_{side}" pos="{_f(0.0115, 0, -k)}">
+          <joint name="knee_{side}" type="hinge" axis="0 1 0" range="{_f(-q['knee_range'], q['knee_range'])}"
+                 damping="{q['damping']}" armature="{q['armature']}"/>
+          <geom name="knee_servo_{side}" type="box" size="0.0061 0.01135 0.01125" pos="{_f(0, s * 0.006, 0)}" mass="0.009" rgba=".17 .44 .84 1"/>
+          <geom name="shin_{side}" type="box" size="0.00125 0.005 {k / 2:.5f}" pos="0 0 {-k / 2:.5f}" mass="0.0015" rgba=".85 .72 .54 1"/>
+          {foot(side, s, -k).replace(chr(10) + "        ", chr(10) + "          ").replace('pos="0 0 ', 'pos="-0.0115 0 ', 1)}
+        </body>
+      </body>"""
+
     def leg(side, s):
+        if q["knees"]:
+            return leg_knee(side, s)
         y = s * t
         # ankle servo sits towards the inside of the foot (s = +1 left, -1 right)
         return f"""
@@ -105,6 +143,9 @@ def build_xml(p=None, world=None):
         </body>
       </body>"""
 
+    knee_act = "" if not q["knees"] else "".join(
+        f'<position name="knee_{sd}" joint="knee_{sd}" kp="{q["kp"]}" forcerange="{_f(-q["torque"], q["torque"])}" '
+        f'ctrlrange="{_f(-q["knee_range"], q["knee_range"])}"/>' for sd in "LR")
     return f"""<mujoco model="gazemate_biped">
   <compiler angle="radian" autolimits="true"/>
   <option timestep="{q['timestep']}" integrator="implicitfast" cone="elliptic" impratio="10"/>
@@ -143,6 +184,7 @@ def build_xml(p=None, world=None):
       {leg('L', 1)}
       {leg('R', -1)}
     </body>
+    {chr(10).join("    " + g for g in getattr(wb, "after", []))}
   </worldbody>
   <contact>
     <exclude body1="torso" body2="strut_L"/><exclude body1="torso" body2="strut_R"/>
@@ -152,6 +194,7 @@ def build_xml(p=None, world=None):
     <position name="hip_R" joint="hip_R" kp="{q['kp']}" forcerange="{_f(-q['torque'], q['torque'])}" ctrlrange="{_f(-q['hip_range'], q['hip_range'])}"/>
     <position name="ankle_L" joint="ankle_L" kp="{q['kp']}" forcerange="{_f(-q['torque'], q['torque'])}" ctrlrange="{_f(-q['ankle_range'], q['ankle_range'])}"/>
     <position name="ankle_R" joint="ankle_R" kp="{q['kp']}" forcerange="{_f(-q['torque'], q['torque'])}" ctrlrange="{_f(-q['ankle_range'], q['ankle_range'])}"/>
+    {knee_act}
   </actuator>
   <sensor>
     <framequat name="imu_quat" objtype="site" objname="imu"/>

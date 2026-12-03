@@ -9,6 +9,7 @@ servo targets, the commanded mode) and action_mode="residual" (corrections on to
     oracle_residual  the privileged teacher's (v, w) converted to residual actions (for distillation / DAgger)
     evaluate(...)    run any actor callable obs -> action on held-out seeds and summarise like the Dream Lab benchmark
 """
+import os
 import sys
 from pathlib import Path
 
@@ -45,8 +46,27 @@ SCENARIOS_V2 = [
     dict(id="room_weak", world="room", task="walk", split="heldout", perturb=dict(weak=0.7, push=(0.1, 0.25)), episode_s=30,
          title="Room floor, tired and shoved", goal="Cross the room floor with weaker servos and occasional shoves."),
 ]
-SCN = {s["id"]: s for s in B.SCENARIOS + SCENARIOS_V2}
+# Task arena (beyond walking): objects on a desk, seen through the on-chip colour-blob detector + the 8x8 grid.
+# Each has its own observation block (18 extra numbers), so these brains are trained per task family.
+SCENARIOS_TASKS = [
+    dict(id="dock", world="arena", task="dock", split="tasks", title="Dock on the pad",
+         goal="Walk onto a 9 x 9 cm green paper pad and stop on it."),
+    dict(id="pushbox", world="arena", task="push", split="tasks", title="Push the box to the pad",
+         goal="Push a 4.5 cm, 20 g cardboard cube onto the pad without pushing it off the desk."),
+    dict(id="follow", world="arena", task="follow", split="tasks", title="Follow the ball",
+         goal="Stay 8-25 cm behind a slowly moving ball, facing it, for 60% of 40 s."),
+    dict(id="dodge", world="arena", task="dodge", split="tasks", title="Cross without getting hit",
+         goal="Cross a 1 m desk to the pad while a ball rolls across the path every few seconds."),
+]
+SCN = {s["id"]: s for s in B.SCENARIOS + SCENARIOS_V2 + SCENARIOS_TASKS}
 SID_V2 = [s["id"] for s in SCENARIOS_V2]
+SID_TASKS = [s["id"] for s in SCENARIOS_TASKS]
+TASK_OK = dict(dock="docked", push="pushed", follow="followed", dodge="crossed")
+
+
+# Which sim robot: "biped" (v3.1, 4 servos) or "biped_plus" (v3.2, + 2 knee servos). An environment variable, so the
+# spawned worker processes of the trainers pick it up too.
+ROBOT = os.environ.get("GAZEMATE_ROBOT", "biped")
 
 
 def make_env(sid, grid=False, **kw):
@@ -57,6 +77,7 @@ def make_env(sid, grid=False, **kw):
         kw.setdefault("perturb", scn["perturb"])
     if scn.get("world_params"):
         kw.setdefault("world_params", scn["world_params"])
+    kw.setdefault("robot", ROBOT)
     return BipedEnv(task=scn["task"], world=scn["world"], obs_mode="mcu", action_mode="residual", tof_grid=grid, **kw)
 
 

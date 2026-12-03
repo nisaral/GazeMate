@@ -13,6 +13,12 @@ Tasks
             ones stop 2-12 cm before the edge, which raises the warning (the firmware's latched edge reflex).
     patrol  cover as much of the surface as possible: no falls, no tip-overs, few reflex triggers.
     goto    (study_table) walk to the red mug and stop within 8 cm of it, facing it (the body meets the mug at ~6 cm).
+    dock    (arena) walk onto a 9 x 9 cm green pad and stop on it (centre within 3.5 cm).
+    push    (arena) push a 4.5 cm, 20 g box onto the green pad (box centre within 5 cm); box off the desk = fail.
+    follow  (arena) stay 8-25 cm from a slowly moving ball, facing it, for at least 60% of the episode.
+    dodge   (arena) cross a 1 m desk to the green pad while a ball rolls across the path; touching it = fail.
+    The arena tasks see objects through an on-chip colour-blob detector (see _blob): what an ESP32-CAM can run at
+    QQVGA ~10 fps. Per object: u, v (-1..1), visible, size, and a short memory (last u, v, time since seen).
 
 Action modes
     command  [v, w]                         walk speed and turn rate in [-1, 1] (what /walk?v=&w= sends)
@@ -53,7 +59,12 @@ STOP_BAND = (0.07, 0.12)
 WARN_BAND = (0.02, 0.12)
 STEP_SAFE = 0.005      # biggest drop the scripted gait walks down reliably: 0.5 cm 5/6, 1 cm and up 0/6 (check_twin.py --steps)
 WORLD_GROUP = np.array([1, 0, 0, 0, 0, 0], dtype=np.uint8)
-DEFAULT_WORLD = dict(walk="desk", edge="desk", patrol="desk", step="steps", goto="study_table")
+DEFAULT_WORLD = dict(walk="desk", edge="desk", patrol="desk", step="steps", goto="study_table",
+                     dock="arena", push="arena", follow="arena", dodge="arena")
+ARENA = ("dock", "push", "follow", "dodge")
+BLOBS = dict(dock=("pad", None), push=("box0", "pad"), follow=("ball", None), dodge=("pad", "ball"))
+BLOB_R = dict(pad=0.045, box0=0.0225, ball=0.025)
+CAM_HFOV = 2 * math.atan(math.tan(math.radians(41.0) / 2) * 4 / 3)
 
 
 def quat_rpy(q):
@@ -80,11 +91,11 @@ class BipedEnv(gym.Env):
     def __init__(self, task="walk", world=None, action_mode="command", control_hz=10, gait_hz=50, randomize=True,
                  edge_reflex=True, latency_steps=(0, 2), render_mode=None, render_size=(120, 160), camera_fx=True,
                  detector=False, episode_s=None, model_params=None, gait_params=None, world_params=None,
-                 obs_mode="full", tof_grid=False, v_cmd=1.0, perturb=None):
+                 obs_mode="full", tof_grid=False, v_cmd=1.0, perturb=None, robot="biped"):
         """obs_mode "mcu": only signals the ESP32 itself has (no foot-contact flag), and no Wi-Fi delay, because the
         policy runs on the chip. action_mode "residual": [speed, turn, tilt, period] corrections on top of the tuned
         gait; zero output = the plain gait walking at v_cmd. tof_grid: add a VL53L5CX 8x8 zone grid (16 pooled zones)."""
-        assert task in ("walk", "edge", "step", "patrol", "goto") and action_mode in ("command", "gait", "joint", "residual")
+        assert task in ("walk", "edge", "step", "patrol", "goto") + ARENA and action_mode in ("command", "gait", "joint", "residual")
         assert obs_mode in ("full", "mcu")
         self.obs_mode, self.tof_grid, self.v_cmd = obs_mode, tof_grid, v_cmd
         # perturb (benchmark v2): weak=servo strength factor (e.g. 0.7), push=(min N, max N) side shoves every 2-4 s,
@@ -95,24 +106,36 @@ class BipedEnv(gym.Env):
         self.task, self.action_mode, self.randomize, self.edge_reflex = task, action_mode, randomize, edge_reflex
         self.world = world or DEFAULT_WORLD[task]
         self.world_params = dict(world_params or {})
+        if task in ARENA:
+            self.world_params.setdefault("task", task)
         if task == "walk" and self.world == "desk":
             self.world_params.setdefault("desk_x", 1.6)
             self.world_params.setdefault("desk_y", 1.6)
         self.latency_range = latency_steps
         self.model_params = dict(model_params or {})
+        assert robot in ("biped", "biped_plus")
+        self.robot = robot
+        self.nj = 6 if robot == "biped_plus" else 4
+        if robot == "biped_plus":
+            self.model_params["knees"] = True
         if tof_grid:
             self.model_params["tof_grid"] = True
         self.gait_hz, self.control_hz = gait_hz, control_hz
         self.gait_ticks = gait_hz // control_hz
-        self.episode_len = int((episode_s or {"walk": 15, "edge": 25, "step": 25, "patrol": 60, "goto": 45}[task]) * control_hz)
+        self.episode_len = int((episode_s or {"walk": 15, "edge": 25, "step": 25, "patrol": 60, "goto": 45, "dock": 45, "push": 60, "follow": 40, "dodge": 40}[task]) * control_hz)
         self.gait_base = dict(gait_params or tuned_gait())
+        if robot == "biped_plus":
+            self.gait_base["knees"] = True
+            plus = GAIT_FILE.with_name("gait_plus.json")
+            if gait_params is None and plus.exists():         # tuned by tune_plus.py
+                self.gait_base.update({k: v for k, v in json.loads(plus.read_text()).items() if k in GAIT_DEFAULTS})
         self.render_mode, self.render_size, self.camera_fx, self.detector = render_mode, render_size, camera_fx, detector
         self.renderer = None
         self._det = None
         self.recorder = None          # callable(env) called at every gait tick (50 Hz); used by benchmark.py
         na = {"command": 2, "gait": 5, "joint": 6, "residual": 4}[action_mode]
         self.action_space = gym.spaces.Box(-1, 1, (na,), np.float32)
-        nobs = (17 if obs_mode == "full" else 16 + 5) + na + (4 if detector else 0) + (16 if tof_grid else 0)
+        nobs = (17 if obs_mode == "full" else 16 + 5) + na + (4 if detector else 0) + (16 if tof_grid else 0) + (18 if task in ARENA else 0) + (self.nj - 4)
         self.observation_space = gym.spaces.Box(-5, 5, (nobs,), np.float32)
         self._build(np.random.default_rng(0))
 
@@ -128,10 +151,13 @@ class BipedEnv(gym.Env):
         self.torso_id = m.body("torso").id
         self.sole_sites = [m.site("sole_L").id, m.site("sole_R").id]
         self.sole_geoms = {m.geom("sole_L").id, m.geom("sole_R").id}
-        self.joint_qadr = [m.joint(n).qposadr[0] for n in ("hip_L", "hip_R", "ankle_L", "ankle_R")]
+        self.joint_qadr = [m.joint(n).qposadr[0] for n in ("hip_L", "hip_R", "ankle_L", "ankle_R", "knee_L", "knee_R")[:self.nj]]
         if self.tof_grid:
             self.grid_adr = np.array([m.sensor_adr[m.sensor(f"tg{r}{c}").id] for r in range(8) for c in range(8)])
         self.robot_geoms = set(np.where(m.geom_group == 1)[0].tolist())
+        self.cam_id = m.camera("eye").id
+        self.box_qadr = m.jnt_qposadr[m.joint("box_free").id] if "box0" in self.wspec.get("objects", {}) else None
+        self.ball_mid = int(m.body_mocapid[m.body("ball").id]) if self.wspec.get("ball") else None
         if self.render_mode or self.detector:
             if self.renderer is not None:
                 self.renderer.close()
@@ -141,17 +167,17 @@ class BipedEnv(gym.Env):
 
     def _randomize_physics(self):
         m, rng, nom = self.model, self.np_random, self.nom
-        self.servo = ServoBank()
+        self.servo = ServoBank(self.nj)
         if not self.randomize:
             return
         s = rng.uniform(0.9, 1.15)                       # torso mass (glue, wires, battery vary)
         m.body_mass[self.torso_id] = nom["mass"][self.torso_id] * s
         m.body_inertia[self.torso_id] = nom["inertia"][self.torso_id] * s
         m.geom_friction[:, 0] = nom["friction"][:, 0] * rng.uniform(0.8, 1.2)
-        kp = nom["gain"] * rng.uniform(0.8, 1.2, 4)
+        kp = nom["gain"] * rng.uniform(0.8, 1.2, self.nj)
         m.actuator_gainprm[:, 0] = kp
         m.actuator_biasprm[:, 1] = -kp
-        m.actuator_forcerange[:] = nom["force"] * rng.uniform(0.8, 1.1, (4, 1))
+        m.actuator_forcerange[:] = nom["force"] * rng.uniform(0.8, 1.1, (self.nj, 1))
         self.servo.randomize(rng)
         wk = self.perturb.get("weak")
         if wk:                                           # tired battery / worn servos: less torque and stiffness
@@ -259,6 +285,53 @@ class BipedEnv(gym.Env):
         u, v, vis, area = self._det(cv2.cvtColor(self._frame(), cv2.COLOR_RGB2BGR))
         return [u, v, vis, min(area * 20, 1.0)]
 
+    def obj_pos(self, name):
+        if name == "box0":
+            return self.data.qpos[self.box_qadr:self.box_qadr + 3].copy()
+        if name == "ball":
+            return self.data.mocap_pos[self.ball_mid].copy()
+        x, y, z = self.wspec["objects"][name]
+        return np.array([x, y, z + 0.001])
+
+    def _blob(self, name):
+        """Colour-blob detector on the camera image, computed geometrically (fast, headless): project the object into the
+        OV2640 view, check the line of sight with a ray, add pixel noise and misses. Returns u (+ = right), v (+ = up),
+        visible, apparent size (radius / half the vertical view)."""
+        d, rng = self.data, self.np_random
+        p = self.obj_pos(name)
+        c, R_ = d.cam_xpos[self.cam_id], d.cam_xmat[self.cam_id].reshape(3, 3)
+        v = R_.T @ (p - c)
+        fwd = -v[2]
+        if fwd < 0.02:
+            return [0.0, 0.0, 0.0, 0.0]
+        tv, th = math.tan(math.radians(41.0) / 2), math.tan(CAM_HFOV / 2)
+        u, vv = v[0] / fwd / th, v[1] / fwd / tv
+        size = BLOB_R[name] / fwd / tv
+        if abs(u) > 1 or abs(vv) > 1 or size < 0.03 or rng.random() < 0.05:   # out of view, too few pixels, or a missed frame
+            return [0.0, 0.0, 0.0, 0.0]
+        dist = float(np.linalg.norm(p - c))
+        gid = np.zeros(1, dtype=np.int32)
+        hit = mujoco.mj_ray(self.model, d, c, (p - c) / dist, None, 1, self.torso_id, gid)
+        if 0 <= hit < dist - BLOB_R[name] - 0.01:                                 # something in between
+            return [0.0, 0.0, 0.0, 0.0]
+        n = rng.normal(0, 0.02, 2)
+        return [float(np.clip(u + n[0], -1, 1)), float(np.clip(vv + n[1], -1, 1)), 1.0, float(min(size, 1.0))]
+
+    def _arena_obs(self):
+        o = [1.0 if self.task == t else 0.0 for t in ARENA]
+        for k, name in enumerate(BLOBS[self.task]):
+            if name is None:
+                o += [0.0] * 7
+                continue
+            b = self._blob(name)
+            mem = self.blob_mem[k]
+            if b[2] > 0:
+                mem[:] = [b[0], b[1], 0.0]
+            else:
+                mem[2] = min(mem[2] + 1.0 / self.control_hz, 3.0)
+            o += b + [mem[0], mem[1], mem[2] / 3.0]
+        return o
+
     def _obs(self, s):
         g = self.gait
         o = [s["roll"], s["pitch"], *(np.asarray(s["gyro"]) / 5.0), min(s["tof"], 0.5) / 0.5, float(g.edge),
@@ -274,6 +347,8 @@ class BipedEnv(gym.Env):
         if self.tof_grid:                                  # 4x4 min-pooled zones, relative to the calibrated desk
             rel = np.clip((s["grid"] - self.grid0) / 0.1, -1.0, 3.0)
             o += rel.reshape(4, 2, 4, 2).min(axis=(1, 3)).ravel().tolist()
+        if self.task in ARENA:
+            o += self._arena_obs()
         return np.asarray(o, dtype=np.float32)
 
     # ---------------- spawn ----------------
@@ -314,20 +389,22 @@ class BipedEnv(gym.Env):
         d = self.data
         mujoco.mj_resetData(self.model, d)
         mujoco.mj_forward(self.model, d)
+        self.lane = None
         for _ in range(200):                               # reject spawns on uneven ground or next to obstacles
-            x, y, yaw = (options or {}).get("pose") or self._spawn(options)
+            x, y, yaw = (options or {}).get("pose") or self.wspec.get("pose") or self._spawn(options)
             c, s = math.cos(yaw), math.sin(yaw)
             zs = [self.ground_z(x + fx * c - fy * s, y + fx * s + fy * c) for fx in (-0.026, 0.03) for fy in (-0.042, 0.042)]
             ring = [self.ground_z(x + 0.09 * math.cos(a), y + 0.09 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 8, endpoint=False)]
-            if (options or {}).get("pose") or (max(zs) - min(zs) < 0.003 and max(ring) - min(zs) < 0.004):
+            if (options or {}).get("pose") or self.wspec.get("pose") or (max(zs) - min(zs) < 0.003 and max(ring) - min(zs) < 0.004):
                 break
         d.qpos[0:3] = [x, y, max(zs) + 0.001]
         d.qpos[3:7] = [math.cos(yaw / 2), 0, 0, math.sin(yaw / 2)]
         mujoco.mj_forward(self.model, d)
         self.gait = GaitEngine(self.gait_base)
-        self.servo.reset([0.0] * 4)
-        d.ctrl[:] = self.servo.apply([0.0] * 4, 0.02)
-        self.targets = [0.0] * 4
+        q0 = [0.0] * 4 + [self.gait_base.get("knee_crouch", 0.0)] * (self.nj - 4)
+        self.servo.reset(q0)
+        d.ctrl[:] = self.servo.apply(q0, 0.02)
+        self.targets = list(q0)
         for _ in range(400):                               # settle 0.4 s (soft surfaces sink in)
             mujoco.mj_step(self.model, d)
         self.gait.calibrate([self._sense()["tof"] for _ in range(5)])   # like the firmware at power-up
@@ -345,13 +422,49 @@ class BipedEnv(gym.Env):
         self.tipped = self.fell_off = False
         self.outcome = None
         self.target = self.wspec.get("target")
+        self.blob_mem = [[0.0, 0.0, 3.0], [0.0, 0.0, 3.0]]
+        self.good_t, self.ball_t, self.ball_wp, self.ball_vel = 0, 0.0, 1, np.zeros(3)
+        if self.ball_mid is not None:
+            self._ball_init()
+        self.obj0 = {k: self.obj_pos(k).copy() for k in list(self.wspec.get("objects", {})) + (["ball"] if self.ball_mid is not None else [])}
         self.step_h = None
         if self.lane is not None:
             self.step_h = self.wspec["lanes"][self.lane][1]
         s = self._sense()
         self.last_info = self._info(s)
         self.prev_target_dist = self.last_info["target_dist"]
+        self.prev_arena = self._arena_dists(self.last_info) if self.task in ARENA else None
         return self._obs(s), self.last_info
+
+    def _ball_init(self):
+        bs, top = self.wspec["ball"], self.wspec["top"]
+        if bs["mode"] == "loop":
+            self.data.mocap_pos[self.ball_mid] = [*bs["path"][0], top + 0.025]
+        else:
+            self.ball_next = self.np_random.uniform(0.5, 3.0)
+            self.data.mocap_pos[self.ball_mid] = [0.0, bs["y_half"] + 0.3, top + 0.025]   # parked off the desk
+
+    def _ball_tick(self, dt):
+        """Scripted ball: loops through waypoints (follow) or rolls straight across the desk every few seconds (dodge)."""
+        bs, d = self.wspec["ball"], self.data
+        p = d.mocap_pos[self.ball_mid].copy()
+        self.ball_t += dt
+        if bs["mode"] == "loop":
+            tgt = np.array([*bs["path"][self.ball_wp % len(bs["path"])], p[2]])
+            e = tgt - p
+            n = np.linalg.norm(e)
+            if n < 0.01:
+                self.ball_wp += 1
+            self.ball_vel = e / max(n, 1e-9) * bs["speed"] * (0.5 + 0.5 * math.sin(0.4 * self.ball_t) ** 2)   # it slows and speeds up
+        else:
+            if abs(p[1]) > bs["y_half"] + 0.05 or not self.ball_vel.any():
+                self.ball_vel = np.zeros(3)
+                if self.ball_t >= self.ball_next:                   # launch a new roll from one side
+                    side = 1.0 if self.np_random.random() < 0.5 else -1.0
+                    p[:2] = [self.np_random.uniform(*bs["x_rng"]), side * bs["y_half"]]
+                    self.ball_vel = np.array([self.np_random.uniform(-0.01, 0.01), -side * bs["speed"], 0.0])
+                    self.ball_next = self.ball_t + self.np_random.uniform(*bs["gap"])
+        d.mocap_pos[self.ball_mid] = p + self.ball_vel * dt
 
     def _apply_action(self, a):
         if self.action_mode == "residual":
@@ -385,6 +498,8 @@ class BipedEnv(gym.Env):
             d.xfrc_applied[self.torso_id, :2] = [f * math.cos(ang), f * math.sin(ang)]
             self.next_push = self.t + self.np_random.uniform(2, 4) * self.control_hz
         for _ in range(self.gait_ticks):
+            if self.ball_mid is not None:
+                self._ball_tick(dtg)
             s = self._sense()
             q = self.gait.step(dtg, v, w, s["roll"], s["pitch"], s["tof"] if self.edge_reflex else None)
             if q is None:                                  # fall reflex: limp; let it finish falling, then classify
@@ -396,7 +511,7 @@ class BipedEnv(gym.Env):
                 if d.qpos[2] >= self.z0 - 0.10:
                     self.tipped = True
                 break
-            self.targets = list(np.asarray(q) + resid)
+            self.targets = list(np.asarray(q) + np.r_[resid, np.zeros(self.nj - 4)])
             d.ctrl[:] = self.servo.apply(self.targets, dtg)
             for _ in range(self.sub):
                 mujoco.mj_step(self.model, d)
@@ -436,7 +551,9 @@ class BipedEnv(gym.Env):
                     toe_to_edge=big if big is not None else 0.6, drop_ahead=drop, drop_h=drop_h, rise_ahead=rise,
                     support=sup, tipped=self.tipped, fell_off=self.fell_off, reflex_events=self.gait.edge_events,
                     warning=bool(self.gait.edge and self.gait.act < 0.3), stopped=self.stop_t > 1.0,
-                    target_dist=tdist, target_bearing=tbrg, step_h=self.step_h, outcome=self.outcome)
+                    target_dist=tdist, target_bearing=tbrg, step_h=self.step_h, outcome=self.outcome,
+                    obj={k: self.obj_pos(k).tolist() for k in self.obj0} if self.task in ARENA else None,
+                    ball_vel=self.ball_vel[:2].tolist() if self.ball_mid is not None else None)
 
     def _reward(self, info, dx, dy, a, new_reflex):
         dt = 1.0 / self.control_hz
@@ -484,6 +601,8 @@ class BipedEnv(gym.Env):
             if td < 0.08 and self.stop_t > 0.5 and abs(info["target_bearing"]) < 0.4:   # arrived: close, stopped, facing it
                 r += 10.0
                 self.outcome, done = "reached", True
+        elif self.task in ARENA:
+            r, done = self._arena_reward(info, new_reflex)
         else:  # patrol
             cell = (int((info["x"] + 2) / 0.05), int((info["y"] + 2) / 0.05))
             r = 0.5 if cell not in self.visited else 0.0
@@ -496,6 +615,61 @@ class BipedEnv(gym.Env):
             r -= 20.0
             self.outcome = "fell"
         r -= 0.01 * float(np.sum((np.asarray(a) - self.prev_action) ** 2))
+        return r, done
+
+    def _arena_dists(self, info):
+        """Task distances from the robot's centre (between the feet) and the objects."""
+        x, y, o = info["x"], info["y"], info["obj"]
+        dd = lambda a, b: math.hypot(a[0] - b[0], a[1] - b[1])
+        me = (x, y)
+        out = {}
+        if "pad" in o:
+            out["pad"] = dd(me, o["pad"])
+        if "box0" in o:
+            out["box"] = dd(me, o["box0"])
+            out["box_goal"] = dd(o["box0"], o["pad"])
+        if "ball" in o:
+            out["ball"] = dd(me, o["ball"])
+        return out
+
+    def _arena_reward(self, info, new_reflex):
+        D, P = self._arena_dists(info), self.prev_arena
+        self.prev_arena = D
+        r, done, top = -1.0 * new_reflex, False, self.wspec["top"]
+        if self.task == "dock":
+            r += 20 * (P["pad"] - D["pad"])
+            if D["pad"] < 0.035 and self.stop_t > 0.5:
+                r += 10.0
+                self.outcome, done = "docked", True
+        elif self.task == "push":
+            r += 40 * (P["box_goal"] - D["box_goal"]) + 5 * (P["box"] - D["box"])
+            if info["obj"]["box0"][2] < top - 0.05:
+                r -= 10.0
+                self.outcome, done = "box_fell", True
+            elif D["box_goal"] < 0.05:
+                r += 10.0
+                self.outcome, done = "pushed", True
+        elif self.task == "follow":
+            o, b = info["obj"]["ball"], None
+            a = math.atan2(o[1] - info["y"], o[0] - info["x"]) - info["yaw"]
+            brg = math.atan2(math.sin(a), math.cos(a))
+            good = 0.08 < D["ball"] < 0.25 and abs(brg) < 0.6
+            r += 0.2 if good else -0.05 * max(0.0, D["ball"] - 0.25) / 0.05
+            if D["ball"] < 0.06:
+                r -= 1.0
+            if self.t > 5 * self.control_hz:
+                self.good_t += int(good)
+            if self.t >= self.episode_len:
+                frac = self.good_t / max(1, self.episode_len - 5 * self.control_hz)
+                self.outcome = "followed" if frac >= 0.6 else "lost"
+        else:  # dodge
+            r += 20 * (P["pad"] - D["pad"])
+            if D["ball"] < 0.025 + 0.035:                    # ball radius + half the robot's width
+                r -= 10.0
+                self.outcome, done = "hit", True
+            elif D["pad"] < 0.06:
+                r += 10.0
+                self.outcome, done = "crossed", True
         return r, done
 
     # ---------------- camera ----------------

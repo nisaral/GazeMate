@@ -32,6 +32,12 @@ GAIT_DEFAULTS = dict(
     tof_jump=0.04,       # m
     edge_clear_s=1.0,    # s of turning/backing with the desk in view before forward walking is allowed again
     edge_confirm=4,      # consecutive 50 Hz drop readings (80 ms) to latch: one dropout no longer freezes the robot
+    edge_tilt=0.18,      # rad: when the body is tilted (shoved, stumbling) a single drop reading still latches at once
+    knees=False,         # Biped+: also output knee_L, knee_R
+    knee_crouch=0.15,    # rad of standing knee bend (lower centre of mass)
+    knee_lift=0.25,      # rad extra bend on the unloaded leg during swing (foot clearance over cables / small steps)
+    knee_side=1.0,       # which leg the swing lift goes to (+1 / -1, set by calibration)
+    knee_lean=0.8,       # rad of knee per rad of body pitch: lean into a slope (IMU feedback, reflex level)
     freeze=0.15,         # s to settle to standing when the edge reflex stops the robot
 )
 
@@ -54,6 +60,7 @@ class GaitEngine:
         self.clear_t = 0.0
         self.edge_events = 0
         self.drop_n = 0
+        self.pitch_f = 0.0
 
     def calibrate(self, tof_samples):
         """Desk distance measured while standing still on the desk."""
@@ -83,7 +90,8 @@ class GaitEngine:
         # edge_clear_s, and the gait freezes to standing fast instead of fading out over `ramp`.
         drop = tof is not None and tof > self.tof_desk + p["tof_jump"]
         self.drop_n = self.drop_n + 1 if drop else 0
-        if self.drop_n >= p["edge_confirm"] and not self.edge:
+        need = 1 if tilt > p["edge_tilt"] else p["edge_confirm"]   # freezing is also the balance save after a shove
+        if self.drop_n >= need and not self.edge:
             self.edge_events += 1
             self.edge = True
             self.clear_t = 0.0
@@ -111,4 +119,10 @@ class GaitEngine:
         hr = p["hip_sign"][1] * p["hip_amp"] * (self.v - self.w) * a * s_hip + p["hip_off"][1]
         al = p["ankle_sign"][0] * p["ankle_amp"] * a * s_ank + p["ankle_off"][0]
         ar = p["ankle_sign"][1] * p["ankle_amp"] * a * s_ank + p["ankle_off"][1]
-        return [hl, hr, al, ar]
+        if not p["knees"]:
+            return [hl, hr, al, ar]
+        self.pitch_f += (pitch - self.pitch_f) * min(1.0, dt / 0.3)          # low-pass: lean to the slope, not the wobble
+        base = p["knee_crouch"] + max(-0.35, min(0.35, p["knee_lean"] * self.pitch_f))
+        lift_l = p["knee_lift"] * a * max(0.0, -p["knee_side"] * s_ank)
+        lift_r = p["knee_lift"] * a * max(0.0, p["knee_side"] * s_ank)
+        return [hl, hr, al, ar, base + lift_l, base + lift_r]

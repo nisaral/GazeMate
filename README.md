@@ -2,6 +2,8 @@
 
 **Low-cost embodied AI · Active vision · World models · Reinforcement learning · ROS 2**
 
+**▶ [Dream Lab: watch the robots learn, live in your browser](https://nisaral.github.io/GazeMate/sim/)** · [benchmark scores](https://nisaral.github.io/GazeMate/sim/#v2Card)
+
 GazeMate is a ~₹2,500 **two-legged desk walker**. It has 4 SG90 servos (2 from the Electrobot
 EB-KIT-085 kit, 2 bought): a hip that twists each leg and an ankle that tilts the robot onto one
 foot. A camera head is made from the kit's ESP32-CAM and bracket. An IMU and a distance sensor

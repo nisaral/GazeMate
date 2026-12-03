@@ -202,6 +202,10 @@ def summarize(scn, rows):
     elif task == "goto":
         ok = sum(r["outcome"] == "reached" for r in rows)
         out.update(success=ok, headline=f"reached the mug {ok}/{n}")
+    elif task in ("dock", "push", "follow", "dodge"):
+        word = dict(dock="docked", push="pushed", follow="followed", dodge="crossed")[task]
+        ok = sum(r["outcome"] == word for r in rows)
+        out.update(success=ok, headline=f"{word} {ok}/{n}")
     return out
 
 

@@ -207,6 +207,7 @@ class Oracle:
         self.info = info or {}
         self.yaw_ref = self.info.get("yaw", 0.0)
         self.turn_t, self.turn_dir, self.t, self.detour_t = 0.0, 1.0, 0, 0.0
+        self.mode_push = False
 
     def act(self, obs, frame=None, info=None):
         i = info or self.info
@@ -245,6 +246,8 @@ class Oracle:
             elif self.detour_t > 0:
                 self.detour_t -= 0.1
                 v, w = 1.0, 0.0
+        elif self.task in ("dock", "push", "follow", "dodge"):
+            v, w = self._arena(i, e)
         else:                                                        # patrol
             danger = e < 0.14 or (i.get("rise_ahead") is not None and i["rise_ahead"] < 0.05)
             if self.turn_t > 0:
@@ -258,6 +261,74 @@ class Oracle:
             else:
                 v, w = 1.0, hold
         return np.array([v, w] + [0.0] * (self.na - 2))
+
+
+    # ---------------- arena tasks (privileged: true object positions and the ball's velocity) ----------------
+    @staticmethod
+    def _rel(i, p):
+        dx, dy = p[0] - i["x"], p[1] - i["y"]
+        a = math.atan2(dy, dx) - i["yaw"]
+        return math.hypot(dx, dy), math.atan2(math.sin(a), math.cos(a))
+
+    def _goto(self, i, p, stop_r, slow_r=0.12):
+        d, b = self._rel(i, p)
+        w = float(np.clip(2.0 * b, -0.8, 0.8))
+        v = 0.0 if d < stop_r or abs(b) > 0.5 else float(np.clip(d / slow_r, 0.4, 1.0))
+        return v, w, d, b
+
+    def _arena(self, i, e):
+        o = i["obj"]
+        if self.task == "dock":
+            v, w, d, b = self._goto(i, o["pad"], 0.02)
+            if d < 0.06:                                             # last few cm: creep straight, the pad is under the camera
+                v, w = (0.4, 0.0) if d > 0.02 else (0.0, 0.0)
+        elif self.task == "push":
+            bx, by, gx, gy = o["box0"][0], o["box0"][1], o["pad"][0], o["pad"][1]
+            gd = math.hypot(gx - bx, gy - by) + 1e-9
+            ux, uy = (gx - bx) / gd, (gy - by) / gd
+            behind = (bx - 0.085 * ux, by - 0.085 * uy)               # stand behind the box, in line with the goal
+            db, bb = self._rel(i, (bx, by))
+            dp, _ = self._rel(i, behind)
+            push_dir = math.atan2(uy, ux)
+            herr = math.atan2(math.sin(push_dir - i["yaw"]), math.cos(push_dir - i["yaw"]))
+            ahead = (bx - i["x"]) * ux + (by - i["y"]) * uy           # robot behind the box along the push line?
+            lateral = abs(-(bx - i["x"]) * uy + (by - i["y"]) * ux)
+            if self.mode_push and (lateral > 0.035 or ahead < 0.02 or abs(herr) > 0.6):
+                self.mode_push = False
+            if not self.mode_push and dp < 0.025 and abs(herr) < 0.25:
+                self.mode_push = True
+            if self.mode_push:                                       # walk the box towards the goal, steering on both
+                v = 0.6
+                w = float(np.clip(1.5 * herr + 3.0 * bb, -0.6, 0.6))
+            elif dp < 0.025:                                         # in place: turn to face the push line
+                v, w = 0.0, float(np.clip(2.0 * herr, -0.8, 0.8))
+            else:                                                    # walk to the spot behind the box, around it if needed
+                tgt = behind
+                if db < 0.09 and ahead < 0.03:                       # on the wrong side: side-step around the box first
+                    side = 1.0 if (-(bx - i["x"]) * uy + (by - i["y"]) * ux) < 0 else -1.0
+                    tgt = (bx - 0.12 * ux + side * 0.10 * -uy, by - 0.12 * uy + side * 0.10 * ux)
+                v, w, _, _ = self._goto(i, tgt, 0.02, 0.08)
+        elif self.task == "follow":
+            d, b = self._rel(i, o["ball"])
+            w = float(np.clip(2.0 * b, -0.8, 0.8))
+            v = float(np.clip((d - 0.15) / 0.06, 0.0, 1.0)) if abs(b) < 0.6 else 0.0
+            v = v if v > 0.3 else 0.0
+        else:                                                        # dodge
+            v, w, d, b = self._goto(i, o["pad"], 0.04)
+            bp, bv = np.array(o["ball"][:2]), np.array(i["ball_vel"] or [0.0, 0.0])
+            me = np.array([i["x"], i["y"]])
+            hd = np.array([math.cos(i["yaw"]), math.sin(i["yaw"])])
+            danger = False
+            for k in range(1, 31):                                   # imagine 3 s: me walking on, the ball rolling
+                t = 0.1 * k
+                if np.linalg.norm((me + hd * 0.035 * t) - (bp + bv * t)) < 0.10:
+                    danger = True
+                    break
+            if danger and np.linalg.norm(bv) > 1e-3:
+                v = 0.0                                              # wait for it to pass
+        if e < 0.10 and v > 0:                                       # never walk off the desk
+            v = 0.0
+        return v, w
 
 
 def make(name, task, na=2, seed=0, ckpt_dir=None):
