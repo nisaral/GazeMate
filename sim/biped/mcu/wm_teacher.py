@@ -192,10 +192,10 @@ class PlannerPolicy:
         return self.p.plan(o[None])[0]
 
 
-def gather(planner, student, grid, eps, it, batch=48):
+def gather(planner, student, grid, eps, it, batch=48, sids=None):
     """Lockstep rollouts. Behaviour = planner (it 0) or student (it > 0); label = planner's action at every state.
     Returns labelled (obs, act) and a wm_actor-style transition dict for refining the world model."""
-    specs = [(sid, 70000 + 1000 * it + 100 * k + j) for k, sid in enumerate(K.SID) for j in range(eps)]
+    specs = [(sid, 70000 + 1000 * it + 100 * k + j) for k, sid in enumerate(sids or K.SID) for j in range(eps)]
     O, Y, tr, outcomes = [], [], [], {}
     for b0 in range(0, len(specs), batch):
         part = specs[b0:b0 + batch]
@@ -226,7 +226,7 @@ def gather(planner, student, grid, eps, it, batch=48):
             live = [live[j] for j in keep]
             planner.keep(torch.as_tensor(keep, dtype=torch.long, device=DEV))
         for i, rw in enumerate(rows):
-            tr += [(o, a, r, t, f, b0 + i, K.SID.index(part[i][0])) for o, a, r, t, f in rw]
+            tr += [(o, a, r, t, f, b0 + i, (sids or K.SID).index(part[i][0])) for o, a, r, t, f in rw]
     d = dict(obs=np.asarray([t[0] for t in tr], np.float32), act=np.asarray([t[1] for t in tr], np.float32),
              rew=np.asarray([t[2] for t in tr], np.float32), term=np.asarray([t[3] for t in tr], np.float32),
              fail=np.asarray([t[4] for t in tr], np.float32), ep=np.asarray([t[5] for t in tr]) + 5_000_000 + 100_000 * it,

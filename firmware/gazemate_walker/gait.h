@@ -12,6 +12,7 @@ struct GaitParams {
   float hip_off[2] = {0, 0}, ankle_off[2] = {0, 0};             // per-servo trim from calibration
   float ramp = 0.6f, fall_rad = 0.6108652f;                     // 35 deg
   float tof_jump = 0.020f, edge_clear_s = 1.0f, freeze = 0.15f;
+  int edge_confirm = 4;                                         // consecutive drop ticks to latch (debounce)
 };
 
 class GaitEngine {
@@ -20,9 +21,9 @@ class GaitEngine {
   float tof_desk = 0.0933f;
   float phase = 0, act = 0, v = 0, w = 0, upright_t = 0, clear_t = 0;
   bool limp = false, edge = false;
-  int edge_events = 0;
+  int edge_events = 0, drop_n = 0;
 
-  void reset() { phase = act = v = w = upright_t = clear_t = 0; limp = edge = false; edge_events = 0; }
+  void reset() { phase = act = v = w = upright_t = clear_t = 0; limp = edge = false; edge_events = drop_n = 0; }
 
   // Median of n desk readings taken standing still at power-up.
   void calibrate(float* s, int n) {
@@ -39,7 +40,8 @@ class GaitEngine {
     else if (limp) { upright_t += dt; if (tilt < 0.15f && upright_t > 1.0f - 1e-4f) { limp = false; act = 0; } }
     if (limp) return false;
     bool drop = tof >= 0 && tof > tof_desk + p.tof_jump;
-    if (drop && !edge) { edge_events++; edge = true; clear_t = 0; }
+    drop_n = drop ? drop_n + 1 : 0;
+    if (drop_n >= p.edge_confirm && !edge) { edge_events++; edge = true; clear_t = 0; }
     else if (edge) {
       clear_t = (!drop && vc <= 0 && (wc != 0 || vc < 0)) ? clear_t + dt : 0;
       if (clear_t > p.edge_clear_s - 1e-4f) edge = false;   // tolerance: float32 vs float64 timer sums

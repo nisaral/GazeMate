@@ -250,10 +250,11 @@ def train_student(O, Y, hidden=64, epochs=60, qat_epochs=0, dev="cpu", calib_n=4
     return X.actor_from_torch(seq, mean, std), float(loss)
 
 
-def collect_mix(grid, eps, rnd, procs, teacher_eps):
+def collect_mix(grid, eps, rnd, procs, teacher_eps, sids=None):
+    sids = sids or K.SID
     """Mixed behaviour on every scenario plus extra demonstrations, keeping the scenario of each episode."""
-    jobs = [(sid, grid, [60000 + 10000 * rnd + 100 * k + j for j in range(eps)], "mix", None, "tdmpc", 0.0) for k, sid in enumerate(K.SID)]
-    jobs += [(sid, grid, [80000 + 10000 * rnd + 100 * k + j for j in range(teacher_eps)], "teacher", None, "tdmpc", 0.0) for k, sid in enumerate(K.SID)]
+    jobs = [(sid, grid, [60000 + 10000 * rnd + 100 * k + j for j in range(eps)], "mix", None, "tdmpc", 0.0) for k, sid in enumerate(sids)]
+    jobs += [(sid, grid, [80000 + 10000 * rnd + 100 * k + j for j in range(teacher_eps)], "teacher", None, "tdmpc", 0.0) for k, sid in enumerate(sids)]
     with mp.get_context("spawn").Pool(min(procs, len(jobs))) as pool:
         outs = pool.map(W._collect, jobs)
     eps_out, n_fail = [], 0
@@ -264,7 +265,7 @@ def collect_mix(grid, eps, rnd, procs, teacher_eps):
             n_fail += int(f)
         for ep, rr in cur.items():
             eps_out.append(dict(obs=np.asarray([x[0] for x in rr], np.float32), act=np.asarray([x[1] for x in rr], np.float32),
-                                rew=np.asarray([x[2] for x in rr], np.float32), sid=K.SID.index(sid)))
+                                rew=np.asarray([x[2] for x in rr], np.float32), sid=sids.index(sid)))
     return eps_out, n_fail
 
 
@@ -291,7 +292,9 @@ def main():
     ap.add_argument("--ensemble", type=int, default=0, help="temporal ensembling over the last K chunks (0 = off)")
     ap.add_argument("--student-hidden", type=int, default=64)
     ap.add_argument("--qat-epochs", type=int, default=0)
+    ap.add_argument("--train-v2", action="store_true", help="also train on the benchmark-v2 train split (never held-out)")
     a = ap.parse_args()
+    sids = K.SID + ([s["id"] for s in K.SCENARIOS_V2 if s["split"] == "train"] if a.train_v2 else [])
     tag = "grid" if a.grid else "beam"
     CK.mkdir(parents=True, exist_ok=True); FW.mkdir(parents=True, exist_ok=True)
     t0, rng = time.time(), np.random.default_rng(0)
@@ -300,14 +303,14 @@ def main():
 
     data = Episodes()
     for rnd in range(a.data_rounds):
-        eps, nf = collect_mix(a.grid, a.eps, rnd, a.procs, a.teacher_eps)
+        eps, nf = collect_mix(a.grid, a.eps, rnd, a.procs, a.teacher_eps, sids)
         data.eps += eps
         log(f"data round {rnd}: +{len(eps)} episodes ({sum(len(e['obs']) for e in eps)} steps, {nf} failure steps)")
     wam = WAM(D, H=a.horizon, rank=a.rank, guide=a.guide, film=a.film, zero_noise=a.zero_noise, spin_cost=a.spin_cost,
               ensemble=a.ensemble)
     wam.fit(data, a.fit_iters, log)
 
-    O, Y, d, summ = gather(wam, None, a.grid, a.dagger_eps, 0)
+    O, Y, d, summ = gather(wam, None, a.grid, a.dagger_eps, 0, sids=sids)
     log(f"dagger 0 (WAM drives): {len(O)} labelled states; {summ}")
     npz = CK / f"{a.name}_{tag}.npz"
     for it in range(1, a.dagger_iters + 1):
@@ -318,7 +321,7 @@ def main():
         data.add_dict(d, None)
         wam.fit(data, a.refine_iters, log)
         if it < a.dagger_iters:
-            O2, Y2, d, summ = gather(wam, actor, a.grid, a.dagger_eps, it)
+            O2, Y2, d, summ = gather(wam, actor, a.grid, a.dagger_eps, it, sids=sids)
             log(f"dagger {it} (student drives): +{len(O2)} states; {summ}")
             O, Y = np.concatenate([O, O2]), np.concatenate([Y, Y2])
     torch.save(dict(net=wam.net.state_dict(), mean=wam.mean.cpu(), std=wam.std.cpu(), H=a.horizon), CK / f"{a.name}_model_{tag}.pt")
@@ -334,6 +337,9 @@ def main():
     if a.teacher_eval_n > 0:
         te = K.evaluate(PlannerPolicy(wam), a.grid, a.teacher_eval_n)
         rep.update(teacher={k: v["headline"] for k, v in te.items()}, teacher_score=K.score(te), teacher_eval_n=a.teacher_eval_n)
+    if a.train_v2:
+        tv = K.evaluate(X.Int8Actor(q), a.grid, a.eval_n, sids=sids[len(K.SID):])
+        rep["int8_train_v2"] = {k: v["headline"] for k, v in tv.items()}
     rep["minutes"] = round((time.time() - t0) / 60, 1)
     (CK / f"{a.name}_{tag}.json").write_text(json.dumps(rep, indent=1))
     print(json.dumps(rep, indent=1))

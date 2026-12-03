@@ -31,6 +31,7 @@ GAIT_DEFAULTS = dict(
     fall_rad=math.radians(35),
     tof_jump=0.04,       # m
     edge_clear_s=1.0,    # s of turning/backing with the desk in view before forward walking is allowed again
+    edge_confirm=4,      # consecutive 50 Hz drop readings (80 ms) to latch: one dropout no longer freezes the robot
     freeze=0.15,         # s to settle to standing when the edge reflex stops the robot
 )
 
@@ -52,6 +53,7 @@ class GaitEngine:
         self.edge = False
         self.clear_t = 0.0
         self.edge_events = 0
+        self.drop_n = 0
 
     def calibrate(self, tof_samples):
         """Desk distance measured while standing still on the desk."""
@@ -80,7 +82,8 @@ class GaitEngine:
         # forward walking stays blocked until the robot has turned or backed away with the desk in view for
         # edge_clear_s, and the gait freezes to standing fast instead of fading out over `ramp`.
         drop = tof is not None and tof > self.tof_desk + p["tof_jump"]
-        if drop and not self.edge:
+        self.drop_n = self.drop_n + 1 if drop else 0
+        if self.drop_n >= p["edge_confirm"] and not self.edge:
             self.edge_events += 1
             self.edge = True
             self.clear_t = 0.0
