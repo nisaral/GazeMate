@@ -1,4 +1,6 @@
 <?xml version="1.0"?>
+<!-- ROS 2 package manifest for gazemate_bridge: HTTP/MJPEG bridge to the ESP32-CAM robot plus a policy node.
+     Built by docker/Dockerfile or colcon on Ubuntu 24.04 / ROS 2 Jazzy. -->
 <package format="3">
   <name>gazemate_bridge</name>
   <version>0.1.0</version>

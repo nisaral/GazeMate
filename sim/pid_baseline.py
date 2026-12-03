@@ -1,4 +1,8 @@
-"""Classical baseline: sweep until the target is seen, then PD-centre it."""
+"""Classical baseline for the pan/tilt head: sweep until the target is seen, then PD-centre it.
+
+PDController is the scripted reference policy for GazeMateEnv; world_model/collect.py reuses it to
+gather data. Run directly for a 10-episode score.
+"""
 import sys
 from pathlib import Path
 
