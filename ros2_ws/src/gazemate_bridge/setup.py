@@ -1,3 +1,5 @@
+"""Build script for the gazemate_bridge ROS 2 package (ament_python): installs the launch file and the
+camera_bridge, servo_bridge, key_teleop and policy_node console scripts."""
 from setuptools import setup
 
 pkg = 'gazemate_bridge'
