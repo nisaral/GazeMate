@@ -1,0 +1,212 @@
+{
+ "v3.1": {
+  "parts": [
+   {
+    "part": "01_hip_box",
+    "file": "stl/v3.1/01_hip_box.stl",
+    "size_mm": [
+     76.0,
+     68.0,
+     30.0
+    ],
+    "grams": 9.5
+   },
+   {
+    "part": "02_deck",
+    "file": "stl/v3.1/02_deck.stl",
+    "size_mm": [
+     76.0,
+     68.0,
+     4.6
+    ],
+    "grams": 5.9
+   },
+   {
+    "part": "03_foot_L",
+    "file": "stl/v3.1/03_foot_L.stl",
+    "size_mm": [
+     56.0,
+     32.0,
+     9.6
+    ],
+    "grams": 4.2
+   },
+   {
+    "part": "04_foot_R",
+    "file": "stl/v3.1/04_foot_R.stl",
+    "size_mm": [
+     56.0,
+     32.0,
+     9.6
+    ],
+    "grams": 4.2
+   },
+   {
+    "part": "05_strut_L",
+    "file": "stl/v3.1/05_strut_L.stl",
+    "size_mm": [
+     10.0,
+     2.6,
+     45.5
+    ],
+    "grams": 1.2
+   },
+   {
+    "part": "05_strut_R",
+    "file": "stl/v3.1/05_strut_R.stl",
+    "size_mm": [
+     10.0,
+     2.6,
+     45.5
+    ],
+    "grams": 1.2
+   },
+   {
+    "part": "07_head_mount",
+    "file": "stl/v3.1/07_head_mount.stl",
+    "size_mm": [
+     30.3,
+     30.0,
+     28.0
+    ],
+    "grams": 3.3
+   },
+   {
+    "part": "08_tof_mount",
+    "file": "stl/v3.1/08_tof_mount.stl",
+    "size_mm": [
+     29.2,
+     24.0,
+     16.3
+    ],
+    "grams": 2.2
+   }
+  ],
+  "total_grams": 31.7
+ },
+ "biped_plus": {
+  "parts": [
+   {
+    "part": "01_hip_box",
+    "file": "stl/biped_plus/01_hip_box.stl",
+    "size_mm": [
+     76.0,
+     68.0,
+     30.0
+    ],
+    "grams": 9.5
+   },
+   {
+    "part": "02_deck",
+    "file": "stl/biped_plus/02_deck.stl",
+    "size_mm": [
+     76.0,
+     68.0,
+     4.6
+    ],
+    "grams": 5.9
+   },
+   {
+    "part": "03_foot_L",
+    "file": "stl/biped_plus/03_foot_L.stl",
+    "size_mm": [
+     56.0,
+     32.0,
+     9.6
+    ],
+    "grams": 4.2
+   },
+   {
+    "part": "04_foot_R",
+    "file": "stl/biped_plus/04_foot_R.stl",
+    "size_mm": [
+     56.0,
+     32.0,
+     9.6
+    ],
+    "grams": 4.2
+   },
+   {
+    "part": "05_thigh_L",
+    "file": "stl/biped_plus/05_thigh_L.stl",
+    "size_mm": [
+     10.0,
+     2.6,
+     27.8
+    ],
+    "grams": 0.7
+   },
+   {
+    "part": "05_thigh_R",
+    "file": "stl/biped_plus/05_thigh_R.stl",
+    "size_mm": [
+     10.0,
+     2.6,
+     27.8
+    ],
+    "grams": 0.7
+   },
+   {
+    "part": "06_shin_L",
+    "file": "stl/biped_plus/06_shin_L.stl",
+    "size_mm": [
+     10.0,
+     2.6,
+     27.8
+    ],
+    "grams": 0.7
+   },
+   {
+    "part": "06_shin_R",
+    "file": "stl/biped_plus/06_shin_R.stl",
+    "size_mm": [
+     10.0,
+     2.6,
+     27.8
+    ],
+    "grams": 0.7
+   },
+   {
+    "part": "07_head_mount",
+    "file": "stl/biped_plus/07_head_mount.stl",
+    "size_mm": [
+     30.3,
+     30.0,
+     28.0
+    ],
+    "grams": 3.3
+   },
+   {
+    "part": "08_tof_mount",
+    "file": "stl/biped_plus/08_tof_mount.stl",
+    "size_mm": [
+     29.2,
+     24.0,
+     16.3
+    ],
+    "grams": 2.2
+   },
+   {
+    "part": "09_knee_bracket_L",
+    "file": "stl/biped_plus/09_knee_bracket_L.stl",
+    "size_mm": [
+     34.7,
+     15.2,
+     28.0
+    ],
+    "grams": 3.6
+   },
+   {
+    "part": "09_knee_bracket_R",
+    "file": "stl/biped_plus/09_knee_bracket_R.stl",
+    "size_mm": [
+     34.7,
+     15.2,
+     28.0
+    ],
+    "grams": 3.6
+   }
+  ],
+  "total_grams": 39.3
+ }
+}
