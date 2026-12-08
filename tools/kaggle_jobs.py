@@ -58,6 +58,8 @@ JOBS = {
     # task arena brains learned straight from the expert (the WAM planner's 1.5 s horizon is too short for these tasks)
     "taskbc-grid": ("python -u sim/biped/mcu/distill.py --grid --sids dock,pushbox,follow,dodge --name taskbc --hidden 128 --epochs 80 --iters 12 --eps 60 --beta0 0.5 --procs 4 --eval-n 20", True),
     "taskbc-big-grid": ("python -u sim/biped/mcu/distill.py --grid --sids dock,pushbox,follow,dodge --name taskbc_big --hidden 192 --epochs 100 --iters 15 --eps 100 --beta0 0.5 --procs 4 --eval-n 20", True),
+    "taskbc-plus-big-grid": ("python -u sim/biped/mcu/distill.py --grid --sids dock,pushbox,follow,dodge --robot biped_plus --name taskbc_plus_big --hidden 192 --epochs 100 --iters 15 --eps 100 --beta0 0.5 --procs 4 --eval-n 20", True),
+    "wam5-grid": ("python -u sim/biped/mcu/wam_teacher.py --grid --name wam5 --train-v2 --film --zero-noise --spin-cost 0.5 --ensemble 4 --student-hidden 96 --qat-epochs 20 --data-rounds 3 --eps 16 --teacher-eps 6 --horizon 15 --fit-iters 40000 --refine-iters 6000 --dagger-iters 6 --dagger-eps 12 --procs 4 --eval-n 20 --teacher-eval-n 10", True),
     "taskbc-plus-grid": ("python -u sim/biped/mcu/distill.py --grid --sids dock,pushbox,follow,dodge --robot biped_plus --name taskbc_plus --hidden 128 --epochs 80 --iters 12 --eps 60 --beta0 0.5 --procs 4 --eval-n 20", True),
     # camera world model (DINO-WM style): frozen DINOv2 on the robot's camera, edge range + foresight + camera students
     "camwm-grid": ("python -u sim/biped/mcu/cam_wm.py --eps 24 --procs 4 --horizon 15 --wm-iters 30000 --dagger-iters 4 --dagger-eps 6 --eval-n 20", True),
