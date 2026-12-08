@@ -1,0 +1,159 @@
+# Hardware guide: buy, check, wire, build (no soldering)
+
+The strict version. Follow it exactly and you need **no soldering iron, no wire stripping and no cutting of cables**.
+Everything plugs together with jumper wires, screw terminals and a breadboard.
+
+Budget: **₹1,250–1,850**. Build time: one afternoon for the electronics, one for the frame.
+
+---
+
+## 1. Rules (don't skip)
+
+| # | Rule | Why |
+|---|---|---|
+| 1 | Buy only listings that say **"soldered"**, **"with headers soldered"** or **"pre-soldered pins"** | loose pins in the bag mean soldering |
+| 2 | The power supply must be **5 V, 2 A or more** | 4–6 servos pull current spikes; 1 A adapters reset the ESP32 |
+| 3 | Buy **all servos from one seller, in one order** | same batch = same behaviour = easier calibration |
+| 4 | Servo power goes to the **PCA9685's V+ terminal**, never through the ESP32 | the ESP32's regulator can't supply servos |
+| 5 | **Every GND is connected** to every other GND | without a shared ground, servos twitch at random |
+| 6 | Never connect USB **and** the 5 V adapter at the same time with servos plugged in | two supplies fighting can damage the board |
+
+If a part arrives **unsoldered** anyway: take it, with its header pins, to any mobile-repair or electronics shop.
+Soldering header pins takes them 5 minutes; expect **₹30–100 per board**. Say: *"please solder these header pins
+straight, pins facing down."*
+
+---
+
+## 2. Shopping list
+
+### Required (both robots)
+
+| # | Part | Qty | ₹ (approx.) | Search for | Reject listings that |
+|---|---|---|---|---|---|
+| 1 | ESP32-CAM + programmer board | 1 | 450 | `ESP32-CAM with ESP32-CAM-MB USB programmer` | don't include the MB (USB) board, or say "OV7670" |
+| 2 | SG90 micro servo, 9 g | 4 (v3.1) or 6 (Biped+), **+1 spare** | 60–75 each | `SG90 9g micro servo` (packs of 5 are cheaper) | say "MG90S" (heavier, different) or "360°/continuous" |
+| 3 | PCA9685 16-channel servo driver | 1 | 250 | `PCA9685 16 channel servo driver soldered` | say "unsoldered" or show loose pins |
+| 4 | MPU6050 IMU (GY-521) | 1 | 130 | `GY-521 MPU6050 soldered pins` | say "MPU9250" or ship with loose pins |
+| 5 | VL53L0X distance sensor (GY-530) | 1 | 200 | `VL53L0X ToF sensor module soldered` | say "VL53L1X" (different library) or "HC-SR04" (ultrasonic) |
+| 6 | Mini breadboard, 170 points | 1 | 40 | `170 point mini breadboard` | — |
+| 7 | Jumper wires, 20 cm | 40 F-F, 40 M-F, 20 M-M | 80 | `jumper wire 40 pin female female 20cm` etc. | are shorter than 10 cm |
+| 8 | 1000 µF electrolytic capacitor, **16 V** | 2 | 30 | `1000uF 16V electrolytic capacitor` | are rated under 10 V |
+| 9 | DC barrel jack to screw terminal adapter (female, 5.5 × 2.1 mm) | 1 | 30 | `DC female jack screw terminal adapter 5.5 x 2.1` | are "male" |
+| 10 | 5 V 2 A adapter with 5.5 × 2.1 mm barrel plug | 1 | 150 (₹0 if you have one) | `5V 2A DC adapter 5.5mm` | are 1 A, 9 V or 12 V |
+| 11 | Micro-USB data cable | 1 | 0–80 | (any phone cable that carries data) | are charge-only |
+
+### Frame (pick one)
+
+| Option | ₹ | What |
+|---|---|---|
+| **A. Foam board** | 60 | 5 mm foam board (A4), ice-cream sticks, hot-glue sticks, one rubber eraser |
+| **B. 3D printed** | 60–90 of PLA, or 250–400 at a print shop | files in [`cad/stl/`](../cad/stl/) |
+
+### Task props (for dock, push, follow, dodge)
+
+| Prop | Size | Colour |
+|---|---|---|
+| Dock pad | 9 × 9 cm paper or card square | green |
+| Box to push | about 4.5 cm cube (matchbox-sized carton) | one bright colour |
+| Ball | about 5 cm | one bright colour, different from the box |
+
+### Tools
+
+| Tool | ₹ | Needed for |
+|---|---|---|
+| Small Phillips screwdriver | 0–60 | servo horns, screw terminals |
+| Hot glue gun | 150–250 (if you don't own one) | foam frame |
+| Cutter / blade and a steel ruler | 0–60 | foam board |
+| Zip ties, double-sided foam tape | 40 | holding boards and wires |
+
+### Totals
+
+| Case | ₹ |
+|---|---|
+| Have the Electrobot kit (ESP32-CAM, 2 SG90, programmer) and a 5 V 2 A adapter | **≈1,250** |
+| Buying everything, v3.1 | **≈1,700** |
+| Buying everything, Biped+ | **≈1,850** |
+
+Not needed now: VL53L5CX 8×8 sensor (₹800–1,300). The robot works without it.
+
+---
+
+## 3. When the parts arrive: check them
+
+| Check | How | If it fails |
+|---|---|---|
+| Header pins are soldered | pins don't wiggle; shiny solder blobs on the back | shop solders them (see Rules) |
+| ESP32-CAM works | plug it into the MB board, USB to laptop; a red LED lights and Windows sees a COM port | try another cable (data, not charge-only) |
+| Adapter is 5 V 2 A | read the label | replace it |
+| Every servo moves | done later in calibration; for now, turn each horn gently by hand: smooth, no grinding | use the spare |
+| Capacitors are 1000 µF ≥ 10 V | read the can; note which leg is under the **stripe** (that's −) | — |
+
+---
+
+## 4. Wiring (all plug-in)
+
+### Pin map
+
+| From | Wire | To |
+|---|---|---|
+| Adapter → barrel-jack terminal **+** | M-M | breadboard **5V rail** (red) |
+| Barrel-jack terminal **−** | M-M | breadboard **GND rail** (blue) |
+| 5V rail | M-M | PCA9685 screw terminal **V+** |
+| GND rail | M-M | PCA9685 screw terminal **GND** |
+| 5V rail | M-F | ESP32-CAM **5V** |
+| GND rail | M-F | ESP32-CAM **GND** |
+| ESP32-CAM **3V3** | F-M | breadboard **3V3 row** (a free row) |
+| ESP32-CAM **IO15** | F-M | breadboard **SDA row** |
+| ESP32-CAM **IO14** | F-M | breadboard **SCL row** |
+| 3V3 row | M-F ×3 | PCA9685 **VCC**, MPU6050 **VCC**, VL53L0X **VIN** |
+| GND rail | M-F ×3 | PCA9685 **GND**, MPU6050 **GND**, VL53L0X **GND** |
+| SDA row | M-F ×3 | PCA9685 **SDA**, MPU6050 **SDA**, VL53L0X **SDA** |
+| SCL row | M-F ×3 | PCA9685 **SCL**, MPU6050 **SCL**, VL53L0X **SCL** |
+| Capacitor 1 and 2 | legs straight into the breadboard | across 5V rail and GND rail, **stripe leg on GND** |
+
+### Servos (plug straight onto the PCA9685, brown wire = GND side)
+
+| PCA9685 channel | Servo |
+|---|---|
+| 0 | left hip |
+| 1 | right hip |
+| 2 | left ankle |
+| 3 | right ankle |
+| 4 | left knee (Biped+ only) |
+| 5 | right knee (Biped+ only) |
+
+I²C addresses (no setting needed): PCA9685 `0x40`, MPU6050 `0x68`, VL53L0X `0x29`.
+
+**Before you plug in the adapter**, check three things: capacitor stripe on GND, no wire from the 5V rail to any
+3V3 pin, and every GND connected.
+
+---
+
+## 5. Build order
+
+| Step | Do | Guide |
+|---|---|---|
+| 1 | Flash the firmware with only the ESP32-CAM on its MB board (no servos) | [build_walker.md §5](build_walker.md#5-software-setup) |
+| 2 | Build the frame: hip box, feet, legs, deck, head, sensor mount | foam: [build_walker.md §4](build_walker.md#4-build-steps) · printed: [cad/README.md](../cad/README.md) |
+| 3 | Fix the boards on the deck with double-sided tape; MPU6050 arrows pointing forward | — |
+| 4 | Take the ESP32-CAM off the MB board and mount it on the head | — |
+| 5 | Wire everything as in §4, servos last | — |
+| 6 | Power on with the adapter. Open the robot's web page on your phone | [build_walker.md §5](build_walker.md#5-software-setup) |
+| 7 | Calibrate the servos, then fit and tighten the horns | [build_walker.md §6](build_walker.md#6-calibrate-the-servos-once) |
+| 8 | First walk: in the air, then on the floor, then on a desk | [build_walker.md §7](build_walker.md#7-first-walk-safely) |
+| 9 | Biped+ only: add the knee servos and switch the firmware | [build_biped_plus.md](build_biped_plus.md) |
+
+To re-flash later, put the ESP32-CAM back on the MB board and **unplug the servo adapter first** (Rule 6).
+
+---
+
+## 6. If something goes wrong
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| ESP32 resets when legs move | weak adapter or missing capacitor | 5 V 2 A adapter; both capacitors in |
+| Servos twitch randomly | grounds not shared | connect every GND to the GND rail |
+| No COM port on the laptop | charge-only cable or missing driver | data cable; install the CH340 driver (MB board) |
+| Web page says distance 200 cm always | VL53L0X not wired or aimed up | check SDA/SCL/VIN; aim 45° down |
+| One servo doesn't move | wrong channel or reversed plug | brown wire to the board's edge (GND) |
+| Robot drifts to one side | trims off | recalibrate (§5 step 7) |
