@@ -193,6 +193,9 @@ class PPOPolicy:
         return self.model.predict(obs, deterministic=True)[0]
 
 
+DOCK_CREEP_S = 3.0   # blind walk after the pad leaves the camera (25 deg tilt): sweep 2.5 s 15/20, 3.0 s 18/20, 3.5 s 10/20
+
+
 class Oracle:
     """Privileged teacher: uses the simulator's ground truth (true edge distance, step height, heading, mug position).
     It cannot run on the real robot. It provides demonstrations for imitation-based learners (the world action model)
@@ -280,8 +283,12 @@ class Oracle:
         o = i["obj"]
         if self.task == "dock":
             v, w, d, b = self._goto(i, o["pad"], 0.02)
-            if d < 0.06:                                             # last few cm: creep straight, the pad is under the camera
-                v, w = (0.4, 0.0) if d > 0.02 else (0.0, 0.0)
+            m = i.get("blob_mem") and i["blob_mem"][0]              # [u, v, seconds since the pad was last seen]
+            if m and m[2] > 0 and m[1] < -0.5:
+                # The pad has slid under the camera's bottom edge. Decide from what the robot itself saw, not from
+                # the simulator's ground truth, so a camera-only student can copy it: walk straight for a fixed
+                # time (dead reckoning), then stop.
+                v, w = (1.0, 0.0) if m[2] < DOCK_CREEP_S else (0.0, 0.0)
         elif self.task == "push":
             bx, by, gx, gy = o["box0"][0], o["box0"][1], o["pad"][0], o["pad"][1]
             gd = math.hypot(gx - bx, gy - by) + 1e-9

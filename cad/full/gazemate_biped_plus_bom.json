@@ -1,0 +1,395 @@
+{
+ "robot": "biped_plus",
+ "size_mm": [
+  89.9,
+  84.0,
+  149.4
+ ],
+ "parts": [
+  {
+   "part": "01 Hip frame",
+   "group": "body",
+   "source": "printed",
+   "colour": "#3a424e",
+   "size_mm": [
+    76.0,
+    68.0,
+    30.0
+   ]
+  },
+  {
+   "part": "02 Electronics deck",
+   "group": "deck",
+   "source": "printed",
+   "colour": "#3a424e",
+   "size_mm": [
+    76.0,
+    68.0,
+    4.6
+   ]
+  },
+  {
+   "part": "Hip servo (left)",
+   "group": "body",
+   "source": "bought",
+   "colour": "#1e5cc8",
+   "size_mm": [
+    32.3,
+    12.2,
+    29.9
+   ]
+  },
+  {
+   "part": "Hip horn (left)",
+   "group": "legs",
+   "source": "bought",
+   "colour": "#f0f0ec",
+   "size_mm": [
+    19.6,
+    7.2,
+    2.2
+   ]
+  },
+  {
+   "part": "Hip servo (right)",
+   "group": "body",
+   "source": "bought",
+   "colour": "#1e5cc8",
+   "size_mm": [
+    32.3,
+    12.2,
+    29.9
+   ]
+  },
+  {
+   "part": "Hip horn (right)",
+   "group": "legs",
+   "source": "bought",
+   "colour": "#f0f0ec",
+   "size_mm": [
+    19.6,
+    7.2,
+    2.2
+   ]
+  },
+  {
+   "part": "PCA9685 servo driver",
+   "group": "deck",
+   "source": "bought",
+   "colour": "#1c4696",
+   "size_mm": [
+    63.2,
+    25.4,
+    10.5
+   ]
+  },
+  {
+   "part": "MPU6050 IMU (arrows forward)",
+   "group": "deck",
+   "source": "bought",
+   "colour": "#1c4696",
+   "size_mm": [
+    21.0,
+    16.0,
+    10.1
+   ]
+  },
+  {
+   "part": "Mini breadboard (power rows)",
+   "group": "deck",
+   "source": "bought",
+   "colour": "#eeeee8",
+   "size_mm": [
+    46.0,
+    35.0,
+    8.5
+   ]
+  },
+  {
+   "part": "1000 uF capacitor 1",
+   "group": "deck",
+   "source": "bought",
+   "colour": "#1e1e22",
+   "size_mm": [
+    10.0,
+    10.0,
+    20.0
+   ]
+  },
+  {
+   "part": "1000 uF capacitor 2",
+   "group": "deck",
+   "source": "bought",
+   "colour": "#1e1e22",
+   "size_mm": [
+    10.0,
+    10.0,
+    20.0
+   ]
+  },
+  {
+   "part": "DC screw terminal (tether in)",
+   "group": "deck",
+   "source": "bought",
+   "colour": "#146e3c",
+   "size_mm": [
+    10.0,
+    15.0,
+    10.0
+   ]
+  },
+  {
+   "part": "07 Head mount (25 deg)",
+   "group": "head",
+   "source": "printed",
+   "colour": "#3a424e",
+   "size_mm": [
+    30.3,
+    30.0,
+    28.0
+   ]
+  },
+  {
+   "part": "ESP32-CAM (brain + camera)",
+   "group": "head",
+   "source": "bought",
+   "colour": "#19191c",
+   "size_mm": [
+    21.8,
+    27.0,
+    37.6
+   ]
+  },
+  {
+   "part": "OV2640 camera lens",
+   "group": "head",
+   "source": "bought",
+   "colour": "#0a0a0c",
+   "size_mm": [
+    7.0,
+    8.0,
+    8.9
+   ]
+  },
+  {
+   "part": "08 Distance-sensor mount (45 deg)",
+   "group": "head",
+   "source": "printed",
+   "colour": "#3a424e",
+   "size_mm": [
+    29.2,
+    24.0,
+    16.3
+   ]
+  },
+  {
+   "part": "VL53L0X distance sensor",
+   "group": "head",
+   "source": "bought",
+   "colour": "#6e3296",
+   "size_mm": [
+    18.8,
+    13.0,
+    23.9
+   ]
+  },
+  {
+   "part": "03 Foot (left)",
+   "group": "legs",
+   "source": "printed",
+   "colour": "#3a424e",
+   "size_mm": [
+    56.0,
+    32.0,
+    9.6
+   ]
+  },
+  {
+   "part": "Eraser pad (left, heel)",
+   "group": "legs",
+   "source": "cut from an eraser",
+   "colour": "#ec7896",
+   "size_mm": [
+    17.4,
+    25.4,
+    1.2
+   ]
+  },
+  {
+   "part": "Eraser pad (left, toe)",
+   "group": "legs",
+   "source": "cut from an eraser",
+   "colour": "#ec7896",
+   "size_mm": [
+    17.4,
+    25.4,
+    1.2
+   ]
+  },
+  {
+   "part": "Ankle servo (left)",
+   "group": "legs",
+   "source": "bought",
+   "colour": "#1e5cc8",
+   "size_mm": [
+    29.9,
+    12.2,
+    32.3
+   ]
+  },
+  {
+   "part": "Ankle horn (left)",
+   "group": "legs",
+   "source": "bought",
+   "colour": "#f0f0ec",
+   "size_mm": [
+    2.2,
+    17.6,
+    7.2
+   ]
+  },
+  {
+   "part": "05 Thigh (left)",
+   "group": "legs",
+   "source": "printed",
+   "colour": "#3a424e",
+   "size_mm": [
+    10.0,
+    2.6,
+    27.8
+   ]
+  },
+  {
+   "part": "06 Shin (left)",
+   "group": "legs",
+   "source": "printed",
+   "colour": "#3a424e",
+   "size_mm": [
+    10.0,
+    2.6,
+    27.8
+   ]
+  },
+  {
+   "part": "09 Knee bracket (left)",
+   "group": "legs",
+   "source": "printed",
+   "colour": "#3a424e",
+   "size_mm": [
+    34.7,
+    15.2,
+    28.0
+   ]
+  },
+  {
+   "part": "Knee servo (left)",
+   "group": "legs",
+   "source": "bought",
+   "colour": "#1e5cc8",
+   "size_mm": [
+    32.3,
+    29.9,
+    12.2
+   ]
+  },
+  {
+   "part": "04 Foot (right)",
+   "group": "legs",
+   "source": "printed",
+   "colour": "#3a424e",
+   "size_mm": [
+    56.0,
+    32.0,
+    9.6
+   ]
+  },
+  {
+   "part": "Eraser pad (right, heel)",
+   "group": "legs",
+   "source": "cut from an eraser",
+   "colour": "#ec7896",
+   "size_mm": [
+    17.4,
+    25.4,
+    1.2
+   ]
+  },
+  {
+   "part": "Eraser pad (right, toe)",
+   "group": "legs",
+   "source": "cut from an eraser",
+   "colour": "#ec7896",
+   "size_mm": [
+    17.4,
+    25.4,
+    1.2
+   ]
+  },
+  {
+   "part": "Ankle servo (right)",
+   "group": "legs",
+   "source": "bought",
+   "colour": "#1e5cc8",
+   "size_mm": [
+    29.9,
+    12.2,
+    32.3
+   ]
+  },
+  {
+   "part": "Ankle horn (right)",
+   "group": "legs",
+   "source": "bought",
+   "colour": "#f0f0ec",
+   "size_mm": [
+    2.2,
+    17.6,
+    7.2
+   ]
+  },
+  {
+   "part": "05 Thigh (right)",
+   "group": "legs",
+   "source": "printed",
+   "colour": "#3a424e",
+   "size_mm": [
+    10.0,
+    2.6,
+    27.8
+   ]
+  },
+  {
+   "part": "06 Shin (right)",
+   "group": "legs",
+   "source": "printed",
+   "colour": "#3a424e",
+   "size_mm": [
+    10.0,
+    2.6,
+    27.8
+   ]
+  },
+  {
+   "part": "09 Knee bracket (right)",
+   "group": "legs",
+   "source": "printed",
+   "colour": "#3a424e",
+   "size_mm": [
+    34.7,
+    15.2,
+    28.0
+   ]
+  },
+  {
+   "part": "Knee servo (right)",
+   "group": "legs",
+   "source": "bought",
+   "colour": "#1e5cc8",
+   "size_mm": [
+    32.3,
+    29.9,
+    12.2
+   ]
+  }
+ ]
+}

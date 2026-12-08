@@ -9,6 +9,21 @@ printed set costs about ₹60–90 of PLA and replaces the foam board, ice-cream
 
 ![v3.1 assembly](renders/v3.1_00_assembly.png)
 
+## The whole robot in one model
+
+[`full/`](full/) has the complete robot, every printed **and** bought part (servos, horns, PCA9685, MPU6050, VL53L0X,
+ESP32-CAM, breadboard, capacitors, screw terminal, eraser pads), placed where it sits on the real robot:
+
+| File | Use |
+|---|---|
+| `full/gazemate_v3.1_full.stl`, `full/gazemate_biped_plus_full.stl` | the whole robot as one mesh |
+| `full/gazemate_v3.1_full.glb`, `full/gazemate_biped_plus_full.glb` | coloured, one named node per part: open in Blender or Windows 3D Viewer |
+| `full/gazemate_*_bom.json` | every part in the model: group, colour, printed or bought |
+| [`docs/blueprint/full-robot.html`](../docs/blueprint/full-robot.html) | holographic 3D viewer: hologram or real colours, exploded view, click a part to inspect it |
+
+Bought parts are modelled at datasheet size for fit and looks; print only the files in `stl/`.
+Rebuild with `python cad/full_robot.py` (also needs `scipy`).
+
 ## Files
 
 | Folder | What |

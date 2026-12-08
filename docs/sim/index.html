@@ -169,6 +169,15 @@ ul.tight{margin:6px 0 0;padding-left:18px} ul.tight li{margin:3px 0}
     <svg id="v2Chart" role="img" aria-label="Dot plot of benchmark v2 scores with 95% confidence intervals"></svg>
     <details style="margin-top:8px"><summary class="eyebrow" style="cursor:pointer">Table view</summary><div class="tablewrap"><table id="v2Table"></table></div></details>
   </section>
+  <section class="card" id="taskCard" style="margin-top:16px">
+    <div class="sechead"><div><div class="eyebrow">Task arena · 4 tasks × 20 runs · int8 on the ESP32 · same robot, no new parts</div><h2>Beyond walking: dock, push, follow, dodge</h2>
+      <p>One small brain does all four tasks; the task is part of its input. It sees only what the robot sees: colour blobs from the camera, the distance sensor and the IMU.
+        The expert cheats (it reads exact positions from the simulator) and is the upper line. Bars show success rate per task.</p></div></div>
+    <div class="chips" id="taskLegend"></div>
+    <svg id="taskChart" role="img" aria-label="Grouped bar chart of task success rates per brain"></svg>
+    <p class="eyebrow" id="taskNote" style="margin-top:6px"></p>
+    <details style="margin-top:8px"><summary class="eyebrow" style="cursor:pointer">Table view</summary><div class="tablewrap"><table id="taskTable"></table></div></details>
+  </section>
   <div class="tip" id="tip"></div>
 
   <section class="card">
@@ -1142,6 +1151,29 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => refr
   tbl.innerHTML='<tr><th>Brain</th><th>Original 6</th><th>Training</th><th>Held-out</th><th>IQM</th><th>P(beats best)</th></tr>'+rows.map(([n,v])=>{const f=k=>v.suites[k]?`${v.suites[k].score} [${v.suites[k].lo}–${v.suites[k].hi}]`:'';return `<tr><td>${n}</td><td>${f('v1')}</td><td>${f('train')}</td><td>${f('heldout')}</td><td>${v.iqm.value}</td><td>${v.p_beats_best??'best'}</td></tr>`}).join('');
  }
  draw();addEventListener('resize',draw);
+})();
+</script>
+
+<script>
+(async()=>{
+ const card=document.getElementById('taskCard');
+ let D; try{D=await (await fetch('data/tasks.json',{cache:'no-store'})).json()}catch(e){card.hidden=true;return}
+ const S=D.series, T=D.tasks, col=['var(--ink-2)','var(--line)','var(--tof)','var(--accent)'];
+ document.getElementById('taskLegend').innerHTML='<span class="lbl">Brain</span>'+S.map((s,k)=>`<span class="chip" style="cursor:default"><svg width="12" height="12" style="vertical-align:-1px"><rect width="12" height="12" rx="2" fill="${col[k]}"/></svg> ${s.name}</span>`).join(' ');
+ const svg=document.getElementById('taskChart'), W=640, rowH=18, gap=2, groupH=S.length*(rowH+gap)+14, L=110, R=50, H=T.length*groupH+24;
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.style.width='100%';
+ const x=v=>L+(W-L-R)*v; let g='';
+ [0,.25,.5,.75,1].forEach(t=>{g+=`<line x1="${x(t)}" x2="${x(t)}" y1="0" y2="${H-20}" stroke="var(--line)" stroke-width="1"/><text x="${x(t)}" y="${H-6}" font-size="11" text-anchor="middle" fill="var(--ink-2)">${t*100}%</text>`});
+ T.forEach((t,i)=>{const y0=i*groupH;
+  g+=`<text x="${L-8}" y="${y0+groupH/2}" font-size="13" text-anchor="end" fill="var(--ink)">${t.label}</text>`;
+  S.forEach((s,k)=>{const r=s.ok[i], n=s.n[i]; if(r==null)return; const y=y0+k*(rowH+gap), w=Math.max(2,x(r/n)-L);
+   g+=`<g><title>${s.name} · ${t.label}: ${r}/${n}</title><rect x="${L}" y="${y}" width="${w}" height="${rowH}" rx="4" fill="${col[k]}"/>`+
+      `<text x="${L+w+4}" y="${y+rowH-5}" font-size="11" fill="var(--ink-2)">${r}/${n}</text></g>`});
+ });
+ svg.innerHTML=g;
+ document.getElementById('taskNote').textContent=D.note||'';
+ document.getElementById('taskTable').innerHTML='<tr><th>Brain</th>'+T.map(t=>`<th>${t.label}</th>`).join('')+'<th>Flash</th></tr>'+
+  S.map(s=>`<tr><td>${s.name}</td>`+s.ok.map((r,i)=>`<td>${r==null?'–':r+'/'+s.n[i]}</td>`).join('')+`<td>${s.flash||'–'}</td></tr>`).join('');
 })();
 </script>
 </body></html>

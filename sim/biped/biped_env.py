@@ -64,6 +64,7 @@ DEFAULT_WORLD = dict(walk="desk", edge="desk", patrol="desk", step="steps", goto
 ARENA = ("dock", "push", "follow", "dodge")
 BLOBS = dict(dock=("pad", None), push=("box0", "pad"), follow=("ball", None), dodge=("pad", "ball"))
 BLOB_R = dict(pad=0.045, box0=0.0225, ball=0.025)
+BLOB_MEM_S = 15.0   # seconds the 'time since seen' memory counts to: long enough to dead-reckon the last ~17 cm blind approach
 CAM_HFOV = 2 * math.atan(math.tan(math.radians(41.0) / 2) * 4 / 3)
 
 
@@ -328,8 +329,8 @@ class BipedEnv(gym.Env):
             if b[2] > 0:
                 mem[:] = [b[0], b[1], 0.0]
             else:
-                mem[2] = min(mem[2] + 1.0 / self.control_hz, 3.0)
-            o += b + [mem[0], mem[1], mem[2] / 3.0]
+                mem[2] = min(mem[2] + 1.0 / self.control_hz, BLOB_MEM_S)
+            o += b + [mem[0], mem[1], mem[2] / BLOB_MEM_S]
         return o
 
     def _obs(self, s):
@@ -397,11 +398,29 @@ class BipedEnv(gym.Env):
             ring = [self.ground_z(x + 0.09 * math.cos(a), y + 0.09 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 8, endpoint=False)]
             if (options or {}).get("pose") or self.wspec.get("pose") or (max(zs) - min(zs) < 0.003 and max(ring) - min(zs) < 0.004):
                 break
-        d.qpos[0:3] = [x, y, max(zs) + 0.001]
-        d.qpos[3:7] = [math.cos(yaw / 2), 0, 0, math.sin(yaw / 2)]
+        # Set the robot down flat on the surface, as a person would on a tilted board: fit a plane to the four
+        # foot corners and tilt the body to it. On flat ground this is the old upright, yaw-only pose.
+        gx = ((zs[2] + zs[3]) - (zs[0] + zs[1])) / (2 * 0.056)   # rise per metre along the heading
+        gy = ((zs[1] + zs[3]) - (zs[0] + zs[2])) / (2 * 0.084)   # rise per metre to the left
+        if max(abs(gx), abs(gy)) > 0.6:                           # a step edge, not a slope: stay upright
+            gx = gy = 0.0
+        pa, ra = -math.atan(gx), math.atan(gy)
+        qy = np.array([math.cos(yaw / 2), 0, 0, math.sin(yaw / 2)])
+        qp = np.array([math.cos(pa / 2), 0, math.sin(pa / 2), 0])
+        qr = np.array([math.cos(ra / 2), math.sin(ra / 2), 0, 0])
+        quat = np.zeros(4)
+        mujoco.mju_mulQuat(quat, qy, qp)
+        mujoco.mju_mulQuat(quat, quat.copy(), qr)
+        d.qpos[0:3] = [x, y, (max(zs) if gx == gy == 0.0 else sum(zs) / 4) + 0.001]
+        d.qpos[3:7] = quat
         mujoco.mj_forward(self.model, d)
         self.gait = GaitEngine(self.gait_base)
-        q0 = [0.0] * 4 + [self.gait_base.get("knee_crouch", 0.0)] * (self.nj - 4)
+        knee0 = self.gait_base.get("knee_crouch", 0.0)
+        if self.nj > 4:                                    # firmware reads the IMU at power-up and leans the knees
+            pitch0 = self._sense()["pitch"]
+            self.gait.pitch_f = pitch0
+            knee0 += max(-0.35, min(0.35, self.gait_base.get("knee_lean", 0.0) * pitch0))
+        q0 = [0.0] * 4 + [knee0] * (self.nj - 4)
         self.servo.reset(q0)
         d.ctrl[:] = self.servo.apply(q0, 0.02)
         self.targets = list(q0)
@@ -422,7 +441,7 @@ class BipedEnv(gym.Env):
         self.tipped = self.fell_off = False
         self.outcome = None
         self.target = self.wspec.get("target")
-        self.blob_mem = [[0.0, 0.0, 3.0], [0.0, 0.0, 3.0]]
+        self.blob_mem = [[0.0, 0.0, BLOB_MEM_S], [0.0, 0.0, BLOB_MEM_S]]
         self.good_t, self.ball_t, self.ball_wp, self.ball_vel = 0, 0.0, 1, np.zeros(3)
         if self.ball_mid is not None:
             self._ball_init()
@@ -553,6 +572,7 @@ class BipedEnv(gym.Env):
                     warning=bool(self.gait.edge and self.gait.act < 0.3), stopped=self.stop_t > 1.0,
                     target_dist=tdist, target_bearing=tbrg, step_h=self.step_h, outcome=self.outcome,
                     obj={k: self.obj_pos(k).tolist() for k in self.obj0} if self.task in ARENA else None,
+                    blob_mem=[list(m) for m in self.blob_mem] if self.task in ARENA else None,   # what the robot itself remembers seeing
                     ball_vel=self.ball_vel[:2].tolist() if self.ball_mid is not None else None)
 
     def _reward(self, info, dx, dy, a, new_reflex):

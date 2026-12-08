@@ -42,6 +42,7 @@ pipeline is developed and tested.
 | Path | What |
 |---|---|
 | [`docs/build_walker.md`](docs/build_walker.md) | **Walker build and setup**: parts, dimensions that match the twin, pin map, flashing, servo calibration, first walk, adding a policy |
+| [`docs/build_biped_plus.md`](docs/build_biped_plus.md) | **Biped+ (knee servos) build**: the two extra servos, wiring on ch4-5, the `GM_BIPED_PLUS` firmware switch, knee calibration, sim results |
 | [`docs/biped_plan.md`](docs/biped_plan.md) | v3.1 biped: feasibility, kit reuse, buy list, no-solder build, wiring, learning plan |
 | [`docs/walker_quad_plan.md`](docs/walker_quad_plan.md) | v3.0 quadruped alternative |
 | [`docs/task.md`](docs/task.md) | v1 head: Find-and-Point task and benchmark protocol |

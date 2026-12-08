@@ -40,6 +40,7 @@ const int SERVO_CH[NSERVO] = {0, 1, 2, 3, 4, 5};
 float SERVO_CENTER_US[NSERVO] = {1500, 1500, 1500, 1500, 1500, 1500};
 float SERVO_US_PER_RAD[NSERVO] = {573, -573, 573, -573, 573, -573};
 const char* SERVO_NAME[NSERVO] = {"hip_L", "hip_R", "ankle_L", "ankle_R", "knee_L", "knee_R"};
+#define SERVO_NAMES_JS "['hip_L','hip_R','ankle_L','ankle_R','knee_L','knee_R']"   // calibration page
 #else
 #define NSERVO 4
 const int SERVO_CH[NSERVO] = {0, 1, 2, 3};
@@ -47,6 +48,7 @@ const int SERVO_CH[NSERVO] = {0, 1, 2, 3};
 float SERVO_CENTER_US[NSERVO] = {1500, 1500, 1500, 1500};
 float SERVO_US_PER_RAD[NSERVO] = {573, -573, 573, -573};   // signs follow the mounting (mirror on the right side)
 const char* SERVO_NAME[NSERVO] = {"hip_L", "hip_R", "ankle_L", "ankle_R"};
+#define SERVO_NAMES_JS "['hip_L','hip_R','ankle_L','ankle_R']"
 #endif
 Preferences prefs;
 bool calibMode = false;                // servo calibration: gait off, servos hold the commanded test pose
@@ -85,7 +87,7 @@ void servosSet(const float q[NSERVO]) {
 }
 
 // ---------------------------------------------------------------- IMU (MPU6050) with a complementary filter
-float roll = 0, pitch = 0, gyro[3] = {0, 0, 0}, gyroBias[3] = {0, 0, 0}, heading = 0;
+float roll = 0, pitch = 0, accRoll = 0, accPitch = 0, gyro[3] = {0, 0, 0}, gyroBias[3] = {0, 0, 0}, heading = 0;
 void imuInit() { Wire.beginTransmission(IMU); Wire.write(0x6B); Wire.write(0); Wire.endTransmission();
                  Wire.beginTransmission(IMU); Wire.write(0x1A); Wire.write(3); Wire.endTransmission(); }   // 44 Hz DLPF
 void imuRead(float dt) {
@@ -95,6 +97,7 @@ void imuRead(float dt) {
   float ax = r[0] / 16384.f, ay = r[1] / 16384.f, az = r[2] / 16384.f;
   for (int i = 0; i < 3; i++) gyro[i] = r[4 + i] / 131.f * DEG_TO_RAD - gyroBias[i];
   float rAcc = atan2f(ay, az), pAcc = atan2f(-ax, sqrtf(ay * ay + az * az));
+  accRoll = rAcc; accPitch = pAcc;
   roll = 0.98f * (roll + gyro[0] * dt) + 0.02f * rAcc;
   pitch = 0.98f * (pitch + gyro[1] * dt) + 0.02f * pAcc;
   heading += gyro[2] * dt;
@@ -154,6 +157,12 @@ void calibrate() {                     // standing still on the desk: gyro bias,
   for (int k = 0; k < 9; k++) { tofRead(); s[k] = tof; imuRead(0.02f); for (int i = 0; i < 3; i++) gb[i] += gyro[i] + gyroBias[i]; delay(40); }
   for (int i = 0; i < 3; i++) gyroBias[i] = gb[i] / 9.f;
   gait.calibrate(s, 9);
+  roll = accRoll; pitch = accPitch;      // standing still: trust the accelerometer, so a slope reads at once
+  gait.pitch_f = pitch;
+#ifdef GM_BIPED_PLUS
+  for (int i = 4; i < 6; i++)            // lean the knees into the slope before the first step (as in the sim)
+    q[i] = gait.p.knee_crouch + constrain(gait.p.knee_lean * pitch, -0.35f, 0.35f);
+#endif
 #ifdef GM_TOF_GRID
   for (int i = 0; i < 64; i++) grid0[i] = gridM[i];
 #endif
@@ -173,7 +182,7 @@ a hip should turn its toe to the <b>left</b> (anticlockwise seen from above); an
 <button onclick="k('start')">Start</button><button onclick="k('save')">Save</button><button onclick="k('end')">Finish</button><div id=cal></div></details>
 <p id=heard></p><div id=s></div><script>
 function k(x,i,v){fetch('/calib?a='+x+'&i='+(i??0)+'&v='+(v??0))}
-const N=['hip_L','hip_R','ankle_L','ankle_R'];cal.innerHTML=N.map((n,i)=>`<div>${n}: <button onclick="k('trim',${i},-10)">−10 µs</button><button onclick="k('trim',${i},-2)">−2</button><button onclick="k('trim',${i},2)">+2</button><button onclick="k('trim',${i},10)">+10 µs</button><button onclick="k('test',${i},0.3)">Test +</button><button onclick="k('flip',${i})">Flip</button></div>`).join('');
+const N=)HTML" SERVO_NAMES_JS R"HTML(;cal.innerHTML=N.map((n,i)=>`<div>${n}: <button onclick="k('trim',${i},-10)">−10 µs</button><button onclick="k('trim',${i},-2)">−2</button><button onclick="k('trim',${i},2)">+2</button><button onclick="k('trim',${i},10)">+10 µs</button><button onclick="k('test',${i},0.3)">Test +</button><button onclick="k('flip',${i})">Flip</button></div>`).join('');
 function c(x){fetch('/cmd?c='+x)} function m(i){fetch('/mode?m='+i)}
 setInterval(()=>fetch('/state').then(r=>r.text()).then(t=>s.textContent=t),500);
 const R=window.SpeechRecognition||window.webkitSpeechRecognition;
