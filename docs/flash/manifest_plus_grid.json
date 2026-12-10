@@ -1,0 +1,1 @@
+{"name":"GazeMate plus_grid","version":"3.3","new_install_prompt_erase":true,"builds":[{"chipFamily":"ESP32","parts":[{"path":"gazemate_plus_grid.bin","offset":0}]}]}
