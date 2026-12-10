@@ -1,0 +1,434 @@
+{
+ "note": "int8 score over repeated training runs (seeds); sd needs n >= 2",
+ "rows": [
+  {
+   "method": "wam3",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 99,
+   "sd": null,
+   "min": 99,
+   "max": 99,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "distill",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 95,
+   "sd": null,
+   "min": 95,
+   "max": 95,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "flowstudent",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 95,
+   "sd": null,
+   "min": 95,
+   "max": 95,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "distill",
+   "sensor": "beam",
+   "robot": "biped",
+   "n": 1,
+   "mean": 90,
+   "sd": null,
+   "min": 90,
+   "max": 90,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "wamplus",
+   "sensor": "grid",
+   "robot": "biped_plus",
+   "n": 1,
+   "mean": 82,
+   "sd": null,
+   "min": 82,
+   "max": 82,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "td3",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 77,
+   "sd": null,
+   "min": 77,
+   "max": 77,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "wam2",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 76,
+   "sd": null,
+   "min": 76,
+   "max": 76,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "ppo_res",
+   "sensor": "beam",
+   "robot": "biped",
+   "n": 1,
+   "mean": 74,
+   "sd": null,
+   "min": 74,
+   "max": 74,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "wam",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 74,
+   "sd": null,
+   "min": 74,
+   "max": 74,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "wam4",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 74,
+   "sd": null,
+   "min": 74,
+   "max": 74,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "crossq",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 73,
+   "sd": null,
+   "min": 73,
+   "max": 73,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "jepa_sigma",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 67,
+   "sd": null,
+   "min": 67,
+   "max": 67,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "wam5",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 67,
+   "sd": null,
+   "min": 67,
+   "max": 67,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "sac",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 66,
+   "sd": null,
+   "min": 66,
+   "max": 66,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "ppo_res",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 65,
+   "sd": null,
+   "min": 65,
+   "max": 65,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "tdmpc",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 65,
+   "sd": null,
+   "min": 65,
+   "max": 65,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "jepa",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 64,
+   "sd": null,
+   "min": 64,
+   "max": 64,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "ars",
+   "sensor": "beam",
+   "robot": "biped",
+   "n": 1,
+   "mean": 58,
+   "sd": null,
+   "min": 58,
+   "max": 58,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "wmteacher",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 58,
+   "sd": null,
+   "min": 58,
+   "max": 58,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "wmteacher2",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 58,
+   "sd": null,
+   "min": 58,
+   "max": 58,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "wmteacher3",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 55,
+   "sd": null,
+   "min": 55,
+   "max": 55,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "cpg",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 54,
+   "sd": null,
+   "min": 54,
+   "max": 54,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "ars",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 52,
+   "sd": null,
+   "min": 52,
+   "max": 52,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "cpg",
+   "sensor": "beam",
+   "robot": "biped",
+   "n": 1,
+   "mean": 52,
+   "sd": null,
+   "min": 52,
+   "max": 52,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "taskbc_big",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 38,
+   "sd": null,
+   "min": 38,
+   "max": 38,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "taskbc_plus_big",
+   "sensor": "grid",
+   "robot": "biped_plus",
+   "n": 1,
+   "mean": 29,
+   "sd": null,
+   "min": 29,
+   "max": 29,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "taskbc",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 24,
+   "sd": null,
+   "min": 24,
+   "max": 24,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "taskbc_v1",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 24,
+   "sd": null,
+   "min": 24,
+   "max": 24,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "wamt_pushbox",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 6,
+   "sd": null,
+   "min": 6,
+   "max": 6,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "wamt_follow",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 2,
+   "sd": null,
+   "min": 2,
+   "max": 2,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "wamt_dodge",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 1,
+   "sd": null,
+   "min": 1,
+   "max": 1,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "smokeT",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 0,
+   "sd": null,
+   "min": 0,
+   "max": 0,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "wamt_dock",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 0,
+   "sd": null,
+   "min": 0,
+   "max": 0,
+   "seeds": [
+    0
+   ]
+  }
+ ]
+}

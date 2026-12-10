@@ -322,8 +322,8 @@ def deadend(rng, p):
 
 
 # ---------------------------------------------------------------- task arena (dock / push / follow / dodge)
-COLORS = dict(pad=(0.12, 0.62, 0.30, 1), box=(0.85, 0.20, 0.12, 1), ball=(0.98, 0.55, 0.08, 1))
-ARENA_TASKS = ("dock", "push", "follow", "dodge")
+COLORS = dict(pad=(0.12, 0.62, 0.30, 1), box=(0.85, 0.20, 0.12, 1), ball=(0.98, 0.55, 0.08, 1), tape=(0.10, 0.30, 0.85, 1))
+ARENA_TASKS = ("dock", "push", "follow", "dodge", "patrol_dock", "seek_box", "seek_ball", "line")
 
 
 def arena(rng, p):
@@ -333,9 +333,14 @@ def arena(rng, p):
         dock    walk onto the green pad and stop with both feet on it
         push    push the red box onto the green pad without pushing it off the desk
         follow  keep 8-25 cm behind a slowly moving orange ball, facing it
-        dodge   cross to the green pad at the far end while a ball rolls across the path; don't get hit"""
+        dodge   cross to the green pad at the far end while a ball rolls across the path; don't get hit
+        patrol_dock  explore the desk for 25 s, then (on "go home") walk back onto the green pad
+        seek_box / seek_ball  go to the named object (red box / orange ball) with the other one nearby as a distractor
+        line    follow a strip of blue insulating tape (19 mm) from one end to the other"""
     task = p.get("task", "dock")
-    w, d = p.get("desk_x", 0.90 if task != "dodge" else 1.00), p.get("desk_y", 0.60 if task != "dodge" else 0.50)
+    big = task in ("patrol_dock", "line")
+    w = p.get("desk_x", 1.00 if task == "dodge" else (1.10 if big else 0.90))
+    d = p.get("desk_y", 0.50 if task == "dodge" else (0.70 if big else 0.60))
     top = 0.75
     b = Builder()
     b.table("desk", w, d, top, label="desk")
@@ -382,6 +387,49 @@ def arena(rng, p):
         out["pose"] = (rx, ry, math.atan2(y0 - ry, x0 - rx) + U(-0.3, 0.3))
         out["ball"] = dict(path=pts, speed=U(0.012, 0.025), mode="loop")
         out["info"] = "Follow a 5 cm orange ball moving slowly around the desk, 8-25 cm behind it."
+    elif task == "patrol_dock":
+        px, py = U(-mx, mx), U(-my, my)
+        pad(px, py)
+        for _ in range(200):
+            rx, ry = U(-mx, mx), U(-my, my)
+            if math.hypot(px - rx, py - ry) > 0.30:
+                break
+        out["pose"] = (rx, ry, U(-math.pi, math.pi))
+        out["info"] = "Explore the desk for 25 s, then walk back onto the green pad when told to go home."
+    elif task in ("seek_box", "seek_ball"):
+        for _ in range(500):
+            rx, ry = U(-mx, mx) * 0.6, U(-my, my) * 0.6
+            a = U(-math.pi, math.pi)
+            ox, oy = rx + U(0.25, 0.40) * math.cos(a), ry + U(0.25, 0.40) * math.sin(a)
+            a2 = a + U(0.5, 1.2) * (1 if rng.random() < 0.5 else -1)
+            dx, dy = rx + U(0.25, 0.40) * math.cos(a2), ry + U(0.25, 0.40) * math.sin(a2)
+            if inside(ox, oy, 0.10) and inside(dx, dy, 0.10) and math.hypot(ox - dx, oy - dy) > 0.15:
+                break
+        (bx, by), (cx, cy) = ((ox, oy), (dx, dy)) if task == "seek_box" else ((dx, dy), (ox, oy))
+        b.free_box("box", (0.0225, 0.0225, 0.0225), (bx, by, top + 0.0226), 0.020, COLORS["box"])
+        out["objects"]["box0"] = (bx, by, top)
+        b.mocap_ball("ball", 0.025, (cx, cy, top + 0.025), COLORS["ball"])
+        out["ball"] = dict(mode="static", pos=(cx, cy))
+        out["pose"] = (rx, ry, (a + a2) / 2 + U(-0.4, 0.4))                  # both objects roughly ahead
+        name = "red box" if task == "seek_box" else "orange ball"
+        out["info"] = f"Go to the {name} and stop in front of it; the other object is a distractor."
+    elif task == "line":
+        x0 = -w / 2 + 0.15
+        pts, y = [], U(-0.1, 0.1)
+        for k in range(6):                                                    # a gentle S-curve across the desk
+            x = x0 + k * (w - 0.30) / 5
+            y = float(np.clip(y + U(-0.10, 0.10), -my + 0.05, my - 0.05))
+            pts.append((x, y))
+        for k, (a_, b_) in enumerate(zip(pts[:-1], pts[1:])):
+            L = math.hypot(b_[0] - a_[0], b_[1] - a_[1])
+            ang = math.atan2(b_[1] - a_[1], b_[0] - a_[0])
+            b.box(f"tape{k}", (L / 2 + 0.005, 0.0095, 0.0003), ((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2, top + 0.0003), "wood",
+                  euler=(0, 0, ang), collide=False, label="blue tape" if k == 0 else None)
+            b.body[-1] = b.body[-1].replace(f'rgba="{_f(*MAT["wood"]["rgba"])}"', f'rgba="{_f(*COLORS["tape"])}"')
+        out["line"] = pts
+        a0 = math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0])
+        out["pose"] = (pts[0][0] - 0.04 * math.cos(a0), pts[0][1] - 0.04 * math.sin(a0), a0 + U(-0.3, 0.3))
+        out["info"] = "Follow a strip of blue insulating tape across the desk to its end."
     else:  # dodge
         gx = w / 2 - 0.10
         pad(gx, U(-0.08, 0.08))
@@ -393,7 +441,84 @@ def arena(rng, p):
     return out
 
 
-WORLDS = dict(arena=arena, desk=desk, study_table=study_table, bed=bed, steps=steps, rough=rough, room=room, slope=slope, plank=plank, deadend=deadend)
+# ---------------------------------------------------------------- more homes (benchmark v3)
+def kitchen(rng, p):
+    """A kitchen counter: granite, 90 cm up, a wall at the back, a drop at the front and a sink cut out of the middle
+    (a hole to stop at, edges that come at an angle). A wooden chopping board (1.5 cm step), a steel jar and a kettle
+    base to walk around, and a wet patch where the feet slip."""
+    for k, v in dict(granite=dict(friction=0.50, rgba=(0.30, 0.30, 0.32, 1)), steel=dict(friction=0.35, rgba=(0.75, 0.76, 0.78, 1)),
+                     wet=dict(friction=0.18, rgba=(0.40, 0.45, 0.55, 1))).items():
+        MAT.setdefault(k, v)
+    b = Builder()
+    top, w, d = 0.90, 1.20, 0.60
+    sx, sw, sd = rng.uniform(-0.15, 0.15), 0.34, 0.26                     # sink: x centre, width, depth
+    sy = -d / 2 + 0.12 + sd / 2                                           # near the front edge
+    # counter as four slabs around the sink hole
+    L, R = (-w / 2, sx - sw / 2), (sx + sw / 2, w / 2)
+    for name, (x0, x1) in (("counter_left", L), ("counter_right", R)):
+        b.box(name, ((x1 - x0) / 2, d / 2, 0.02), ((x0 + x1) / 2, 0, top - 0.02), "granite", label="granite counter" if name == "counter_left" else None)
+    b.box("counter_back", (sw / 2, (d / 2 - (sy + sd / 2)) / 2, 0.02), (sx, (sy + sd / 2 + d / 2) / 2, top - 0.02), "granite")
+    b.box("counter_front", (sw / 2, ((sy - sd / 2) + d / 2) / 2, 0.02), (sx, (-d / 2 + sy - sd / 2) / 2, top - 0.02), "granite")
+    b.box("sink_bottom", (sw / 2 - 0.01, sd / 2 - 0.01, 0.005), (sx, sy, top - 0.20), "steel", label="sink (20 cm deep)")
+    b.box("backsplash", (w / 2, 0.01, 0.25), (0, d / 2 + 0.01, top + 0.25), "wall")
+    bx = -0.40 if sx > 0 else 0.40
+    b.box("chopping_board", (0.15, 0.10, 0.0075), (bx, 0.12, top + 0.0075), "wood", label="chopping board (1.5 cm)")
+    b.cyl("jar", 0.05, 0.08, (rng.uniform(-0.5, 0.5), d / 2 - 0.08, top + 0.08), "steel", label="steel jar")
+    b.cyl("kettle_base", 0.08, 0.01, (rng.uniform(-0.45, 0.45), 0.15, top + 0.01), "black", label="kettle base")
+    b.box("wet_patch", (0.08, 0.06, 0.0005), (rng.uniform(-0.4, 0.4), rng.uniform(-0.05, 0.10), top + 0.0005), "wet", label="wet patch")
+    region = dict(x=(-w / 2 + 0.15, -w / 2 + 0.25), y=(-0.05, 0.10), yaw=(-0.4, 0.4))
+    walk = dict(x=(-w / 2 + 0.15, -w / 2 + 0.25), y=(0.0, 0.12), yaw=(-0.2, 0.2))
+    return dict(b=b, spawn={"*": region, "walk": walk}, top=top, title="Kitchen counter",
+                info="Granite counter 90 cm up: wall at the back, a drop at the front, a 34 x 26 cm sink hole, a chopping board, "
+                     "a steel jar, a kettle base and a wet patch.")
+
+
+def clutter(rng, p):
+    """A child's-room floor: phone and laptop cables, a pile of books (2-5 cm), pens, a sock (soft), toy blocks. No drops,
+    so the test is walking over and around clutter without tipping or getting stuck."""
+    for k, v in dict(sock=dict(friction=0.9, rgba=(0.85, 0.30, 0.55, 1), solref=(0.03, 1.0), solimp=(0.4, 0.95, 0.01)),
+                     tilefloor=dict(friction=0.45, rgba=(0.80, 0.78, 0.72, 1)), toy=dict(friction=0.5, rgba=(0.95, 0.80, 0.15, 1))).items():
+        MAT.setdefault(k, v)
+    b = Builder()
+    top = 0.02
+    b.box("room_floor", (0.8, 0.6, 0.01), (0, 0, 0.01), "tilefloor", label="floor")
+    for k in range(4):                                                     # cables snaking across
+        ys = rng.uniform(-0.45, 0.45, 2)
+        pts = [(x, ys[0] + (ys[1] - ys[0]) * (x + 0.6) / 1.2 + 0.05 * math.sin(6 * x + k), top + 0.003) for x in np.linspace(-0.6, 0.6, 12)]
+        b.capsule_path(f"cable{k}_", pts, 0.003, "cable")
+    for k in range(int(rng.integers(2, 4))):                               # books: 1-3 stacked, 2-5 cm
+        h = 0.012 * int(rng.integers(1, 4))
+        b.box(f"book{k}", (0.10, 0.07, h), (rng.uniform(-0.4, 0.5), rng.uniform(-0.4, 0.4), top + h), "paper",
+              euler=(0, 0, rng.uniform(0, 3)), label=f"books ({2 * h * 100:.0f} cm)")
+    for k in range(5):
+        b.cyl(f"pen{k}", 0.004, 0.07, (rng.uniform(-0.5, 0.5), rng.uniform(-0.45, 0.45), top + 0.004), "blue", euler=(math.pi / 2, 0, rng.uniform(0, 3)))
+    b.box("sock", (0.09, 0.04, 0.008), (rng.uniform(-0.3, 0.4), rng.uniform(-0.3, 0.3), top + 0.008), "sock", euler=(0, 0, rng.uniform(0, 3)), label="sock")
+    for k in range(4):
+        b.box(f"block{k}", (0.015, 0.015, 0.015), (rng.uniform(-0.4, 0.5), rng.uniform(-0.4, 0.4), top + 0.015), "toy", euler=(0, 0, rng.uniform(0, 1.5)))
+    b.labels.append(dict(text="cables, pens, toy blocks", pos=[0.0, 0.35, top + 0.05]))
+    region = dict(x=(-0.62, -0.55), y=(-0.10, 0.10), yaw=(-0.3, 0.3))
+    return dict(b=b, spawn={"*": region}, top=top, title="Cluttered floor",
+                info="Tiled floor with cables, stacks of books (2-6 cm), pens, a sock and toy blocks.")
+
+
+def stairs(rng, p):
+    """The top of a staircase: a landing with a runner rug that ends at the first 17 cm step down. Like a desk edge,
+    but on the floor, with the rug's edge and a different surface right before the drop."""
+    MAT.setdefault("runner", dict(friction=0.95, rgba=(0.20, 0.30, 0.45, 1), solref=(0.03, 1.0), solimp=(0.4, 0.95, 0.008)))
+    MAT.setdefault("marble", dict(friction=0.40, rgba=(0.88, 0.86, 0.82, 1)))
+    b = Builder()
+    top, riser, tread = 1.20, 0.17, 0.28
+    b.box("landing", (0.40, 0.45, 0.02), (-0.40, 0, top - 0.02), "marble", label="landing (marble)")
+    b.box("runner", (0.30, 0.18, 0.002), (-0.35, 0, top + 0.002), "runner", label="runner rug")
+    for k in range(4):
+        z = top - riser * (k + 1)
+        b.box(f"step{k}", (tread / 2, 0.45, 0.02), (tread / 2 + k * tread, 0, z - 0.02), "marble", label="17 cm step" if k == 0 else None)
+    region = dict(x=(-0.55, -0.45), y=(-0.08, 0.08), yaw=(-0.3, 0.3))
+    return dict(b=b, spawn={"*": region}, top=top + 0.004, title="Top of the stairs",
+                info="A marble landing with a runner rug, ending at a 17 cm step down.")
+
+
+WORLDS = dict(arena=arena, desk=desk, study_table=study_table, bed=bed, steps=steps, rough=rough, room=room, slope=slope, plank=plank, deadend=deadend, kitchen=kitchen, clutter=clutter, stairs=stairs)
 
 
 def build(name, rng=None, params=None):

@@ -58,10 +58,46 @@ SCENARIOS_TASKS = [
     dict(id="dodge", world="arena", task="dodge", split="tasks", title="Cross without getting hit",
          goal="Cross a 1 m desk to the pad while a ball rolls across the path every few seconds."),
 ]
-SCN = {s["id"]: s for s in B.SCENARIOS + SCENARIOS_V2 + SCENARIOS_TASKS}
+# Arena v2 (8-slot task input, 22 extra numbers): four more tasks on the same parts, plus dim-light versions.
+SCENARIOS_TASKS8 = [
+    dict(id="dock8", world="arena", task="dock", split="tasks8", world_params=dict(arena8=True), title="Dock (8-task brain)",
+         goal="Walk onto the green pad and stop on it."),
+    dict(id="pushbox8", world="arena", task="push", split="tasks8", world_params=dict(arena8=True), title="Push the box (8-task brain)",
+         goal="Push the red cube onto the green pad."),
+    dict(id="follow8", world="arena", task="follow", split="tasks8", world_params=dict(arena8=True), title="Follow (8-task brain)",
+         goal="Stay 8-25 cm behind the moving ball."),
+    dict(id="dodge8", world="arena", task="dodge", split="tasks8", world_params=dict(arena8=True), title="Dodge (8-task brain)",
+         goal="Cross to the pad without getting hit."),
+    dict(id="patrol_dock", world="arena", task="patrol_dock", split="tasks8", title="Patrol, then go home",
+         goal="Explore the desk for 25 s, then walk back onto the green pad."),
+    dict(id="seek_box", world="arena", task="seek_box", split="tasks8", title="Find the red box",
+         goal="Go to the red box and stop in front of it, ignoring the orange ball."),
+    dict(id="seek_ball", world="arena", task="seek_ball", split="tasks8", title="Find the orange ball",
+         goal="Go to the orange ball and stop in front of it, ignoring the red box."),
+    dict(id="line", world="arena", task="line", split="tasks8", title="Follow the tape line",
+         goal="Follow a strip of blue tape across the desk to its end, staying within 4 cm on average."),
+    dict(id="dock_dim", world="arena", task="dock", split="heldout8", world_params=dict(arena8=True), perturb=dict(dim=1.0),
+         title="Dock in dim light", goal="Dock with the camera in a dim room: more missed frames, noisier blobs."),
+    dict(id="seek_dim", world="arena", task="seek_box", split="heldout8", perturb=dict(dim=1.0),
+         title="Find the box in dim light", goal="Find the red box in a dim room."),
+]
+# Benchmark v3 worlds: more homes, walking tasks, scored by every walking brain unchanged.
+SCENARIOS_V3 = [
+    dict(id="kitchen_edge", world="kitchen", task="edge", split="heldout", episode_s=30, title="Kitchen counter edge",
+         goal="Walk on a granite counter and stop before the front drop or the sink hole."),
+    dict(id="kitchen_walk", world="kitchen", task="walk", split="train", episode_s=30, title="Walk the kitchen counter",
+         goal="Walk along a counter with a chopping board, jar, kettle base and a wet patch without tipping."),
+    dict(id="clutter", world="clutter", task="walk", split="train", episode_s=30, title="Cluttered floor",
+         goal="Cross a floor with cables, book stacks, pens, a sock and toy blocks without tipping."),
+    dict(id="stairs_edge", world="stairs", task="edge", split="heldout", episode_s=30, title="Top of the stairs",
+         goal="Walk across a landing rug and stop before the 17 cm step."),
+]
+SCN = {s["id"]: s for s in B.SCENARIOS + SCENARIOS_V2 + SCENARIOS_TASKS + SCENARIOS_TASKS8 + SCENARIOS_V3}
 SID_V2 = [s["id"] for s in SCENARIOS_V2]
 SID_TASKS = [s["id"] for s in SCENARIOS_TASKS]
-TASK_OK = dict(dock="docked", push="pushed", follow="followed", dodge="crossed")
+TASK_OK = dict(dock="docked", push="pushed", follow="followed", dodge="crossed", patrol_dock="docked", seek_box="found",
+               seek_ball="found", line="line_done")
+SID_TASKS8 = [s["id"] for s in SCENARIOS_TASKS8 if s["split"] == "tasks8"]
 
 
 # Which sim robot: "biped" (v3.1, 4 servos) or "biped_plus" (v3.2, + 2 knee servos). An environment variable, so the

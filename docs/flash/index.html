@@ -1,0 +1,60 @@
+<!doctype html>
+<!--
+Browser flasher for the GazeMate robot (ESP Web Tools). Binaries and manifests in this folder are built by
+.github/workflows/firmware.yml on every firmware change. Needs Chrome or Edge on a computer (Web Serial).
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GazeMate · Install firmware</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+:root{--bg:#0b1a2b;--card:#12263d;--ink:#d6ecff;--dim:#8fb0cf;--acc:#4fc3f7;--warn:#ffb347}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:760px;margin:0 auto;padding:24px 18px 60px}h1{letter-spacing:.06em;margin:0 0 4px}a{color:var(--acc)}
+.card{background:var(--card);border-radius:14px;padding:16px 18px;margin:16px 0}h2{margin:0 0 10px;font-size:17px;color:var(--acc)}
+ol{padding-left:22px}li{margin:6px 0}.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:10px 0}
+.opt{border:2px solid #2b4c70;border-radius:12px;padding:12px;cursor:pointer;background:none;color:inherit;text-align:left;font:inherit}
+.opt.on{border-color:var(--acc);background:#16324f}.opt b{display:block}.small{font-size:14px;color:var(--dim)}
+.warn{color:var(--warn)}esp-web-install-button button{font:600 18px system-ui;padding:14px 22px;border-radius:12px;border:0;background:#1f8a5a;color:#fff;cursor:pointer}
+#meta{font:13px ui-monospace,monospace;color:var(--dim)}
+</style></head><body><main>
+<h1>Install the robot's firmware</h1>
+<p class="small">From the browser, over USB. No Arduino IDE, no libraries, no code edits. <a href="../">GazeMate home</a> · <a href="https://github.com/nisaral/GazeMate/blob/main/docs/hardware_guide.md">Hardware guide</a></p>
+
+<div class="card"><h2>1 · Which robot?</h2>
+<div class="opts" role="radiogroup" aria-label="Robot version">
+  <button class="opt on" role="radio" aria-checked="true" data-v="v31"><b>MK 3.1</b><span class="small">4 servos, VL53L0X</span></button>
+  <button class="opt" role="radio" aria-checked="false" data-v="plus"><b>Biped+</b><span class="small">6 servos (knees), VL53L0X</span></button>
+  <button class="opt" role="radio" aria-checked="false" data-v="v31_grid"><b>MK 3.1 + 8×8</b><span class="small">with VL53L5CX</span></button>
+  <button class="opt" role="radio" aria-checked="false" data-v="plus_grid"><b>Biped+ + 8×8</b><span class="small">with VL53L5CX</span></button>
+</div></div>
+
+<div class="card"><h2>2 · Connect</h2><ol>
+<li>Put the ESP32-CAM on its <b>MB programmer board</b> and plug it into this computer with a <b>data</b> USB cable.</li>
+<li><span class="warn">Unplug the robot's 5 V servo adapter</span> while flashing.</li>
+<li>Use <b>Chrome or Edge</b> on a computer (phones can't flash).</li>
+<li>If no port appears, install the <a href="https://www.wch-ic.com/downloads/CH341SER_EXE.html">CH340 USB driver</a> and replug.</li></ol></div>
+
+<div class="card"><h2>3 · Install</h2>
+<esp-web-install-button id="btn" manifest="manifest_v31.json">
+  <button slot="activate">Install GazeMate</button>
+  <span slot="unsupported">Your browser can't flash over USB. Open this page in Chrome or Edge on a computer.</span>
+  <span slot="not-allowed">Flashing needs a secure page (https). Use the GitHub Pages address.</span>
+</esp-web-install-button>
+<p class="small">Choose the port called <i>USB-SERIAL CH340</i> (or similar), tick <i>Erase</i> on a first install, and wait about a minute.
+If it can't connect, hold the <b>IO0</b> button on the MB board while you click Install.</p>
+<p id="meta"></p></div>
+
+<div class="card"><h2>4 · First start</h2><ol>
+<li>Put the ESP32-CAM back on the robot and power it from the 5 V adapter.</li>
+<li>On your phone, join the Wi-Fi <b>GazeMate-XXXX</b> (password <b>gazemate</b>). The setup page opens by itself; if not, open <b>http://192.168.4.1</b>.</li>
+<li>Setup → <b>Change Wi-Fi</b>: pick your Wi-Fi, type the password. The robot restarts onto it.</li>
+<li>Back on your Wi-Fi, open <b>http://gazemate.local</b> (or the address your router shows). Check the self-test, then run the calibration wizard.</li></ol>
+<p class="small">Later updates don't need USB: Setup → Firmware update, with the <i>…_update.bin</i> file from this folder.</p></div>
+</main>
+<script>
+const btn=document.getElementById('btn');
+document.querySelectorAll('.opt').forEach(o=>o.onclick=()=>{document.querySelectorAll('.opt').forEach(x=>{x.classList.remove('on');x.setAttribute('aria-checked','false')});
+  o.classList.add('on');o.setAttribute('aria-checked','true');btn.setAttribute('manifest','manifest_'+o.dataset.v+'.json')});
+fetch('build.json').then(r=>r.json()).then(b=>document.getElementById('meta').textContent=`firmware v${b.version} · commit ${b.commit} · built ${b.built}`)
+  .catch(()=>document.getElementById('meta').textContent='Firmware binaries are being built by GitHub Actions; check back in a few minutes.');
+</script></body></html>

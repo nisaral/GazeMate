@@ -175,3 +175,45 @@ int main(void){{ FILE* f = fopen("obs.bin", "rb"); FILE* g = fopen("act.bin", "w
         c_out = np.frombuffer((td / "act.bin").read_bytes(), np.float32).reshape(-1, nout)
     py_out = np.stack([Int8Actor(q)(o) for o in obs_samples])
     return float(np.abs(c_out - py_out).max())
+
+
+def write_brain(q, path, name="", grid=False, arena=False, arena8=False):
+    """Write the quantized actor as a .gmb brain file that firmware/gazemate_walker/brain.h loads at runtime (upload it
+    from the robot's page, no reflashing). Same numbers as write_header, binary instead of C source."""
+    import struct
+    kinds = {"relu": 1, "tanh": 2, "elu": 3, "none": 0}
+    L = q["layers"]
+    if any(l["act"] not in kinds for l in L):
+        raise ValueError("brain files support relu/tanh/elu/none layers only")
+    nin, nout = L[0]["Wq"].shape[1], L[-1]["Wq"].shape[0]
+    flags = (1 if grid else 0) | (2 if arena or arena8 else 0) | (4 if arena8 else 0)
+    b = bytearray(b"GMB1" + struct.pack("<4H", nin, nout, len(L), flags) + name.encode()[:32].ljust(32, b"\0"))
+    b += np.asarray(q["mean"], "<f4").tobytes() + np.asarray(q["std"], "<f4").tobytes()
+    for l in L:
+        o, n = l["Wq"].shape
+        b += struct.pack("<2HBBf", n, o, kinds[l["act"]], 0, float(l["a_scale"]))
+        b += np.asarray(l["Wq"], np.int8).tobytes() + np.asarray(l["w_scale"], "<f4").tobytes() + np.asarray(l["b"], "<f4").tobytes()
+    Path(path).write_bytes(bytes(b))
+    return path
+
+
+def read_brain(path):
+    """Parse a .gmb file back into the quantized-actor dict (used by the tests and the converters)."""
+    import struct
+    d = Path(path).read_bytes()
+    assert d[:4] == b"GMB1", "not a GMB1 brain"
+    nin, nout, nl, flags = struct.unpack_from("<4H", d, 4)
+    name = d[12:44].rstrip(b"\0").decode()
+    p = 44
+    mean = np.frombuffer(d, "<f4", nin, p); p += 4 * nin
+    std = np.frombuffer(d, "<f4", nin, p); p += 4 * nin
+    inv = {1: "relu", 2: "tanh", 3: "elu", 0: "none"}
+    layers = []
+    for _ in range(nl):
+        n, o, k, _pad, a = struct.unpack_from("<2HBBf", d, p); p += 10
+        W = np.frombuffer(d, np.int8, n * o, p).reshape(o, n); p += n * o
+        ws = np.frombuffer(d, "<f4", o, p); p += 4 * o
+        bb = np.frombuffer(d, "<f4", o, p); p += 4 * o
+        layers.append(dict(Wq=W, w_scale=ws, a_scale=np.float32(a), b=bb, act=inv[k]))
+    assert p == len(d), "trailing bytes"
+    return dict(mean=mean, std=std, layers=layers, name=name, grid=bool(flags & 1), arena=bool(flags & 2), arena8=bool(flags & 4))

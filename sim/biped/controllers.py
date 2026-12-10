@@ -211,6 +211,7 @@ class Oracle:
         self.yaw_ref = self.info.get("yaw", 0.0)
         self.turn_t, self.turn_dir, self.t, self.detour_t = 0.0, 1.0, 0, 0.0
         self.mode_push = False
+        self.wp = None
 
     def act(self, obs, frame=None, info=None):
         i = info or self.info
@@ -249,7 +250,7 @@ class Oracle:
             elif self.detour_t > 0:
                 self.detour_t -= 0.1
                 v, w = 1.0, 0.0
-        elif self.task in ("dock", "push", "follow", "dodge"):
+        elif self.task in ("dock", "push", "follow", "dodge", "patrol_dock", "seek_box", "seek_ball", "line"):
             v, w = self._arena(i, e)
         else:                                                        # patrol
             danger = e < 0.14 or (i.get("rise_ahead") is not None and i["rise_ahead"] < 0.05)
@@ -284,7 +285,7 @@ class Oracle:
         if self.task == "dock":
             v, w, d, b = self._goto(i, o["pad"], 0.02)
             m = i.get("blob_mem") and i["blob_mem"][0]              # [u, v, seconds since the pad was last seen]
-            if m and m[2] > 0 and m[1] < -0.5:
+            if m and 0 < m[2] < DOCK_CREEP_S + 2.0 and m[1] < -0.5:
                 # The pad has slid under the camera's bottom edge. Decide from what the robot itself saw, not from
                 # the simulator's ground truth, so a camera-only student can copy it: walk straight for a fixed
                 # time (dead reckoning), then stop.
@@ -320,6 +321,28 @@ class Oracle:
             w = float(np.clip(2.0 * b, -0.8, 0.8))
             v = float(np.clip((d - 0.15) / 0.06, 0.0, 1.0)) if abs(b) < 0.6 else 0.0
             v = v if v > 0.3 else 0.0
+        elif self.task == "patrol_dock":
+            if i.get("returning"):                                   # "go home": the dock rule, camera-only final approach
+                v, w, d, b = self._goto(i, o["pad"], 0.02)
+                m = i.get("blob_mem") and i["blob_mem"][0]
+                if m and 0 < m[2] < DOCK_CREEP_S + 2.0 and m[1] < -0.5:   # pad just slid out of view (not an old sighting)
+                    v, w = (1.0, 0.0) if m[2] < DOCK_CREEP_S else (0.0, 0.0)
+            else:                                                    # explore: random waypoints, turn away from edges
+                if getattr(self, "wp", None) is None or self._rel(i, self.wp)[0] < 0.06:
+                    self.wp = (i["x"] + self.rng.uniform(-0.35, 0.35), i["y"] + self.rng.uniform(-0.25, 0.25))
+                v, w, _, _ = self._goto(i, self.wp, 0.03)
+                if e < 0.14:
+                    self.wp, v, w = None, 0.0, 0.8
+        elif self.task in ("seek_box", "seek_ball"):
+            tgt = o["box0"] if self.task == "seek_box" else o["ball"]
+            v, w, d, b = self._goto(i, tgt, 0.075, 0.10)                 # stop just in front, facing it
+        elif self.task == "line":
+            ahead = i.get("line_ahead")
+            v, w, d, b = self._goto(i, ahead, 0.0, 0.05) if ahead is not None else (0.0, 0.0, 0.0, 0.0)
+            w = float(np.clip(2.5 * b, -0.8, 0.8))
+            v = 0.8 if abs(b) < 0.6 else 0.0
+            if i.get("line_end") is not None and i["line_end"] < 0.04:
+                v, w = 0.0, 0.0
         else:                                                        # dodge
             v, w, d, b = self._goto(i, o["pad"], 0.04)
             bp, bv = np.array(o["ball"][:2]), np.array(i["ball_vel"] or [0.0, 0.0])

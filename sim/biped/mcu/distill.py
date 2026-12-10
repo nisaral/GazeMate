@@ -123,6 +123,10 @@ def main():
             O, A = np.concatenate([O, O2]), np.concatenate([A, A2])
     q = X.quantize(actor, O[np.random.default_rng(0).choice(len(O), min(4000, len(O)), replace=False)])
     h = X.write_header(q, FW / f"policy_{a.name}_{tag}.h", "policy", note=f"DAgger student, {tag} sensor, obs_mode=mcu, residual actions")
+    X.write_brain(q, FW / f"brain_{a.name}_{tag}.gmb", name=f"{a.name}_{tag}", grid=a.grid,
+                  arena=any(x in ("dock", "pushbox", "follow", "dodge", "dock8", "pushbox8", "follow8", "dodge8", "patrol_dock", "seek_box", "seek_ball", "line", "dock_dim", "seek_dim") for x in (sids or [])),
+                  arena8=any(K.SCN[x].get("task") in ("patrol_dock", "seek_box", "seek_ball", "line") or (K.SCN[x].get("world_params") or {}).get("arena8")
+                             for x in (sids or [])))   # upload over Wi-Fi
     parity = X.c_parity(q, h, O[:300])
     fp = K.evaluate(lambda o: X.fp32_forward(actor, o), a.grid, a.eval_n, sids=sids)
     i8 = K.evaluate(X.Int8Actor(q), a.grid, a.eval_n, sids=sids)
