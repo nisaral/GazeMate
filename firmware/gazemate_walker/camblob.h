@@ -93,7 +93,7 @@ struct BlobCam {
   }
   static float hueDist(float a, float b) { float d = fabsf(a - b); return d > 180 ? 360 - d : d; }
 
-  // grab one frame and update blob[0..2]; ~8 ms at QQVGA with stride 2
+  // grab one frame and update blob[0..3]; ~8 ms at QQVGA with stride 2
   void update() {
     if (!ok) return;
     camera_fb_t* fb = esp_camera_fb_get();
@@ -101,12 +101,30 @@ struct BlobCam {
     const int W = fb->width, H = fb->height;
     const uint16_t* p = (const uint16_t*)fb->buf;
     uint32_t n[NT] = {0}; float sx[NT] = {0}, sy[NT] = {0};
+    static uint16_t rowN[256]; static float rowX[256];          // tape pixels per (stride-2) row
+    memset(rowN, 0, sizeof rowN); memset(rowX, 0, sizeof rowX);
     for (int y = 0; y < H; y += 2) for (int x = 0; x < W; x += 2) {
       float h, s, v; hsv(p[y * W + x], h, s, v);
       for (int t = 0; t < NT; t++)
-        if (s >= rng[t].smin && v >= rng[t].vmin && hueDist(h, rng[t].hue) <= rng[t].tol) { n[t]++; sx[t] += x; sy[t] += y; }
+        if (s >= rng[t].smin && v >= rng[t].vmin && hueDist(h, rng[t].hue) <= rng[t].tol) {
+          n[t]++; sx[t] += x; sy[t] += y;
+          if (t == 3 && (y >> 1) < 256) { rowN[y >> 1]++; rowX[y >> 1] += x; }
+        }
     }
     for (int t = 0; t < NT; t++) {
+      if (t == 3) {                                  // tape: the nearest visible bit (lowest rows), like _line_seen() in the sim
+        int yb = -1;
+        for (int r = (H >> 1) - 1; r >= 0; r--) if (rowN[r] >= 2) { yb = r; break; }
+        uint32_t bn = 0; float bx = 0;
+        for (int r = yb; r >= 0 && r > yb - 4; r--) { bn += rowN[r]; bx += rowX[r]; }   // an 8-pixel band
+        float size = sqrtf(bn * 4.f / PI) / (H / 2.f);
+        if (yb >= 0 && bn >= 4) {
+          blob[t].u = (bx / bn - W / 2.f) / (W / 2.f);
+          blob[t].v = (H / 2.f - (2 * yb - 3)) / (H / 2.f);
+          blob[t].vis = 1; blob[t].size = fminf(size, 1.f);
+        } else blob[t] = Blob();
+        continue;
+      }
       float area = n[t] * 4.f;                       // stride 2 in x and y
       float size = sqrtf(area / PI) / (H / 2.f);
       if (n[t] >= 6 && size >= 0.03f) {

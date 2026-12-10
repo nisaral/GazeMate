@@ -147,7 +147,14 @@ bool twinOn = false; float twinT = 0; int twinPhase = 0;
 SemaphoreHandle_t camLock;
 volatile bool camWanted = false;      // camera loop runs while a task brain, the recorder or the preview needs it
 Blob blobs[4];                         // latest copy, written by the camera task (pad, box, ball, tape)
-float blobMem[2][3] = {{0, 0, 15}, {0, 0, 15}};   // per input slot: last u, last v, seconds since seen (cap 15 s)
+float blobMem[2][5] = {{0, 0, 15, 0, 0}, {0, 0, 15, 0, 0}};   // per slot: u (gyro dead-reckoned while unseen), v, seconds since seen (cap 15 s), u when seen, heading when seen
+// Must match mem_u() in sim/biped/biped_env.py: where a blob last seen at u_seen should be after turning `turned` rad.
+const float CAM_TH = tanf(atanf(tanf(41.f * DEG_TO_RAD / 2) * 4.f / 3.f));     // tan(half horizontal view)
+float memU(float uSeen, float turned) {
+  float b = atanf(uSeen * CAM_TH) + turned;
+  b = atan2f(sinf(b), cosf(b)); b = constrain(b, -1.4f, 1.4f);
+  return constrain(tanf(b) / CAM_TH, -4.f, 4.f);
+}
 // camera objects in each task's two input slots: 0 pad, 1 box, 2 ball, 3 tape (sim: BLOBS in biped_env.py)
 const int SLOT[8][2] = {{0, -1}, {1, 0}, {2, -1}, {0, 2}, {0, -1}, {1, 2}, {2, 1}, {3, -1}};
 const float BLOB_MEM_S = 15.f;        // must match BLOB_MEM_S in sim/biped/biped_env.py
@@ -183,8 +190,11 @@ int buildObs(float* o, bool withGrid, bool withArena) {
       int id = SLOT[t][k];
       if (id < 0) { for (int i = 0; i < 7; i++) o[n++] = 0; continue; }
       Blob b = blobs[id];
-      if (b.vis > 0) { blobMem[k][0] = b.u; blobMem[k][1] = b.v; blobMem[k][2] = 0; }
-      else blobMem[k][2] = fminf(blobMem[k][2] + 0.1f, BLOB_MEM_S);     // called at 10 Hz
+      if (b.vis > 0) { blobMem[k][0] = b.u; blobMem[k][1] = b.v; blobMem[k][2] = 0; blobMem[k][3] = b.u; blobMem[k][4] = h; }
+      else {
+        blobMem[k][2] = fminf(blobMem[k][2] + 0.1f, BLOB_MEM_S);     // called at 10 Hz
+        if (blobMem[k][2] < BLOB_MEM_S) blobMem[k][0] = memU(blobMem[k][3], h - blobMem[k][4]);   // gyro dead-reckoning
+      }
       o[n++] = b.u; o[n++] = b.v; o[n++] = b.vis; o[n++] = b.size;
       o[n++] = blobMem[k][0]; o[n++] = blobMem[k][1]; o[n++] = blobMem[k][2] / BLOB_MEM_S;
     }
@@ -260,7 +270,7 @@ void camTask(void*) {
 // ---------------------------------------------------------------- web handlers
 uint32_t previewUntil = 0;   // (calibMode / calibQ are declared with the servo code above)
 
-void startTask(int m) { mode = m; goHome = false; running = true; vCmd = 1; wCmd = 0; for (int k = 0; k < 2; k++) { blobMem[k][0] = blobMem[k][1] = 0; blobMem[k][2] = BLOB_MEM_S; } }
+void startTask(int m) { mode = m; goHome = false; running = true; vCmd = 1; wCmd = 0; for (int k = 0; k < 2; k++) { blobMem[k][0] = blobMem[k][1] = blobMem[k][3] = blobMem[k][4] = 0; blobMem[k][2] = BLOB_MEM_S; } }
 void handleCmd() {
   String c = server.arg("c");
   if (calibMode) { server.send(200, "text/plain", "finish calibration first"); return; }

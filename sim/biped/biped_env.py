@@ -75,6 +75,15 @@ BLOB_MEM_S = 15.0   # seconds the 'time since seen' memory counts to: long enoug
 CAM_HFOV = 2 * math.atan(math.tan(math.radians(41.0) / 2) * 4 / 3)
 
 
+def mem_u(u_seen, turned):
+    """Where a blob last seen at image position u_seen should be now, after the robot turned `turned` rad (gyro),
+    in the same u units (+ = right; beyond +-1 means outside the view). The firmware computes exactly this."""
+    th = math.tan(CAM_HFOV / 2)
+    b = math.atan(u_seen * th) + turned                 # bearing to the right of the camera axis
+    b = max(-1.4, min(1.4, math.atan2(math.sin(b), math.cos(b))))
+    return max(-4.0, min(4.0, math.tan(b) / th))
+
+
 def quat_rpy(q):
     w, x, y, z = q
     roll = math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y))
@@ -320,8 +329,8 @@ class BipedEnv(gym.Env):
             return self.data.qpos[self.box_qadr:self.box_qadr + 3].copy()
         if name == "ball":
             return self.data.mocap_pos[self.ball_mid].copy()
-        if name == "line":                                 # the tape point ~12 cm ahead of the robot along the line
-            return self._line_ahead()
+        if name == "line":                                 # the nearest tape point ahead that the camera can actually see
+            return self._line_seen()
         x, y, z = self.wspec["objects"][name]
         return np.array([x, y, z + 0.001])
 
@@ -358,11 +367,14 @@ class BipedEnv(gym.Env):
                 o += [0.0] * 7
                 continue
             b = self._blob(name)
-            mem = self.blob_mem[k]
+            mem = self.blob_mem[k]                          # [u, v, seconds since seen, u when seen, heading when seen]
+            hdg = getattr(self, "_hdg", 0.0)
             if b[2] > 0:
-                mem[:] = [b[0], b[1], 0.0]
+                mem[:] = [b[0], b[1], 0.0, b[0], hdg]
             else:
                 mem[2] = min(mem[2] + 1.0 / self.control_hz, BLOB_MEM_S)
+                if mem[2] < BLOB_MEM_S:                     # dead-reckon: turn the remembered bearing with the gyro
+                    mem[0] = mem_u(mem[3], hdg - mem[4])
             o += b + [mem[0], mem[1], mem[2] / BLOB_MEM_S]
         return o
 
@@ -375,7 +387,8 @@ class BipedEnv(gym.Env):
             o.append(self._foot_in_air())                  # privileged: the real robot has no foot switches
         else:                                              # the chip knows which mode it was told to run
             o += [1.0 if self.task == t else 0.0 for t in ("walk", "edge", "step", "patrol", "goto")]
-        o += [self._heading_est(s) / math.pi, *self.prev_action]
+        self._hdg = self._heading_est(s)
+        o += [self._hdg / math.pi, *self.prev_action]
         if self.detector:
             o += self.detect()
         if self.tof_grid:                                  # 4x4 min-pooled zones, relative to the calibrated desk
@@ -474,7 +487,7 @@ class BipedEnv(gym.Env):
         self.tipped = self.fell_off = False
         self.outcome = None
         self.target = self.wspec.get("target")
-        self.blob_mem = [[0.0, 0.0, BLOB_MEM_S], [0.0, 0.0, BLOB_MEM_S]]
+        self.blob_mem = [[0.0, 0.0, BLOB_MEM_S, 0.0, 0.0], [0.0, 0.0, BLOB_MEM_S, 0.0, 0.0]]
         self.good_t, self.ball_t, self.ball_wp, self.ball_vel = 0, 0.0, 1, np.zeros(3)
         self.returning, self.line_bad_t, self.line_dev = False, 0.0, []
         self.line_pts = np.asarray(self.wspec["line"], float) if self.wspec.get("line") else None
@@ -725,6 +738,35 @@ class BipedEnv(gym.Env):
                 return np.array([q[0], q[1], self.wspec["top"] + 0.001])
             s_acc += L
         return np.array([P[-1][0], P[-1][1], self.wspec["top"] + 0.001])
+
+    def _line_seen(self, reach=0.6, step=0.01):
+        """The first tape point ahead of the robot (along the tape, up to `reach`) that projects inside the camera view.
+        This is what a colour detector on the OV2640 picks up: the closest visible bit of tape, so its left-right
+        position steers the robot. Falls back to the 12 cm look-ahead point (out of view, so the blob reads 'not seen')."""
+        x, y = self.data.qpos[0], self.data.qpos[1]
+        _, s0 = self._line_nearest((x, y))
+        if getattr(self, "_line_dense", None) is None or self._line_dense[0] is not self.line_pts:
+            P = self.line_pts
+            seg = np.hypot(*(np.diff(P, axis=0).T))
+            cum = np.concatenate([[0.0], np.cumsum(seg)])
+            ss = np.arange(0.0, cum[-1] + 1e-9, step)
+            pts = np.stack([np.interp(ss, cum, P[:, 0]), np.interp(ss, cum, P[:, 1])], 1)
+            self._line_dense = (self.line_pts, ss, pts)
+        _, ss, pts = self._line_dense
+        sel = (ss >= s0 - 0.02) & (ss <= s0 + reach)
+        if not sel.any():
+            return self._line_ahead()
+        Q = np.concatenate([pts[sel], np.full((int(sel.sum()), 1), self.wspec["top"] + 0.001)], 1)
+        d = self.data
+        c, R_ = d.cam_xpos[self.cam_id], d.cam_xmat[self.cam_id].reshape(3, 3)
+        v = (Q - c) @ R_
+        fwd = -v[:, 2]
+        tv, th = math.tan(math.radians(41.0) / 2), math.tan(CAM_HFOV / 2)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            ok = (fwd > 0.02) & (np.abs(v[:, 0] / fwd / th) < 0.97) & (np.abs(v[:, 1] / fwd / tv) < 0.97)
+        if not ok.any():
+            return self._line_ahead()
+        return Q[int(np.argmax(ok))]
 
     def _arena_reward(self, info, new_reflex):
         D, P = self._arena_dists(info), self.prev_arena
