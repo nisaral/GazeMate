@@ -59,7 +59,7 @@ def _rollouts(args):
 
 
 def gather(grid, eps, it, actor_npz, procs, sids=None, beta=0.0):
-    jobs = [(sid, grid, [10000 + 1000 * it + 100 * k + j for j in range(eps)], actor_npz, beta) for k, sid in enumerate(sids or K.SID)]
+    jobs = [(sid, grid, [K.SEED_OFF + 10000 + 1000 * it + 100 * k + j for j in range(eps)], actor_npz, beta) for k, sid in enumerate(sids or K.SID)]
     with mp.Pool(min(procs, len(jobs))) as pool:
         outs = pool.map(_rollouts, jobs)
     O = np.concatenate([o for o, _, _, _ in outs])
@@ -103,6 +103,7 @@ def main():
     ap.add_argument("--epochs", type=int, default=60)
     ap.add_argument("--beta0", type=float, default=0.0, help="teacher-mixing probability on the first DAgger round, decays linearly to 0")
     a = ap.parse_args()
+    K.seed_all()
     import os
     os.environ["GAZEMATE_ROBOT"] = a.robot
     K.ROBOT = a.robot

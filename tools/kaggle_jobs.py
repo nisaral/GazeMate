@@ -8,7 +8,12 @@ data/wm) to /kaggle/working/out, which Kaggle keeps as the kernel output.
     python tools/kaggle_jobs.py push   --commit f7db5d4 --only distill-grid
     python tools/kaggle_jobs.py status
     python tools/kaggle_jobs.py pull                                # download finished outputs into the repo
-Uses whatever account the Kaggle CLI is logged in as (kaggle config view).
+    python tools/kaggle_jobs.py push --only wam5-grid --seeds 0,1,2 --account snorlaxx99   # 3 repeats on one account
+Repeat runs: --seeds 1,2 pushes "<job>-s1", "<job>-s2" with GAZEMATE_SEED set and "--name X" -> "X_s1" (seed 0 keeps
+the plain names), so results never collide; tools/multirun.py then reports mean and spread over the repeats.
+Accounts: --account NAME logs in with the token in the env var ACCOUNTS[NAME] (Kaggle's KAGGLE_API_TOKEN login);
+without it, whatever account the Kaggle CLI is logged in as (kaggle config view).
+Pulling never overwrites: a file that would change is first moved to checkpoints/archive/<time>/.
 """
 import argparse
 import json
@@ -16,11 +21,46 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "https://github.com/nisaral/GazeMate.git"
 PIP = "mujoco gymnasium stable-baselines3 opencv-python-headless"
+
+# Kaggle accounts this machine can use: name -> environment variable holding that account's API token
+ACCOUNTS = {"shrekk3": "KAGGLE_API_TOKEN", "jackobperalta": "KAGGLE_API_TOKEN_1", "snorlaxx99": "KAGGLE_API_TOKEN_2"}
+
+
+def use_account(name):
+    import os
+    var = ACCOUNTS[name]
+    if not os.environ.get(var):
+        raise SystemExit(f"account {name}: environment variable {var} is not set")
+    os.environ["KAGGLE_API_TOKEN"] = os.environ[var]
+    os.environ["KAGGLE_USERNAME"] = name
+    empty = Path(tempfile.gettempdir()) / "gazemate_kaggle_empty"   # hide ~/.kaggle/kaggle.json so the token wins
+    empty.mkdir(exist_ok=True)
+    os.environ["KAGGLE_CONFIG_DIR"] = str(empty)
+
+
+def expand(only, seeds):
+    """Job names for the requested seeds: seed 0 -> 'job', seed k -> 'job-sk'."""
+    names = [n for n in JOBS if not only or n in only]
+    return [n if sd == 0 else f"{n}-s{sd}" for n in names for sd in seeds]
+
+
+def job(name):
+    """(command, gpu) for a job name, including seeded repeats 'job-sK'."""
+    import re
+    m = re.fullmatch(r"(.+)-s(\d+)", name)
+    if not m or m.group(1) not in JOBS:
+        return JOBS[name]
+    base, sd = m.group(1), int(m.group(2))
+    cmd, gpu = JOBS[base]
+    cmd = re.sub(r"--name (\S+)", lambda mm: f"--name {mm.group(1)}_s{sd}", cmd)
+    return f"GAZEMATE_SEED={sd} {cmd}", gpu
+
 
 # name: (command, gpu)
 JOBS = {
@@ -114,11 +154,10 @@ def slug(name):
     return f"gazemate-{name}"
 
 
-def push(commit, only):
+def push(commit, names):
     u = user()
-    for name, (cmd, gpu) in JOBS.items():
-        if only and name not in only:
-            continue
+    for name in names:
+        cmd, gpu = job(name)
         with tempfile.TemporaryDirectory() as td:
             td = Path(td)
             (td / "run.py").write_text(RUN.format(pip=PIP, repo=REPO, commit=commit, cmd=cmd))
@@ -132,25 +171,40 @@ def push(commit, only):
             print(f"{name:14s} {'GPU' if gpu else 'CPU'} -> {(r.stdout + r.stderr).strip().splitlines()[-1] if (r.stdout + r.stderr).strip() else r.returncode}")
 
 
-def status():
+def status(names):
     u = user()
-    for name in JOBS:
+    for name in names:
         r = subprocess.run(["kaggle", "kernels", "status", f"{u}/{slug(name)}"], capture_output=True, text=True)
         print(f"{name:14s} {(r.stdout + r.stderr).strip().splitlines()[-1] if (r.stdout + r.stderr).strip() else '?'}")
 
 
-def pull(only):
-    u = user()
-    for name in JOBS:
-        if only and name not in only:
+def _safe_copy(src, dst_root, stamp):
+    """Copy a tree into the repo; any existing file that would change is first moved to checkpoints/archive/<stamp>/."""
+    import filecmp
+    for f in Path(src).rglob("*"):
+        if not f.is_file():
             continue
+        rel = f.relative_to(src)
+        dst = dst_root / rel
+        if dst.exists() and not filecmp.cmp(f, dst, shallow=False):
+            keep = dst_root / "checkpoints" / "archive" / stamp / rel
+            keep.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(dst), keep)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(f, dst)
+
+
+def pull(names):
+    u = user()
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    for name in names:
         with tempfile.TemporaryDirectory() as td:
             r = subprocess.run(["kaggle", "kernels", "output", f"{u}/{slug(name)}", "-p", td], capture_output=True, text=True)
             src = Path(td) / "out"
             if not src.exists():
                 print(f"{name:14s} no output yet")
                 continue
-            shutil.copytree(src, ROOT, dirs_exist_ok=True)
+            _safe_copy(src, ROOT, stamp)
             log = sorted(Path(td).glob("*.log"))
             print(f"{name:14s} pulled" + (f" (log {log[0].name})" if log else ""))
             if log:
@@ -221,15 +275,19 @@ if __name__ == "__main__":
     ap.add_argument("action", choices=["push", "status", "pull", "queue"])
     ap.add_argument("--commit", default=None)
     ap.add_argument("--only", default="")
+    ap.add_argument("--seeds", default="0", help="comma-separated training seeds, e.g. 0,1,2")
+    ap.add_argument("--account", default="", help="one of " + ", ".join(ACCOUNTS))
     a = ap.parse_args()
+    if a.account:
+        use_account(a.account)
     only = [x for x in a.only.split(",") if x]
+    names = expand(only, [int(x) for x in a.seeds.split(",")])
+    head = lambda: a.commit or subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     if a.action == "push":
-        commit = a.commit or subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-        push(commit, only)
+        push(head(), names)
     elif a.action == "status":
-        status()
+        status(names)
     elif a.action == "queue":
-        commit = a.commit or subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-        queue(commit, only or list(JOBS))
+        queue(head(), names)
     else:
-        pull(only)
+        pull(names)

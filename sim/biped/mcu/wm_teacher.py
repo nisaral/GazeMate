@@ -195,7 +195,7 @@ class PlannerPolicy:
 def gather(planner, student, grid, eps, it, batch=48, sids=None):
     """Lockstep rollouts. Behaviour = planner (it 0) or student (it > 0); label = planner's action at every state.
     Returns labelled (obs, act) and a wm_actor-style transition dict for refining the world model."""
-    specs = [(sid, 70000 + 1000 * it + 100 * k + j) for k, sid in enumerate(sids or K.SID) for j in range(eps)]
+    specs = [(sid, K.SEED_OFF + 70000 + 1000 * it + 100 * k + j) for k, sid in enumerate(sids or K.SID) for j in range(eps)]
     O, Y, tr, outcomes = [], [], [], {}
     for b0 in range(0, len(specs), batch):
         part = specs[b0:b0 + batch]

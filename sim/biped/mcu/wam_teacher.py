@@ -169,7 +169,7 @@ class WAM:
         if self.zero_noise:
             self.noise = None
             return
-        g = torch.Generator(device=DEV).manual_seed(0)
+        g = torch.Generator(device=DEV).manual_seed(K.SEED)
         self.noise = torch.randn(1, self.net.X, generator=g, device=DEV)   # fixed noise: deterministic labels
 
     def keep(self, idx):
@@ -253,8 +253,8 @@ def train_student(O, Y, hidden=64, epochs=60, qat_epochs=0, dev="cpu", calib_n=4
 def collect_mix(grid, eps, rnd, procs, teacher_eps, sids=None):
     sids = sids or K.SID
     """Mixed behaviour on every scenario plus extra demonstrations, keeping the scenario of each episode."""
-    jobs = [(sid, grid, [60000 + 10000 * rnd + 100 * k + j for j in range(eps)], "mix", None, "tdmpc", 0.0) for k, sid in enumerate(sids)]
-    jobs += [(sid, grid, [80000 + 10000 * rnd + 100 * k + j for j in range(teacher_eps)], "teacher", None, "tdmpc", 0.0) for k, sid in enumerate(sids)]
+    jobs = [(sid, grid, [K.SEED_OFF + 60000 + 10000 * rnd + 100 * k + j for j in range(eps)], "mix", None, "tdmpc", 0.0) for k, sid in enumerate(sids)]
+    jobs += [(sid, grid, [K.SEED_OFF + 80000 + 10000 * rnd + 100 * k + j for j in range(teacher_eps)], "teacher", None, "tdmpc", 0.0) for k, sid in enumerate(sids)]
     with mp.get_context("spawn").Pool(min(procs, len(jobs))) as pool:
         outs = pool.map(W._collect, jobs)
     eps_out, n_fail = [], 0
@@ -296,6 +296,7 @@ def main():
     ap.add_argument("--robot", default="biped", choices=["biped", "biped_plus"])
     ap.add_argument("--sids", default="", help="train only on these scenarios, e.g. dock or dock,push (task arena brains)")
     a = ap.parse_args()
+    K.seed_all()
     import os
     os.environ["GAZEMATE_ROBOT"] = K.ROBOT = a.robot
     sids = K.SID + ([s["id"] for s in K.SCENARIOS_V2 if s["split"] == "train"] if a.train_v2 else [])

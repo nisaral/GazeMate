@@ -67,6 +67,21 @@ TASK_OK = dict(dock="docked", push="pushed", follow="followed", dodge="crossed")
 # Which sim robot: "biped" (v3.1, 4 servos) or "biped_plus" (v3.2, + 2 knee servos). An environment variable, so the
 # spawned worker processes of the trainers pick it up too.
 ROBOT = os.environ.get("GAZEMATE_ROBOT", "biped")
+# Training-run seed (GAZEMATE_SEED). Repeats of one method use seeds 0, 1, 2...: each shifts every training rollout
+# seed and the network initialisation, never the evaluation seeds, so repeats are comparable and their spread is real.
+SEED = int(os.environ.get("GAZEMATE_SEED", "0"))
+SEED_OFF = 1_000_000 * SEED
+
+
+def seed_all():
+    import random
+    random.seed(SEED)
+    np.random.seed(SEED)
+    try:
+        import torch
+        torch.manual_seed(SEED)
+    except ImportError:
+        pass
 
 
 def make_env(sid, grid=False, **kw):
