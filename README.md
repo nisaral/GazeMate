@@ -9,7 +9,7 @@
 [Build one (no soldering)](docs/hardware_guide.md) ·
 [1-click firmware install](https://nisaral.github.io/GazeMate/flash/)
 
-![MIT](https://img.shields.io/badge/license-MIT-blue) ![MuJoCo](https://img.shields.io/badge/physics-MuJoCo%20%2B%20MJX-orange) ![ESP32](https://img.shields.io/badge/brain-int8%20on%20ESP32-green) ![cost](https://img.shields.io/badge/build%20cost-%E2%82%B91%2C800-brightgreen)
+[![tests](https://github.com/nisaral/GazeMate/actions/workflows/tests.yml/badge.svg)](https://github.com/nisaral/GazeMate/actions/workflows/tests.yml) [![firmware](https://github.com/nisaral/GazeMate/actions/workflows/firmware.yml/badge.svg)](https://github.com/nisaral/GazeMate/actions/workflows/firmware.yml) ![MIT](https://img.shields.io/badge/license-MIT-blue) ![MuJoCo](https://img.shields.io/badge/physics-MuJoCo%20%2B%20MJX-orange) ![ESP32](https://img.shields.io/badge/brain-int8%20on%20ESP32-green) ![cost](https://img.shields.io/badge/build%20cost-%E2%82%B91%2C800-brightgreen)
 
 | Walks to the desk edge and stops by itself | Docks, finds objects, follows a tape line |
 |---|---|
@@ -160,9 +160,15 @@ docker run --rm -it gazemate-ros bash
 
 ## Contributing
 
-Ideas, issues and pull requests are welcome: new worlds or tasks in `sim/biped/worlds.py`, better brains (anything that beats
-99 on the benchmark and fits in ~30 KB of int8), hardware builds and photos. If you build one, run the twin test and share the
-file: real data is what this project needs most.
+New here? Start with [CONTRIBUTING.md](CONTRIBUTING.md): a 5-minute setup, where things live, and the two rules that keep
+the simulator and the robot in sync. Good starting points:
+
+- [good first issues](https://github.com/nisaral/GazeMate/labels/good%20first%20issue): small, self-contained tasks
+- a new world or task for the arena, or a better brain (beat **99** on the walking benchmark in ~30 KB of int8)
+- **built one?** File a [build report](https://github.com/nisaral/GazeMate/issues/new?template=build_report.yml) with your
+  twin-test log: real data is what this project needs most
+
+Run `pytest tests -q` before opening a pull request. Please follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Cite
 

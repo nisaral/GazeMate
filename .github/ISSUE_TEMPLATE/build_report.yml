@@ -1,0 +1,25 @@
+name: Hardware build report
+description: You built a GazeMate (or tried to). Thank you: this is the most useful thing you can share.
+labels: [hardware]
+body:
+  - type: dropdown
+    id: robot
+    attributes:
+      label: Which robot?
+      options: [v3.1 (straight legs), Biped+ (knees), Other / modified]
+    validations: {required: true}
+  - type: textarea
+    id: how
+    attributes:
+      label: How did it go?
+      description: What worked, what didn't fit, what was confusing in the guide. Photos and videos welcome.
+    validations: {required: true}
+  - type: textarea
+    id: twin
+    attributes:
+      label: Twin test log
+      description: Phone page → Record → "Run twin test" → download gazemate_twin.json, then drag it here.
+  - type: input
+    id: cost
+    attributes:
+      label: What did the parts cost you, and where from?

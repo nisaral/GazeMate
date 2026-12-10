@@ -1,0 +1,26 @@
+name: Bug report
+description: Something in the simulator, firmware, website or guides doesn't work
+labels: [bug]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where?
+      options: [Simulator / training, Firmware / robot, Website (Dream Lab, live sim, flasher), Build guide / CAD, Other]
+    validations: {required: true}
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: {required: true}
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      description: Commands you ran, scenario id and seed, or the steps on the robot's phone page.
+      render: shell
+  - type: input
+    id: env
+    attributes:
+      label: Setup
+      placeholder: "e.g. Windows 11, Python 3.12, mujoco 3.3 / ESP32-CAM, firmware build from 2026-12-10"

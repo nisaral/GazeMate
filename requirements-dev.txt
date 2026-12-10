@@ -1,0 +1,5 @@
+# Enough to run the simulator, the experts and the tests (no torch needed). Training also needs requirements.txt.
+mujoco>=3.1
+gymnasium>=0.29
+numpy
+pytest

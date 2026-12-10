@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Try the robot in your browser
+    url: https://nisaral.github.io/GazeMate/sim/play/
+    about: The live simulator, no install needed.

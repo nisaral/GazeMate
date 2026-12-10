@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use GazeMate, please cite it like this."
+title: "GazeMate: a low-cost biped that learns int8 world-model brains for a microcontroller"
+authors:
+  - family-names: Nisar
+    given-names: Keyush
+repository-code: "https://github.com/nisaral/GazeMate"
+url: "https://nisaral.github.io/GazeMate/sim/play/"
+license: MIT
+date-released: 2026-12-10
+keywords: [robotics, biped, tinyml, esp32, mujoco, world-models, sim-to-real, imitation-learning]
