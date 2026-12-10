@@ -1,41 +1,63 @@
-# GazeMate v3.1
+<div align="center">
 
-**Low-cost embodied AI · Active vision · World models · Reinforcement learning · ROS 2**
+# GazeMate
 
-**▶ [Dream Lab: watch the robots learn, live in your browser](https://nisaral.github.io/GazeMate/sim/)** · [benchmark scores](https://nisaral.github.io/GazeMate/sim/#v2Card)
+### A ₹1,800 two-legged robot that learns to walk, stop at edges and do tasks, with a tiny int8 brain (15-50 KB) running on an ESP32.
 
-GazeMate is a ~₹2,500 **two-legged desk walker**. It has 4 SG90 servos (2 from the Electrobot
-EB-KIT-085 kit, 2 bought): a hip that twists each leg and an ankle that tilts the robot onto one
-foot. A camera head is made from the kit's ESP32-CAM and bracket. An IMU and a distance sensor
-watch balance and the table edge. All of it runs on one PCA9685 I²C bus, split on a mini
-breadboard, so it can be built **without soldering**. The brain runs on a laptop using computer
-vision, RL, a learned world model and ROS 2. Plan, feasibility, parts and wiring:
-[`docs/biped_plan.md`](docs/biped_plan.md).
+[**▶ Play it live in your browser**](https://nisaral.github.io/GazeMate/sim/play/) ·
+[Dream Lab](https://nisaral.github.io/GazeMate/sim/) ·
+[Build one (no soldering)](docs/hardware_guide.md) ·
+[1-click firmware install](https://nisaral.github.io/GazeMate/flash/)
 
-**What it learns first:** to walk on two wobbly ₹70 servos without tipping over, and to stop
-*before* the table ends. The world model sees the edge in the camera image and predicts the fall,
-instead of waiting for the last-moment distance-sensor reflex.
+![MIT](https://img.shields.io/badge/license-MIT-blue) ![MuJoCo](https://img.shields.io/badge/physics-MuJoCo%20%2B%20MJX-orange) ![ESP32](https://img.shields.io/badge/brain-int8%20on%20ESP32-green) ![cost](https://img.shields.io/badge/build%20cost-%E2%82%B91%2C800-brightgreen)
 
-> **Research question:** Can a world model learned from camera + IMU data teach a ₹2,500
-> servo biped to walk and to anticipate table edges, compared with a scripted oscillator gait and
-> model-free RL (PPO)? DayDreamer showed world-model walking on an expensive robot dog; this
-> project tests it on hobby servos.
+| Walks to the desk edge and stops by itself | Docks, finds objects, follows a tape line |
+|---|---|
+| ![edge](docs/img/hero_edge.gif) | ![tasks](docs/img/hero_tasks.gif) |
 
-## See it
-- **Dream Lab** (live simulations): https://nisaral.github.io/GazeMate/sim/. Seven realistic worlds replaying real MuJoCo runs on the CAD model: rules vs rules + vision vs PPO vs the world model.
-- **World models, explained**: https://nisaral.github.io/GazeMate/learn/. How world models work, the bridge to real robots, and their limits, with an interactive planning demo.
-- **3D blueprint**: https://nisaral.github.io/GazeMate/blueprint/
+</div>
 
-## Build it
-- **Interactive 3D blueprint:** open [`docs/blueprint/index.html`](docs/blueprint/index.html) in a browser. It has a 12-step assembly guide, isolate-and-measure in mm, live wiring, add/remove parts with a live parts list, a walking patrol demo (world-model anticipation vs reflex) and the software map.
-- **Biped plan (feasibility, parts, soldering, wiring, learning plan, safety):** [`docs/biped_plan.md`](docs/biped_plan.md).
-- **Four-legged alternative:** [`docs/walker_quad_plan.md`](docs/walker_quad_plan.md), blueprint [`docs/blueprint/walker-quad-v3.html`](docs/blueprint/walker-quad-v3.html).
-- **Step 1, bench-test the kit as the v1 head:** [`docs/build_hardware.md`](docs/build_hardware.md). This proves the camera, servos and Wi-Fi before cutting anything.
-- **Software, from zero to policies:** [`docs/build_software.md`](docs/build_software.md). Works without hardware using the mock robot.
+## Why this exists
 
-The v1 pan-tilt head (find-and-point task, [`docs/task.md`](docs/task.md); blueprint
-[`docs/blueprint/head-v1.html`](docs/blueprint/head-v1.html)) is where the PPO and world-model
-pipeline is developed and tested.
+Robot learning demos usually need a $10,000+ robot and a GPU on board. GazeMate asks how far you get with **six ₹70 hobby
+servos, an ESP32-CAM and a phone charger**: world models, imitation and RL trained in simulation, squeezed into an **int8
+network of ~15 KB** that runs on the robot's own microcontroller at 10 Hz. No laptop in the loop.
+
+## What's in the box
+
+| | |
+|---|---|
+| **Robots** | MK 3.1 (4 servos) and Biped+ (6 servos, knees), ~150-170 g, printable or foam-board frame, [CAD + STL](cad/) |
+| **Simulator** | MuJoCo digital twin with an SG90 servo model (torque, slew, gear play), 13 worlds (desks, bed, kitchen counter, stairs, clutter, slopes) |
+| **Learning** | world-action model (flow matching) as teacher → DAgger → int8 student; PPO / SAC / TD3 / CrossQ / ARS baselines; benchmark with held-out worlds and bootstrap CIs |
+| **Tasks** | walk, stop at edges, patrol, dock, push a box, follow / dodge a ball, find a named object, follow a tape line |
+| **On the robot** | gait + reflexes (edge, fall) + brain on the ESP32; camera colour blobs on the second core; phone page with voice commands |
+| **Sim ↔ real bridge** | browser flasher, Wi-Fi setup hotspot, self-test, calibration wizard, brains installed over Wi-Fi, run recorder, twin test that fits the simulator to *your* robot |
+| **Scale** | GPU physics (MuJoCo MJX) tunes the gait on 2,048 randomised robots at once; training runs on free Kaggle GPUs |
+| **In the browser** | [live simulator](https://nisaral.github.io/GazeMate/sim/play/) with the real physics and brains, [real-vs-sim viewer](https://nisaral.github.io/GazeMate/sim/real/), [3D blueprint](https://nisaral.github.io/GazeMate/blueprint/) |
+
+## Results so far (simulation)
+
+| Brain | Size | Score / success | Notes |
+|---|---|---|---|
+| Best walking brain (WAM v3, int8) | 15 KB, 141 µs per step | **99** on the 6-world benchmark | scripted gait + reflexes baseline: see the [Dream Lab](https://nisaral.github.io/GazeMate/sim/) |
+| Task brain (one network, 4 tasks) | 26 KB | dock 10/20 · push 11/20 · follow 12/20 · dodge 9/20 | expert that reads exact positions: 18 · 20 · 14 · 17 |
+| Biped+ walking brain | 15 KB | 82-99 across training runs | knees lean into slopes: 0/20 tip-overs on 5-10° slopes |
+
+Everything above is measured in simulation; the first hardware build is in progress, with the twin test ready to measure the
+sim-to-real gap. Honest numbers, repeat runs and held-out worlds are part of the benchmark on purpose.
+
+## Try it
+
+- **30 seconds, no install:** [play the simulator in your browser](https://nisaral.github.io/GazeMate/sim/play/). Drive with W/A/D, shove it with P, load a trained brain.
+- **Build one (~₹1,800, no soldering):** [hardware guide](docs/hardware_guide.md) → [flash from the browser](https://nisaral.github.io/GazeMate/flash/) → join the robot's hotspot → install a brain.
+- **Train your own:**
+  ```bash
+  pip install -r requirements.txt
+  python sim/biped/view_biped.py                                            # drive the twin
+  python sim/biped/mcu/distill.py --grid --sids dock,pushbox,follow,dodge   # a task brain, ~30 min on a laptop
+  python tools/make_brains.py                                               # -> .gmb files you can upload to the robot
+  ```
 
 ## Repository layout
 
@@ -65,15 +87,27 @@ pipeline is developed and tested.
 | [`sim2real/`](sim2real) | HTTP policy runner, system identification, portable policy export |
 | [`face/`](face) | Animated browser face (replaces an OLED) |
 
-## Quick start
+## Quick start (details)
 
-### 1. Flash the firmware
+```bash
+pip install -r requirements.txt
+python sim/biped/view_biped.py                    # drive the biped twin with the arrow keys
+python sim/biped/check_twin.py --n 20             # gait, tipping and edge-task checks
+python sim/biped/mcu/bench_v2.py                  # score brains on the benchmark (held-out worlds, CIs)
+python sim/biped/twin_fit.py --selftest           # the sim-to-real fitting, on a fake robot
+python tools/kaggle_jobs.py push --only taskbc-grid   # train on Kaggle GPUs
+```
+
+<details><summary>Older v1 pan-tilt head (ESP32-CAM camera head, ROS 2, mock robot)</summary>
+
+
+#### 1. Flash the firmware
 1. Arduino IDE → Boards Manager → install **esp32 by Espressif** (v3.x). Library Manager → install **ESP32Servo**.
 2. Copy `firmware/gazemate_esp32cam/secrets.example.h` → `secrets.h` and fill in your Wi-Fi.
 3. Board: **AI Thinker ESP32-CAM**. Hold IO0→GND while resetting to enter flash mode, upload, remove the jumper, reset.
 4. Serial monitor (115200) prints the IP. Open `http://<ip>/` on your phone → live view + sliders.
 
-### 2. Run the simulator (any OS, no hardware needed)
+#### 2. Run the simulator (any OS, no hardware needed)
 ```bash
 pip install -r requirements.txt
 python sim/biped/view_biped.py                    # drive the biped twin with the arrow keys
@@ -87,14 +121,14 @@ python sim/view_sim.py           # look at the digital twin
 python sim/train_ppo.py --steps 200000   # train a target-centring policy
 ```
 
-### 3. ROS 2 bridge (Ubuntu 24.04 + ROS 2 Jazzy)
+#### 3. ROS 2 bridge (Ubuntu 24.04 + ROS 2 Jazzy)
 ```bash
 cd ros2_ws && colcon build && source install/setup.bash
 ros2 launch gazemate_bridge gazemate.launch.py robot_ip:=192.168.1.50
 ros2 topic pub /gazemate/cmd sensor_msgs/msg/JointState "{name: [pan, tilt], position: [0.3, -0.2]}" --once
 ```
 
-### 4. No hardware yet? Use the mock robot
+#### 4. No hardware yet? Use the mock robot
 ```bash
 python sim/mock_robot.py                         # same HTTP API as the ESP32, MuJoCo camera
 python sim2real/run_policy_http.py --policy ppo --episodes 8      # pixels -> PPO -> servos
@@ -102,7 +136,7 @@ python sim2real/find_object.py "find the red ball"               # language -> c
 python sim2real/calibrate.py --robot http://127.0.0.1:8080       # sysid (run on real robot later)
 ```
 
-### 5. ROS 2 on Windows/Mac via Docker
+#### 5. ROS 2 on Windows/Mac via Docker
 ```bash
 python sim2real/policy_io.py checkpoints/ppo_gazemate_v2.zip     # portable .pt weights
 docker build -f docker/Dockerfile -t gazemate-ros .
@@ -111,18 +145,34 @@ docker run --rm -it gazemate-ros bash
 #   ros2 run gazemate_bridge policy_node --ros-args -p repo_root:=/GazeMate -p policy:=ppo
 ```
 
+
+</details>
+
 ## Status
 
-- [x] Phase 0 — Design frozen, repo scaffolded
-- [ ] Phase 1 — Hardware assembled and tested
-- [ ] Phase 2 — Firmware on device
-- [ ] Phase 3 — ROS 2 nodes + logging
-- [ ] Phase 4 — Perception + PID baseline
-- [ ] Phase 5 — MuJoCo digital twin calibrated (biped twin built; PPO walks straighter and faster than the scripted gait in sim. Calibration on real hardware pending)
-- [x] Phase 6 — PPO search/tracking in sim (PPO 68% vs PD 44% target-in-view)
-- [ ] Phase 7 — World model + imagined planning (v2 retraining; v1 CEM was only 6%)
-- [ ] Phase 8 — Evaluation: PID vs PPO vs world model
-- [ ] Phase 9 — Extensions: VLA, LLM, voice, dashboard
+- [x] Digital twin, benchmark (held-out worlds, repeat runs), 29 trained brains
+- [x] On-robot firmware: gait, reflexes, brains over Wi-Fi, camera tasks, recorder, twin test (compiles in CI for 4 variants)
+- [x] Browser: live simulator, flasher, real-vs-sim viewer
+- [ ] First hardware build and twin-test calibration
+- [ ] Brains re-trained on the calibrated twin, real-robot benchmark
+- [ ] Biped+ hardware, more tasks (voice-named objects, mapping a desk)
+
+## Contributing
+
+Ideas, issues and pull requests are welcome: new worlds or tasks in `sim/biped/worlds.py`, better brains (anything that beats
+99 on the benchmark and fits in ~30 KB of int8), hardware builds and photos. If you build one, run the twin test and share the
+file: real data is what this project needs most.
+
+## Cite
+
+```bibtex
+@misc{gazemate2026,
+  author = {Nisar, Keyush},
+  title  = {GazeMate: a sub-\$25 biped that learns world-model brains for a microcontroller},
+  year   = {2026},
+  url    = {https://github.com/nisaral/GazeMate}
+}
+```
 
 ## Author
 Keyush Nisar
