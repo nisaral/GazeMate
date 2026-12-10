@@ -1,0 +1,290 @@
+[
+ {
+  "file": "desk_biped.json",
+  "world": "desk",
+  "title": "Plain desk",
+  "robot": "biped",
+  "grid": false,
+  "kb": 8
+ },
+ {
+  "file": "desk_biped_grid.json",
+  "world": "desk",
+  "title": "Plain desk",
+  "robot": "biped",
+  "grid": true,
+  "kb": 20
+ },
+ {
+  "file": "desk_biped_plus.json",
+  "world": "desk",
+  "title": "Plain desk",
+  "robot": "biped_plus",
+  "grid": false,
+  "kb": 9
+ },
+ {
+  "file": "desk_biped_plus_grid.json",
+  "world": "desk",
+  "title": "Plain desk",
+  "robot": "biped_plus",
+  "grid": true,
+  "kb": 21
+ },
+ {
+  "file": "rough_biped.json",
+  "world": "rough",
+  "title": "Rough desk",
+  "robot": "biped",
+  "grid": false,
+  "kb": 51
+ },
+ {
+  "file": "rough_biped_grid.json",
+  "world": "rough",
+  "title": "Rough desk",
+  "robot": "biped",
+  "grid": true,
+  "kb": 62
+ },
+ {
+  "file": "rough_biped_plus.json",
+  "world": "rough",
+  "title": "Rough desk",
+  "robot": "biped_plus",
+  "grid": false,
+  "kb": 52
+ },
+ {
+  "file": "rough_biped_plus_grid.json",
+  "world": "rough",
+  "title": "Rough desk",
+  "robot": "biped_plus",
+  "grid": true,
+  "kb": 64
+ },
+ {
+  "file": "room_biped.json",
+  "world": "room",
+  "title": "Room floor",
+  "robot": "biped",
+  "grid": false,
+  "kb": 18
+ },
+ {
+  "file": "room_biped_grid.json",
+  "world": "room",
+  "title": "Room floor",
+  "robot": "biped",
+  "grid": true,
+  "kb": 29
+ },
+ {
+  "file": "room_biped_plus.json",
+  "world": "room",
+  "title": "Room floor",
+  "robot": "biped_plus",
+  "grid": false,
+  "kb": 19
+ },
+ {
+  "file": "room_biped_plus_grid.json",
+  "world": "room",
+  "title": "Room floor",
+  "robot": "biped_plus",
+  "grid": true,
+  "kb": 31
+ },
+ {
+  "file": "study_table_biped.json",
+  "world": "study_table",
+  "title": "Study table",
+  "robot": "biped",
+  "grid": false,
+  "kb": 13
+ },
+ {
+  "file": "study_table_biped_grid.json",
+  "world": "study_table",
+  "title": "Study table",
+  "robot": "biped",
+  "grid": true,
+  "kb": 24
+ },
+ {
+  "file": "study_table_biped_plus.json",
+  "world": "study_table",
+  "title": "Study table",
+  "robot": "biped_plus",
+  "grid": false,
+  "kb": 14
+ },
+ {
+  "file": "study_table_biped_plus_grid.json",
+  "world": "study_table",
+  "title": "Study table",
+  "robot": "biped_plus",
+  "grid": true,
+  "kb": 26
+ },
+ {
+  "file": "kitchen_biped.json",
+  "world": "kitchen",
+  "title": "Kitchen counter",
+  "robot": "biped",
+  "grid": false,
+  "kb": 9
+ },
+ {
+  "file": "kitchen_biped_grid.json",
+  "world": "kitchen",
+  "title": "Kitchen counter",
+  "robot": "biped",
+  "grid": true,
+  "kb": 21
+ },
+ {
+  "file": "kitchen_biped_plus.json",
+  "world": "kitchen",
+  "title": "Kitchen counter",
+  "robot": "biped_plus",
+  "grid": false,
+  "kb": 10
+ },
+ {
+  "file": "kitchen_biped_plus_grid.json",
+  "world": "kitchen",
+  "title": "Kitchen counter",
+  "robot": "biped_plus",
+  "grid": true,
+  "kb": 22
+ },
+ {
+  "file": "clutter_biped.json",
+  "world": "clutter",
+  "title": "Cluttered floor",
+  "robot": "biped",
+  "grid": false,
+  "kb": 19
+ },
+ {
+  "file": "clutter_biped_grid.json",
+  "world": "clutter",
+  "title": "Cluttered floor",
+  "robot": "biped",
+  "grid": true,
+  "kb": 31
+ },
+ {
+  "file": "clutter_biped_plus.json",
+  "world": "clutter",
+  "title": "Cluttered floor",
+  "robot": "biped_plus",
+  "grid": false,
+  "kb": 21
+ },
+ {
+  "file": "clutter_biped_plus_grid.json",
+  "world": "clutter",
+  "title": "Cluttered floor",
+  "robot": "biped_plus",
+  "grid": true,
+  "kb": 32
+ },
+ {
+  "file": "stairs_biped.json",
+  "world": "stairs",
+  "title": "Top of the stairs",
+  "robot": "biped",
+  "grid": false,
+  "kb": 8
+ },
+ {
+  "file": "stairs_biped_grid.json",
+  "world": "stairs",
+  "title": "Top of the stairs",
+  "robot": "biped",
+  "grid": true,
+  "kb": 20
+ },
+ {
+  "file": "stairs_biped_plus.json",
+  "world": "stairs",
+  "title": "Top of the stairs",
+  "robot": "biped_plus",
+  "grid": false,
+  "kb": 10
+ },
+ {
+  "file": "stairs_biped_plus_grid.json",
+  "world": "stairs",
+  "title": "Top of the stairs",
+  "robot": "biped_plus",
+  "grid": true,
+  "kb": 21
+ },
+ {
+  "file": "slope_biped.json",
+  "world": "slope",
+  "title": "Slope",
+  "robot": "biped",
+  "grid": false,
+  "kb": 7
+ },
+ {
+  "file": "slope_biped_grid.json",
+  "world": "slope",
+  "title": "Slope",
+  "robot": "biped",
+  "grid": true,
+  "kb": 19
+ },
+ {
+  "file": "slope_biped_plus.json",
+  "world": "slope",
+  "title": "Slope",
+  "robot": "biped_plus",
+  "grid": false,
+  "kb": 9
+ },
+ {
+  "file": "slope_biped_plus_grid.json",
+  "world": "slope",
+  "title": "Slope",
+  "robot": "biped_plus",
+  "grid": true,
+  "kb": 20
+ },
+ {
+  "file": "plank_biped.json",
+  "world": "plank",
+  "title": "Narrow plank",
+  "robot": "biped",
+  "grid": false,
+  "kb": 7
+ },
+ {
+  "file": "plank_biped_grid.json",
+  "world": "plank",
+  "title": "Narrow plank",
+  "robot": "biped",
+  "grid": true,
+  "kb": 19
+ },
+ {
+  "file": "plank_biped_plus.json",
+  "world": "plank",
+  "title": "Narrow plank",
+  "robot": "biped_plus",
+  "grid": false,
+  "kb": 9
+ },
+ {
+  "file": "plank_biped_plus_grid.json",
+  "world": "plank",
+  "title": "Narrow plank",
+  "robot": "biped_plus",
+  "grid": true,
+  "kb": 20
+ }
+]

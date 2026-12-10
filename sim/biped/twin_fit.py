@@ -8,6 +8,10 @@ stiffness, strength, foot friction; mass from your kitchen scale) until the simu
     python sim/biped/twin_fit.py --selftest                    # fake a robot with known values, check they come back
 Then train against your robot:  set GAZEMATE_CALIB=sim/biped/robot_calib.json  (every BipedEnv picks it up)
 
+What the test can and can't pin down (self-check, --selftest, fake robot with known values): stiffness (kp_scale) and
+foot friction come back within ~6 % of their range, strength (torque_scale) within ~25 %; servo speed and gear play are
+only weakly visible to a 50 Hz IMU. The fitted file centres training on what was measured; the rest stays randomised.
+
 Keep TWIN_SCRIPT in step with TwinScript in firmware/gazemate_walker/logger.h.
 """
 import argparse

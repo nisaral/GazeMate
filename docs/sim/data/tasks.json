@@ -1,0 +1,86 @@
+{
+ "tasks": [
+  {
+   "id": "dock",
+   "label": "Dock"
+  },
+  {
+   "id": "pushbox",
+   "label": "Push box"
+  },
+  {
+   "id": "follow",
+   "label": "Follow"
+  },
+  {
+   "id": "dodge",
+   "label": "Dodge"
+  }
+ ],
+ "series": [
+  {
+   "name": "Expert (cheats: exact positions)",
+   "ok": [
+    18,
+    20,
+    14,
+    17
+   ],
+   "n": [
+    20,
+    20,
+    20,
+    20
+   ]
+  },
+  {
+   "name": "Task brain (MK 3.1)",
+   "ok": [
+    10,
+    11,
+    12,
+    9
+   ],
+   "n": [
+    20,
+    20,
+    20,
+    20
+   ],
+   "flash": "26.4 KB"
+  },
+  {
+   "name": "Task brain, large (MK 3.1)",
+   "ok": [
+    11,
+    8,
+    13,
+    8
+   ],
+   "n": [
+    20,
+    20,
+    20,
+    20
+   ],
+   "flash": "51.3 KB"
+  },
+  {
+   "name": "Task brain, large (Biped+)",
+   "ok": [
+    4,
+    9,
+    9,
+    12
+   ],
+   "n": [
+    20,
+    20,
+    20,
+    20
+   ],
+   "flash": "51.7 KB"
+  }
+ ],
+ "note": "int8 brains on the ESP32 maths, 20 runs per task, same seeds for every brain. Camera = on-chip colour blobs."
+}

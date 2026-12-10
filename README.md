@@ -41,6 +41,9 @@ pipeline is developed and tested.
 
 | Path | What |
 |---|---|
+| [Play the simulator live](https://nisaral.github.io/GazeMate/sim/play/) | **Real MuJoCo physics in your browser**: drive the robot, shove it, load trained brains, 9 worlds |
+| [Install the firmware](https://nisaral.github.io/GazeMate/flash/) | **One-click browser flasher**: no Arduino IDE; the robot then sets up its own Wi-Fi hotspot |
+| [Real runs vs the twin](https://nisaral.github.io/GazeMate/sim/real/) | Open a run recorded on the robot and compare it with the simulator |
 | [`docs/hardware_guide.md`](docs/hardware_guide.md) | **Start here for hardware**: strict no-solder shopping list with search terms, arrival checks, plug-in wiring map, build order |
 | [`docs/build_walker.md`](docs/build_walker.md) | **Walker build and setup**: parts, dimensions that match the twin, pin map, flashing, servo calibration, first walk, adding a policy |
 | [`docs/build_biped_plus.md`](docs/build_biped_plus.md) | **Biped+ (knee servos) build**: the two extra servos, wiring on ch4-5, the `GM_BIPED_PLUS` firmware switch, knee calibration, sim results |

@@ -157,7 +157,8 @@ class BipedEnv(gym.Env):
     # ---------------- model / world ----------------
     def _build(self, rng):
         self.wspec = W.build(self.world, rng, self.world_params)
-        self.model = bm.load(self.model_params, self.wspec)
+        self.xml = bm.build_xml(self.model_params, self.wspec)       # kept for the in-browser live sim exporter
+        self.model = mujoco.MjModel.from_xml_string(self.xml)
         self.data = mujoco.MjData(self.model)
         m = self.model
         self.sub = int(round(1 / self.gait_hz / m.opt.timestep))

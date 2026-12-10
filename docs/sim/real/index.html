@@ -1,0 +1,94 @@
+<!doctype html>
+<!--
+Dream Lab · Real runs: open a run recorded on the robot (robot page -> Record -> Download, format gazemate-log-1) or its
+simulator replay (sim/biped/replay_real.py, format gazemate-replay-1) and compare what the real robot and the twin felt.
+Files stay in the browser; nothing is uploaded.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dream Lab · Real runs</title>
+<style>
+:root{--paper:#e9eff6;--sheet:#f5f8fb;--ink:#17365a;--ink-2:#4a6587;--line:#b9c9dc;--grid:#d3dfeb;--accent:#d9831f;--warn:#b5482f;
+  --real:#2a78d6;--sim:#eb6834;--band:rgba(42,120,214,.06)}
+@media (prefers-color-scheme:dark){:root{--paper:#0b1a2b;--sheet:#0f2236;--ink:#bfe3ff;--ink-2:#7fa3c6;--line:#24476b;--grid:#16314d;--accent:#f2a33a;--warn:#ff7b5c;
+  --real:#3987e5;--sim:#d95926;--band:rgba(57,135,229,.08);color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.5 system-ui,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 60px;display:grid;gap:16px}h1{margin:0;font-size:28px}a{color:var(--accent)}
+.card{background:var(--sheet);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.eyebrow{font:500 11px ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tile{border:1px solid var(--line);border-radius:10px;padding:10px}
+.tile b{display:block;font-size:22px}.legend{display:flex;gap:14px;align-items:center;font-size:13px;color:var(--ink-2)}
+.sw{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:14px}svg{width:100%;height:auto;display:block}
+svg text{font:11px system-ui;fill:var(--ink-2)}button,label.btn{font:600 14px system-ui;border-radius:9px;border:1px solid var(--line);background:var(--paper);color:var(--ink);padding:8px 12px;cursor:pointer}
+button:focus-visible,label.btn:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+#tip{position:fixed;pointer-events:none;background:var(--sheet);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px;display:none;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+table{border-collapse:collapse;font:12px ui-monospace,monospace}td,th{padding:2px 8px;border-bottom:1px solid var(--grid);text-align:right}
+</style></head><body><div class="wrap">
+<div><div class="eyebrow">Dream Lab · real robot</div><h1>Real runs vs the twin</h1>
+<p>Open a run recorded on your robot (robot page → <b>Record</b> → Download) or its simulator replay
+(<code>python sim/biped/replay_real.py run.json</code>). The file stays in your browser. <a href="../">Back to the Dream Lab</a> · <a href="../play/">Play the simulator</a></p></div>
+<div class="card"><label class="btn">Open a file<input id="file" type="file" accept=".json" hidden></label> <button id="sample">Try the sample</button>
+<p class="eyebrow" id="src" style="margin:8px 0 0"></p></div>
+<div id="out" hidden>
+  <div class="card"><div class="eyebrow" style="margin-bottom:8px">How close is the twin?</div><div class="tiles" id="tiles"></div><p class="eyebrow" id="note" style="margin:8px 0 0"></p></div>
+  <div class="card"><div class="legend" id="legend"></div><div class="charts" id="charts"></div></div>
+  <div class="card"><details><summary class="eyebrow" style="cursor:pointer">Table view</summary><div style="overflow:auto;max-height:340px"><table id="tbl"></table></div></details></div>
+</div>
+</div><div id="tip" role="tooltip"></div>
+<script>
+const $ = id => document.getElementById(id);
+const SIG = [["roll", "Side tilt (roll)", "°", 57.3], ["pitch", "Forward tilt (pitch)", "°", 57.3], ["gz", "Turn rate", "°/s", 57.3], ["tof", "Distance sensor", "cm", 100]];
+function normalise(d) {
+  if (d.format === "gazemate-replay-1") return { t: d.t, real: d.real, sim: d.sim, rmse: d.rmse, yaw: d.yaw_turned_deg, label: d.label, robot: d.robot, calibrated: d.calibrated, edge: d.edge };
+  if (d.format === "gazemate-log-1") {                       // raw robot log: real only, every 5th row (10 Hz)
+    const ix = Object.fromEntries(d.cols.map((c, i) => [c, i])), R = d.rows.filter((_, i) => i % 5 === 0), t0 = R[0][ix.ms];
+    const real = {}; for (const [k] of SIG) real[k] = R.map(r => r[ix[k]]);
+    return { t: R.map(r => (r[ix.ms] - t0) / 1000), real, sim: null, label: d.label, robot: d.robot, edge: R.map(r => r[ix.edge]), phase: R.map(r => r[ix.phase]) };
+  }
+  throw new Error("Not a GazeMate run or replay file");
+}
+function render(D, srcName) {
+  $("src").textContent = `${srcName} · ${D.label || "run"} · ${D.robot === "biped_plus" ? "Biped+" : "MK 3.1"} · ${D.t.length} samples · ${D.t.at(-1).toFixed(1)} s`;
+  $("out").hidden = false;
+  if (D.sim) {
+    $("tiles").innerHTML = SIG.map(([k, name, u, s]) => `<div class=tile><span class=eyebrow>${name} error</span><b>${(D.rmse[k] * s).toFixed(k === "tof" ? 1 : 1)} ${u}</b><span class=eyebrow>RMS, real vs twin</span></div>`).join("") +
+      `<div class=tile><span class=eyebrow>Turned in total</span><b>${D.yaw.real}° / ${D.yaw.sim}°</b><span class=eyebrow>real / twin</span></div>`;
+    $("note").textContent = D.calibrated ? "Twin calibrated with twin_fit.py." : "Generic twin. Run the twin test and sim/biped/twin_fit.py to calibrate it to your robot.";
+    $("legend").innerHTML = `<span><span class=sw style="background:var(--real)"></span>Real robot</span><span><span class=sw style="background:var(--sim)"></span>Simulator (same commands)</span><span class=eyebrow>Shaded: edge reflex fired</span>`;
+  } else {
+    $("tiles").innerHTML = `<div class=tile><span class=eyebrow>No replay yet</span><b>Real only</b><span class=eyebrow>run replay_real.py to add the twin</span></div>`;
+    $("note").textContent = D.phase && D.phase.some(p => p > 0) ? "This file contains a twin test: run python sim/biped/twin_fit.py on it to calibrate the simulator." : "";
+    $("legend").innerHTML = `<span><span class=sw style="background:var(--real)"></span>Real robot</span><span class=eyebrow>Shaded: edge reflex fired</span>`;
+  }
+  $("charts").innerHTML = SIG.map(([k, name, u]) => `<figure style="margin:0"><figcaption class=eyebrow>${name} (${u})</figcaption><svg id="c_${k}" viewBox="0 0 520 170" role="img" aria-label="${name} over time"></svg></figure>`).join("");
+  for (const [k, name, u, s] of SIG) chart(D, k, name, u, s);
+  const step = Math.max(1, Math.floor(D.t.length / 300));
+  $("tbl").innerHTML = `<tr><th>t (s)</th>${SIG.map(([k, , u]) => `<th>${k} real (${u})</th>` + (D.sim ? `<th>${k} sim</th>` : "")).join("")}</tr>` +
+    D.t.filter((_, i) => i % step === 0).map((tt, j) => { const i = j * step; return `<tr><td>${tt.toFixed(1)}</td>${SIG.map(([k, , , s]) => `<td>${(D.real[k][i] * s).toFixed(1)}</td>` + (D.sim ? `<td>${(D.sim[k][i] * s).toFixed(1)}</td>` : "")).join("")}</tr>`; }).join("");
+}
+function chart(D, k, name, u, s) {
+  const svg = $("c_" + k), W = 520, H = 170, L = 44, Rr = 10, T = 10, B = 24, t = D.t;
+  const ys = [...D.real[k], ...(D.sim ? D.sim[k] : [])].map(v => v * s).filter(Number.isFinite);
+  let lo = Math.min(...ys), hi = Math.max(...ys); if (hi - lo < 1e-6) { lo -= 1; hi += 1; } const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+  const X = v => L + (v - t[0]) / (t.at(-1) - t[0] || 1) * (W - L - Rr), Y = v => T + (hi - v * s) / (hi - lo) * (H - T - B);
+  const path = arr => arr.map((v, i) => `${i ? "L" : "M"}${X(t[i]).toFixed(1)},${Y(v).toFixed(1)}`).join("");
+  let g = "";
+  if (D.edge) { let st = null; D.edge.forEach((e, i) => { if (e && st === null) st = i; if ((!e || i === D.edge.length - 1) && st !== null) { g += `<rect x="${X(t[st])}" y="${T}" width="${Math.max(1, X(t[i]) - X(t[st]))}" height="${H - T - B}" fill="var(--band)"/>`; st = null; } }); }
+  for (let j = 0; j <= 4; j++) { const v = lo + (hi - lo) * j / 4, y = T + (hi - v) / (hi - lo) * (H - T - B); g += `<line x1="${L}" x2="${W - Rr}" y1="${y}" y2="${y}" stroke="var(--grid)"/><text x="${L - 6}" y="${y + 4}" text-anchor="end">${v.toFixed(Math.abs(hi - lo) < 5 ? 1 : 0)}</text>`; }
+  for (let j = 0; j <= 5; j++) { const tv = t[0] + (t.at(-1) - t[0]) * j / 5; g += `<text x="${X(tv)}" y="${H - 6}" text-anchor="middle">${tv.toFixed(0)} s</text>`; }
+  if (D.sim) g += `<path d="${path(D.sim[k])}" fill="none" stroke="var(--sim)" stroke-width="2" stroke-linejoin="round"/>`;
+  g += `<path d="${path(D.real[k])}" fill="none" stroke="var(--real)" stroke-width="2" stroke-linejoin="round"/>`;
+  g += `<line id="x_${k}" y1="${T}" y2="${H - B}" stroke="var(--ink-2)" stroke-dasharray="3 3" visibility="hidden"/><rect x="${L}" y="${T}" width="${W - L - Rr}" height="${H - T - B}" fill="transparent" id="h_${k}"/>`;
+  svg.innerHTML = g;
+  const hit = $("h_" + k), xl = $("x_" + k), tip = $("tip");
+  hit.addEventListener("pointermove", e => { const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * W;
+    const tv = t[0] + (px - L) / (W - L - Rr) * (t.at(-1) - t[0]); let i = 0; while (i < t.length - 1 && t[i] < tv) i++;
+    xl.setAttribute("x1", X(t[i])); xl.setAttribute("x2", X(t[i])); xl.setAttribute("visibility", "visible");
+    tip.innerHTML = `<b>${t[i].toFixed(1)} s</b><br><span class=sw style="background:var(--real)"></span>real ${(D.real[k][i] * s).toFixed(1)} ${u}` + (D.sim ? `<br><span class=sw style="background:var(--sim)"></span>twin ${(D.sim[k][i] * s).toFixed(1)} ${u}` : "");
+    tip.style.display = "block"; tip.style.left = Math.min(innerWidth - 170, e.clientX + 12) + "px"; tip.style.top = (e.clientY + 12) + "px"; });
+  hit.addEventListener("pointerleave", () => { xl.setAttribute("visibility", "hidden"); tip.style.display = "none"; });
+}
+function load(text, name) { try { render(normalise(JSON.parse(text)), name); } catch (e) { $("src").textContent = "Could not read " + name + ": " + e.message; } }
+$("file").onchange = e => { const f = e.target.files[0]; if (f) f.text().then(tx => load(tx, f.name)); };
+$("sample").onclick = () => fetch("../data/real/sample_twin_replay.json").then(r => r.text()).then(tx => load(tx, "sample (synthetic: the simulator playing the robot)"));
+</script></body></html>

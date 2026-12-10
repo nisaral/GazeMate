@@ -53,9 +53,12 @@ straight, pins facing down."*
 
 | Prop | Size | Colour |
 |---|---|---|
-| Dock pad | 9 × 9 cm paper or card square | green |
-| Box to push | about 4.5 cm cube (matchbox-sized carton) | one bright colour |
-| Ball | about 5 cm | one bright colour, different from the box |
+| Dock pad | 9 × 9 cm paper or card square | **green** |
+| Box to push / find | about 4.5 cm cube (matchbox-sized carton), about 20 g | **red** |
+| Ball to follow / dodge / find | about 5 cm | **orange** |
+| Line to follow | a strip of 19 mm insulating tape, about 1 m | **blue** |
+
+The camera learns your exact shades: robot page → **Camera** → put the object in the middle → **Learn**.
 
 ### Tools
 
@@ -133,17 +136,20 @@ I²C addresses (no setting needed): PCA9685 `0x40`, MPU6050 `0x68`, VL53L0X `0x2
 
 | Step | Do | Guide |
 |---|---|---|
-| 1 | Flash the firmware with only the ESP32-CAM on its MB board (no servos) | [build_walker.md §5](build_walker.md#5-software-setup) |
+| 1 | Flash the firmware from the browser: ESP32-CAM on its MB board, USB to a computer, Chrome or Edge, no servos plugged in | **[nisaral.github.io/GazeMate/flash](https://nisaral.github.io/GazeMate/flash/)** (no Arduino IDE needed) |
 | 2 | Build the frame: hip box, feet, legs, deck, head, sensor mount | foam: [build_walker.md §4](build_walker.md#4-build-steps) · printed: [cad/README.md](../cad/README.md) |
 | 3 | Fix the boards on the deck with double-sided tape; MPU6050 arrows pointing forward | — |
 | 4 | Take the ESP32-CAM off the MB board and mount it on the head | — |
 | 5 | Wire everything as in §4, servos last | — |
-| 6 | Power on with the adapter. Open the robot's web page on your phone | [build_walker.md §5](build_walker.md#5-software-setup) |
-| 7 | Calibrate the servos, then fit and tighten the horns | [build_walker.md §6](build_walker.md#6-calibrate-the-servos-once) |
-| 8 | First walk: in the air, then on the floor, then on a desk | [build_walker.md §7](build_walker.md#7-first-walk-safely) |
-| 9 | Biped+ only: add the knee servos and switch the firmware | [build_biped_plus.md](build_biped_plus.md) |
+| 6 | Power on with the adapter. On your phone, join the Wi-Fi **GazeMate-XXXX** (password **gazemate**); the setup page opens. **Setup → Change Wi-Fi**: pick your Wi-Fi. Then open **http://gazemate.local** | no code edits, no passwords in files |
+| 7 | **Setup → Self-test**: every line must be ✅. Each ❌ shows the fix | — |
+| 8 | **Setup → Calibration wizard**: one servo at a time, then tighten the horns | — |
+| 9 | First walk: in the air, then on the floor, then on a desk | [build_walker.md §7](build_walker.md#7-first-walk-safely) |
+| 10 | Optional: **Record → Twin test** (22 s, weigh the robot first), download, run `python sim/biped/twin_fit.py file.json`. Training then matches your robot | — |
+| 11 | **Brain → Catalogue → Install** a trained brain (walking, or a task brain for dock / push / follow / find / tape) | over Wi-Fi |
+| 12 | Biped+ only: add the knee servos, then on the flash page pick **Biped+** (or Setup → Firmware update with `gazemate_plus_update.bin`) | [build_biped_plus.md](build_biped_plus.md) |
 
-To re-flash later, put the ESP32-CAM back on the MB board and **unplug the servo adapter first** (Rule 6).
+Later updates go over Wi-Fi: **Setup → Firmware update** with the `…_update.bin` from the flash page. USB is only needed once.
 
 ---
 

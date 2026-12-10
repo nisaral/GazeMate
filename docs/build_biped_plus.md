@@ -58,8 +58,11 @@ Same rules as before: servo power goes to the PCA9685's **V+**, and all grounds 
 
 ## 5. Firmware
 
-The same sketch, `firmware/gazemate_walker/gazemate_walker.ino`, drives both robots. To build for
-Biped+, add this line at the very top of the sketch, above every `#include`:
+Easiest: open the [browser flasher](https://nisaral.github.io/GazeMate/flash/) and pick **Biped+**, or upload
+`gazemate_plus_update.bin` from that page via the robot's Setup → Firmware update. No code edits.
+
+To build it yourself instead, the same sketch, `firmware/gazemate_walker/gazemate_walker.ino`, drives both robots.
+Add this line at the very top of the sketch, above every `#include`:
 
 ```cpp
 #define GM_BIPED_PLUS

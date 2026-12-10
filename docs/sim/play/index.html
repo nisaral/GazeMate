@@ -1,0 +1,260 @@
+<!doctype html>
+<!--
+Dream Lab · Play: the GazeMate simulator running live in the browser (official MuJoCo WebAssembly build). Same model,
+worlds and physics as sim/biped, the same gait + reflexes as firmware/gazemate_walker/gait.h, the same SG90 servo
+model, and the same int8 brains (.gmb) the robot runs. Drive it, shove it, swap brains and worlds.
+Models come from tools/export_play.py; brains from tools/make_brains.py.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dream Lab · Play</title>
+<style>
+:root{--bg:#07111d;--card:rgba(10,28,46,.82);--ink:#d8eeff;--dim:#8db0cf;--acc:#4fd2ff;--ok:#4caf7d;--bad:#ef7a5f;--warm:#ffb347}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,sans-serif;overflow:hidden}
+#view{position:fixed;inset:0}#view canvas{display:block}
+.panel{position:fixed;background:var(--card);border:1px solid rgba(79,210,255,.25);border-radius:12px;padding:12px;backdrop-filter:blur(6px)}
+#left{top:12px;left:12px;width:270px;max-height:calc(100vh - 24px);overflow:auto}#hud{top:12px;right:12px;width:230px}
+#drive{bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+h1{font-size:16px;margin:0 0 2px;letter-spacing:.08em;color:var(--acc)}h2{font-size:12px;margin:12px 0 4px;letter-spacing:.12em;color:var(--dim)}
+select,button{font:600 14px system-ui;border-radius:9px;border:1px solid #2f5c86;background:#10304f;color:#fff;padding:8px 10px}
+select{width:100%}button{cursor:pointer}button:hover{background:#18436d}button.on{background:#1f6b45;border-color:#2f9a64}
+button:focus-visible,select:focus-visible{outline:2px solid var(--warm);outline-offset:2px}
+.row{display:flex;justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px dashed rgba(141,176,207,.2)}
+.small{font-size:12px;color:var(--dim)}.ok{color:var(--ok)}.bad{color:var(--bad)}
+#load{position:fixed;inset:0;display:grid;place-items:center;font:600 15px system-ui;letter-spacing:.2em;color:var(--acc);pointer-events:none}
+kbd{background:#123;border:1px solid #345;border-radius:4px;padding:0 4px;font-size:11px}
+@media (max-width:820px){#left{width:auto;right:12px;max-height:38vh}#hud{display:none}}
+</style></head><body>
+<div id="view"></div><div id="load">LOADING PHYSICS…</div>
+<section id="left" class="panel" aria-label="Setup">
+  <h1>DREAM LAB · PLAY</h1><div class="small">Real MuJoCo physics in your browser. <a href="../" style="color:var(--acc)">Back to the Dream Lab</a></div>
+  <h2>WORLD</h2><select id="world" aria-label="World"></select><p id="winfo" class="small"></p>
+  <h2>ROBOT</h2><select id="robot" aria-label="Robot"><option value="biped">MK 3.1 · 4 servos</option><option value="biped_plus">Biped+ · 6 servos</option></select>
+  <h2>DISTANCE SENSOR</h2><select id="sensor" aria-label="Distance sensor"><option value="0">VL53L0X (single beam)</option><option value="1">VL53L5CX (8×8 grid)</option></select>
+  <h2>BRAIN</h2><select id="brain" aria-label="Brain"></select><p id="binfo" class="small"></p>
+  <h2>MODE</h2><select id="mode" aria-label="Mode"><option value="1">Edge-safe (stop at drops)</option><option value="0">Walk only</option><option value="3">Patrol</option></select>
+  <p class="small">Keys: <kbd>W</kbd> walk · <kbd>A</kbd>/<kbd>D</kbd> turn · <kbd>S</kbd> stop · <kbd>P</kbd> shove · <kbd>R</kbd> reset</p>
+</section>
+<section id="hud" class="panel" aria-live="polite"><h2 style="margin-top:0">ROBOT</h2><div id="stats"></div></section>
+<div id="drive" class="panel" role="group" aria-label="Drive">
+  <button id="bW" class="on">Walk</button><button id="bS">Stop</button><button id="bL">◀ Left</button><button id="bR">Right ▶</button>
+  <button id="bP">Shove</button><button id="bX">Reset</button>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import loadMujoco from 'https://cdn.jsdelivr.net/npm/@mujoco/mujoco@4.1.0/mujoco.js';
+
+const $ = id => document.getElementById(id);
+const mj = await loadMujoco();
+const INDEX = await (await fetch('models/index.json')).json();
+let CAT = [];
+try { CAT = (await (await fetch('../../brains/index.json')).json()).brains; } catch (e) {}
+
+// ---------------- three.js scene (z up, like MuJoCo) ----------------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; $('view').appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b1a2b);
+const cam = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.01, 50); cam.up.set(0, 0, 1);
+const orbit = new OrbitControls(cam, renderer.domElement); orbit.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xdfefff, 0x203040, 1.0));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(1, -1.5, 3); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -1, right: 1, top: 1, bottom: -1, near: 0.1, far: 8 }); scene.add(sun);
+addEventListener('resize', () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+// ---------------- state ----------------
+let M = null, model = null, data = null, meshes = [], G = null, servo = null, brain = null, meta = null;
+let cmd = { v: 1, w: 0, run: true }, mode = 1, act4 = [0, 0, 0, 0], prev = [0, 0, 0, 0], tick = 0, yaw0 = 0, pushT = 0, t = 0;
+let followTarget = new THREE.Vector3();
+
+// ---------------- gait engine: line-by-line port of sim/biped/gait.py ----------------
+class Gait {
+  constructor(p, tofDesk) { this.p = p; this.tofDesk = tofDesk; this.phase = 0; this.act = 0; this.v = 0; this.w = 0; this.limp = false;
+    this.uprightT = 0; this.edge = false; this.clearT = 0; this.dropN = 0; this.pitchF = 0; this.events = 0; }
+  step(dt, v, w, roll, pitch, tof) {
+    const p = this.p; v = Math.max(-1, Math.min(1, v)); w = Math.max(-1, Math.min(1, w));
+    const tilt = Math.max(Math.abs(roll), Math.abs(pitch));
+    if (tilt > p.fall_rad) { this.limp = true; this.uprightT = 0; }
+    else if (this.limp) { this.uprightT += dt; if (tilt < 0.15 && this.uprightT > 1 - 1e-4) { this.limp = false; this.act = 0; } }
+    if (this.limp) return null;
+    const drop = tof != null && tof > this.tofDesk + p.tof_jump;
+    this.dropN = drop ? this.dropN + 1 : 0;
+    const need = tilt > p.edge_tilt ? 1 : p.edge_confirm;
+    if (this.dropN >= need && !this.edge) { this.events++; this.edge = true; this.clearT = 0; }
+    else if (this.edge) { this.clearT = (!drop && v <= 0 && (w !== 0 || v < 0)) ? this.clearT + dt : 0; if (this.clearT > p.edge_clear_s - 1e-4) this.edge = false; }
+    if (this.edge && v > 0) { v = 0; this.v = Math.min(this.v, 0); }
+    const target = Math.min(1, Math.abs(v) + Math.abs(w));
+    const k = Math.min(1, dt / ((this.edge && target < 0.01) ? p.freeze : p.ramp));
+    this.act += (target - this.act) * k;
+    if (target > 0.01) { const n = Math.max(1, Math.abs(v) + Math.abs(w)); this.v += (v / n - this.v) * k; this.w += (w / n - this.w) * k; }
+    if (this.act > 0.005) this.phase = (this.phase + 2 * Math.PI * dt / p.period) % (2 * Math.PI);
+    const a = this.act, sh = Math.sin(this.phase), sa = Math.sin(this.phase + p.ankle_phase);
+    const q = [p.hip_sign[0] * p.hip_amp * (this.v + this.w) * a * sh + p.hip_off[0], p.hip_sign[1] * p.hip_amp * (this.v - this.w) * a * sh + p.hip_off[1],
+               p.ankle_sign[0] * p.ankle_amp * a * sa + p.ankle_off[0], p.ankle_sign[1] * p.ankle_amp * a * sa + p.ankle_off[1]];
+    if (!p.knees) return q;
+    this.pitchF += (pitch - this.pitchF) * Math.min(1, dt / 0.3);
+    const base = p.knee_crouch + Math.max(-0.35, Math.min(0.35, p.knee_lean * this.pitchF));
+    q.push(base + p.knee_lift * a * Math.max(0, -p.knee_side * sa), base + p.knee_lift * a * Math.max(0, p.knee_side * sa));
+    return q;
+  }
+}
+// SG90 servo: deadband, slew-rate limit, gear play (sim/biped/servo.py)
+class Servo {
+  constructor(n) { this.speed = 10.5; this.db = 0.5 * Math.PI / 180; this.bl = 2 * Math.PI / 180; this.cmd = Array(n).fill(0); this.slew = Array(n).fill(0); this.out = Array(n).fill(0); }
+  reset(q) { this.cmd = [...q]; this.slew = [...q]; this.out = [...q]; }
+  apply(t, dt) { const st = this.speed * dt;
+    return t.map((x, i) => { if (Math.abs(x - this.cmd[i]) > this.db) this.cmd[i] = x; const d = this.cmd[i] - this.slew[i];
+      this.slew[i] += Math.max(-st, Math.min(st, d)); const b = this.bl / 2; this.out[i] = Math.min(Math.max(this.out[i], this.slew[i] - b), this.slew[i] + b); return this.out[i]; }); }
+}
+// ---------------- brains (.gmb, same int8 maths as the robot) ----------------
+function parseBrain(buf) {
+  const dv = new DataView(buf); const tx = new TextDecoder();
+  if (tx.decode(new Uint8Array(buf, 0, 4)) !== 'GMB1') throw new Error('not a GMB1 brain');
+  const nin = dv.getUint16(4, true), nout = dv.getUint16(6, true), nl = dv.getUint16(8, true), flags = dv.getUint16(10, true);
+  let p = 44; const f32 = n => { const a = new Float32Array(buf.slice(p, p + 4 * n)); p += 4 * n; return a; };
+  const mean = f32(nin), std = f32(nin), layers = [];
+  for (let i = 0; i < nl; i++) { const n = dv.getUint16(p, true), o = dv.getUint16(p + 2, true), kind = dv.getUint8(p + 4), as = dv.getFloat32(p + 6, true); p += 10;
+    const W = new Int8Array(buf.slice(p, p + n * o)); p += n * o; const ws = f32(o), b = f32(o); layers.push({ n, o, kind, as, W, ws, b }); }
+  return { nin, nout, flags, mean, std, layers };
+}
+function runBrain(B, obs) {
+  let x = Array.from(obs, (v, i) => (v - B.mean[i]) / B.std[i]);
+  for (const L of B.layers) { const xq = x.map(v => Math.max(-127, Math.min(127, Math.round(v / L.as)))); const y = new Array(L.o);
+    for (let o = 0; o < L.o; o++) { let acc = 0; const off = o * L.n; for (let i = 0; i < L.n; i++) acc += xq[i] * L.W[off + i];
+      let z = acc * (L.as * L.ws[o]) + L.b[o]; y[o] = L.kind === 1 ? Math.max(0, z) : L.kind === 2 ? Math.tanh(z) : L.kind === 3 ? (z > 0 ? z : Math.exp(z) - 1) : z; }
+    x = y; }
+  return x;
+}
+// ---------------- sensing (same conventions as BipedEnv._sense) ----------------
+function rpy() { const q = data.qpos; const w = q[3], x = q[4], y = q[5], z = q[6];
+  return [Math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y)), Math.asin(Math.max(-1, Math.min(1, 2 * (w * y - z * x)))), Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))]; }
+function sense() {
+  const sd = data.sensordata, [r, p, y] = rpy(), ga = meta.sensors.imu_gyro;
+  let tof = sd[meta.sensors.tof]; tof = (tof < 0 || tof > 1.2) ? 2.0 : tof;
+  let grid = null;
+  if (meta.grid) { grid = []; for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) { let g = sd[meta.sensors[`tg${a}${b}`]]; grid.push((g < 0 || g > 1.2) ? 2.0 : g); } }
+  return { roll: r, pitch: p, yaw: y, gyro: [sd[ga], sd[ga + 1], sd[ga + 2]], tof, grid };
+}
+function buildObs(s, targets) {
+  const o = [s.roll, s.pitch, s.gyro[0] / 5, s.gyro[1] / 5, s.gyro[2] / 5, Math.min(s.tof, 0.5) / 0.5, G.edge ? 1 : 0, Math.sin(G.phase), Math.cos(G.phase), G.act,
+             ...targets.map(q => q / 0.7), Math.max(-1, Math.min(1, s.roll * 5))];
+  for (let i = 0; i < 5; i++) o.push(i === mode ? 1 : 0);
+  const h = s.yaw - yaw0; o.push(Math.atan2(Math.sin(h), Math.cos(h)) / Math.PI, ...prev);
+  if (meta.grid && brain && (brain.flags & 1)) for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+    let m = 1e9; for (let dr = 0; dr < 2; dr++) for (let dc = 0; dc < 2; dc++) { const i = (2 * r + dr) * 8 + 2 * c + dc; m = Math.min(m, Math.max(-1, Math.min(3, (s.grid[i] - meta.grid0[i]) / 0.1))); }
+    o.push(m); }
+  return o;
+}
+// ---------------- build a world ----------------
+function geomMesh(i) {
+  const type = model.geom_type[i], sz = model.geom_size.slice(3 * i, 3 * i + 3), rgba = model.geom_rgba.slice(4 * i, 4 * i + 4);
+  if (rgba[3] < 0.05) return null;
+  let g;
+  if (type === 0) g = new THREE.PlaneGeometry(sz[0] > 0 ? 2 * sz[0] : 8, sz[1] > 0 ? 2 * sz[1] : 8);
+  else if (type === 1) { const h = model.geom_dataid[i], nr = model.hfield_nrow[h], nc = model.hfield_ncol[h], hs = model.hfield_size.slice(4 * h, 4 * h + 4), adr = model.hfield_adr[h];
+    g = new THREE.PlaneGeometry(2 * hs[0], 2 * hs[1], nc - 1, nr - 1); const pos = g.attributes.position;
+    for (let r = 0; r < nr; r++) for (let c = 0; c < nc; c++) pos.setZ((nr - 1 - r) * nc + c, model.hfield_data[adr + r * nc + c] * hs[2]);
+    g.computeVertexNormals(); }
+  else if (type === 2) g = new THREE.SphereGeometry(sz[0], 20, 14);
+  else if (type === 3) { g = new THREE.CapsuleGeometry(sz[0], 2 * sz[1], 6, 12); g.rotateX(Math.PI / 2); }
+  else if (type === 5) { g = new THREE.CylinderGeometry(sz[0], sz[0], 2 * sz[1], 24); g.rotateX(Math.PI / 2); }
+  else if (type === 6) g = new THREE.BoxGeometry(2 * sz[0], 2 * sz[1], 2 * sz[2]);
+  else return null;
+  const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(rgba[0], rgba[1], rgba[2]), roughness: 0.75, metalness: 0.05, transparent: rgba[3] < 1, opacity: rgba[3] });
+  const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = type !== 0; m.matrixAutoUpdate = false; return m;
+}
+async function loadWorld() {
+  const file = `${$('world').value}_${$('robot').value}${$('sensor').value === '1' ? '_grid' : ''}.json`;
+  $('load').style.display = 'grid'; $('load').textContent = 'BUILDING WORLD…';
+  meta = await (await fetch('models/' + file)).json();
+  if (data) data.delete(); if (model) model.delete();
+  for (const m of meshes) if (m) { scene.remove(m); m.geometry.dispose(); }
+  model = mj.MjModel.from_xml_string(meta.xml); data = new mj.MjData(model);
+  meshes = []; for (let i = 0; i < model.ngeom; i++) { const m = geomMesh(i); meshes.push(m); if (m) scene.add(m); }
+  $('winfo').textContent = meta.info; reset(); fillBrains();
+  const tq = data.xpos, tb = 3 * meta.torso_body;
+  orbit.target.set(tq[tb], tq[tb + 1], tq[tb + 2]); followTarget.copy(orbit.target);
+  cam.position.set(tq[tb] - 0.30, tq[tb + 1] - 0.38, tq[tb + 2] + 0.22); orbit.update();
+  $('load').style.display = 'none';
+}
+function reset() {
+  mj.mj_resetData(model, data); data.qpos.set(meta.qpos0); mj.mj_forward(model, data);
+  G = new Gait({ ...meta.gait }, meta.tof_desk); servo = new Servo(meta.nj); servo.reset(Array(meta.nj).fill(0).map((_, i) => data.qpos[meta.joint_qadr[i]]));
+  act4 = [0, 0, 0, 0]; prev = [0, 0, 0, 0]; tick = 0; t = 0; yaw0 = rpy()[2]; G.events = 0;
+}
+function fillBrains() {
+  const rob = $('robot').value, grid = $('sensor').value === '1';
+  const ok = CAT.filter(b => b.robot === rob && !b.needs_camera && (!b.needs_grid || grid) && (b.needs_grid === grid));
+  $('brain').innerHTML = '<option value="">Tuned gait + reflexes (no brain)</option>' + ok.map(b => `<option value="${b.file}">${b.name} · score ${b.score_int8 ?? '–'} · ${b.kb} KB</option>`).join('');
+  brain = null; $('binfo').textContent = ok.length ? `${ok.length} brains trained for this robot and sensor.` : 'No brains trained for this combination yet.';
+}
+$('brain').onchange = async () => { const f = $('brain').value; brain = null; act4 = [0, 0, 0, 0]; if (!f) { $('binfo').textContent = 'Tuned gait only.'; return; }
+  try { brain = parseBrain(await (await fetch('../../brains/' + f)).arrayBuffer()); $('binfo').textContent = `Loaded: ${brain.nin} inputs → ${brain.nout} outputs, ${brain.layers.length} layers (int8).`; }
+  catch (e) { $('binfo').textContent = 'Could not load: ' + e.message; } };
+['world', 'robot', 'sensor'].forEach(id => $(id).onchange = loadWorld);
+$('mode').onchange = () => { mode = +$('mode').value; };
+$('world').innerHTML = [...new Map(INDEX.map(x => [x.world, x.title]))].map(([w, tt]) => `<option value="${w}">${tt}</option>`).join('');
+
+// ---------------- controls ----------------
+const setCmd = (v, w, run = true) => { cmd = { v, w, run }; ['bW', 'bS', 'bL', 'bR'].forEach(b => $(b).classList.remove('on'));
+  $(run ? (w > 0 ? 'bL' : w < 0 ? 'bR' : 'bW') : 'bS').classList.add('on'); };
+$('bW').onclick = () => setCmd(1, 0); $('bS').onclick = () => setCmd(0, 0, false); $('bL').onclick = () => setCmd(0, 0.8); $('bR').onclick = () => setCmd(0, -0.8);
+$('bP').onclick = () => { pushT = 0.1; }; $('bX').onclick = reset;
+addEventListener('keydown', e => { if (e.target.tagName === 'SELECT') return; const k = e.key.toLowerCase();
+  if (k === 'w') setCmd(1, 0); else if (k === 's') setCmd(0, 0, false); else if (k === 'a') setCmd(0, 0.8); else if (k === 'd') setCmd(0, -0.8);
+  else if (k === 'p') pushT = 0.1; else if (k === 'r') reset(); });
+
+// ---------------- simulation: 50 Hz gait, 10 Hz brain, 1 kHz physics ----------------
+function gaitTick() {
+  const dt = 0.02, s = sense(), sub = Math.round(dt / meta.timestep);
+  let v = cmd.run ? cmd.v : 0, w = cmd.run ? cmd.w : 0;
+  const targetsNow = servo.cmd;
+  if (brain && cmd.run && cmd.v > 0 && tick % 5 === 0) {
+    const o = buildObs(s, targetsNow);
+    if (o.length === brain.nin) { act4 = runBrain(brain, o).map(a => Math.max(-1, Math.min(1, a))); prev = [...act4]; }
+    else $('binfo').textContent = `Brain expects ${brain.nin} inputs, robot gives ${o.length}: pick a brain for this robot/sensor.`;
+  }
+  const g = G.p;
+  if (brain && cmd.run && cmd.v > 0) { v = cmd.v * Math.max(0, Math.min(1, 1 + act4[0])); w = 0.6 * act4[1];
+    G.p = { ...g, ankle_amp: meta.gait.ankle_amp * (1 + 0.3 * act4[2]), period: meta.gait.period * (1 + 0.3 * act4[3]) }; }
+  const q = G.step(dt, v, w, s.roll, s.pitch, s.tof);
+  const ctrl = data.ctrl;
+  if (q === null) for (let i = 0; i < meta.nj; i++) ctrl[i] = data.qpos[meta.joint_qadr[i]];
+  else { const out = servo.apply(q, dt); for (let i = 0; i < meta.nj; i++) ctrl[i] = out[i]; }
+  const xf = data.xfrc_applied, tb = meta.torso_body * 6;
+  if (pushT > 0) { const a = Math.random() * 2 * Math.PI; xf[tb] = 0.3 * Math.cos(a); xf[tb + 1] = 0.3 * Math.sin(a); pushT -= dt; } else { xf[tb] = 0; xf[tb + 1] = 0; }
+  for (let k = 0; k < sub; k++) mj.mj_step(model, data);
+  tick++; t += dt;
+  return s;
+}
+let last = performance.now(), acc = 0, lastS = null, x0 = 0, y0 = 0, tWin = 0;
+const mat4 = new THREE.Matrix4();
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!data) return;
+  acc += Math.min(0.1, (now - last) / 1000); last = now;
+  let n = 0; while (acc >= 0.02 && n < 4) { lastS = gaitTick(); acc -= 0.02; n++; }
+  const xp = data.geom_xpos, xm = data.geom_xmat;
+  for (let i = 0; i < meshes.length; i++) { const m = meshes[i]; if (!m) continue; const r = xm.slice(9 * i, 9 * i + 9);
+    mat4.set(r[0], r[1], r[2], xp[3 * i], r[3], r[4], r[5], xp[3 * i + 1], r[6], r[7], r[8], xp[3 * i + 2], 0, 0, 0, 1); m.matrix.copy(mat4); }
+  const tb = 3 * meta.torso_body; followTarget.set(data.xpos[tb], data.xpos[tb + 1], data.xpos[tb + 2]);
+  orbit.target.lerp(followTarget, 0.1); orbit.update(); renderer.render(scene, cam);
+  if (lastS && tick % 10 === 0) {
+    const z = data.xpos[tb + 2], fell = z < meta.top - 0.08;
+    if (t - tWin > 2) { const sp = Math.hypot(data.xpos[tb] - x0, data.xpos[tb + 1] - y0) / (t - tWin) * 100; $('stats').dataset.sp = sp.toFixed(1); x0 = data.xpos[tb]; y0 = data.xpos[tb + 1]; tWin = t; }
+    $('stats').innerHTML = [['Time', t.toFixed(1) + ' s'], ['Speed', ($('stats').dataset.sp || '–') + ' cm/s'], ['Tilt', `${(lastS.roll * 57.3).toFixed(0)}° / ${(lastS.pitch * 57.3).toFixed(0)}°`],
+      ['Distance sensor', lastS.tof > 1.5 ? 'no return' : (lastS.tof * 100).toFixed(1) + ' cm'],
+      ['Edge reflex', G.edge ? '<b class=bad>STOPPED</b>' : 'clear'], ['Balance', G.limp ? '<b class=bad>LIMP (fall)</b>' : '<span class=ok>ok</span>'],
+      ['Brain', brain ? `<span class=ok>on</span> [${act4.map(a => a.toFixed(2)).join(' ')}]` : 'off'], ['Status', fell ? '<b class=bad>Fell off! Press Reset</b>' : 'on the surface']]
+      .map(([k, v]) => `<div class=row><span>${k}</span><span>${v}</span></div>`).join('');
+  }
+}
+await loadWorld();
+requestAnimationFrame(frame);
+// test hook: step the simulation headless and report where the robot is
+window.__play = { steps: (n) => { for (let i = 0; i < n; i++) gaitTick(); const tb = 3 * meta.torso_body;
+  return { t: +t.toFixed(2), x: +data.xpos[tb].toFixed(3), y: +data.xpos[tb + 1].toFixed(3), z: +data.xpos[tb + 2].toFixed(3), edge: G.edge, limp: G.limp, events: G.events, act: +G.act.toFixed(2) }; },
+  brain: () => brain && { nin: brain.nin, act: act4 }, meta: () => ({ world: meta.world, robot: meta.robot, grid: meta.grid, top: meta.top }) };
+</script></body></html>
