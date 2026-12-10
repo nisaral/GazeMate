@@ -104,8 +104,8 @@ JOBS = {
     "taskbc8-grid": ("python -u sim/biped/mcu/distill.py --grid --sids dock8,pushbox8,follow8,dodge8,patrol_dock,seek_box,seek_ball,line --name taskbc8 --hidden 192 --epochs 100 --iters 15 --eps 60 --beta0 0.5 --procs 4 --eval-n 20", True),
     "taskbc8-plus-grid": ("python -u sim/biped/mcu/distill.py --grid --sids dock8,pushbox8,follow8,dodge8,patrol_dock,seek_box,seek_ball,line --robot biped_plus --name taskbc8_plus --hidden 192 --epochs 100 --iters 15 --eps 60 --beta0 0.5 --procs 4 --eval-n 20", True),
     # GPU physics (MuJoCo MJX): robust gait tuning on 2048 randomised robots per generation, checked in the CPU sim
-    "mjx-gait": ("pip install -q -U 'jax[cuda12]' mujoco-mjx && python -u sim/biped/mjx_gait.py --robot biped --pop 64 --robots 32 --iters 30 --seconds 10 --check-n 20", True),
-    "mjx-gait-plus": ("pip install -q -U 'jax[cuda12]' mujoco-mjx && python -u sim/biped/mjx_gait.py --robot biped_plus --pop 64 --robots 32 --iters 30 --seconds 10 --check-n 20", True),
+    "mjx-gait": ("pip uninstall -y -q $(pip list --format=freeze | grep -iE '^jax' | cut -d= -f1) ; pip install -q 'jax[cuda12]' mujoco-mjx && pip list | grep -iE 'jax|mujoco' && python -u sim/biped/mjx_gait.py --robot biped --pop 64 --robots 32 --iters 30 --seconds 10 --check-n 20", True),
+    "mjx-gait-plus": ("pip uninstall -y -q $(pip list --format=freeze | grep -iE '^jax' | cut -d= -f1) ; pip install -q 'jax[cuda12]' mujoco-mjx && pip list | grep -iE 'jax|mujoco' && python -u sim/biped/mjx_gait.py --robot biped_plus --pop 64 --robots 32 --iters 30 --seconds 10 --check-n 20", True),
     "taskbc-plus-grid": ("python -u sim/biped/mcu/distill.py --grid --sids dock,pushbox,follow,dodge --robot biped_plus --name taskbc_plus --hidden 128 --epochs 80 --iters 12 --eps 60 --beta0 0.5 --procs 4 --eval-n 20", True),
     # camera world model (DINO-WM style): frozen DINOv2 on the robot's camera, edge range + foresight + camera students
     "camwm-grid": ("python -u sim/biped/mcu/cam_wm.py --eps 24 --procs 4 --horizon 15 --wm-iters 30000 --dagger-iters 4 --dagger-eps 6 --eval-n 20", True),

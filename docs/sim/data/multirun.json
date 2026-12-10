@@ -2,19 +2,6 @@
  "note": "int8 score over repeated training runs (seeds); sd needs n >= 2",
  "rows": [
   {
-   "method": "wam3",
-   "sensor": "grid",
-   "robot": "biped",
-   "n": 1,
-   "mean": 99,
-   "sd": null,
-   "min": 99,
-   "max": 99,
-   "seeds": [
-    0
-   ]
-  },
-  {
    "method": "distill",
    "sensor": "grid",
    "robot": "biped",
@@ -41,6 +28,21 @@
    ]
   },
   {
+   "method": "wam3",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 3,
+   "mean": 90.7,
+   "sd": 7.2,
+   "min": 86,
+   "max": 99,
+   "seeds": [
+    0,
+    1,
+    2
+   ]
+  },
+  {
    "method": "distill",
    "sensor": "beam",
    "robot": "biped",
@@ -54,16 +56,30 @@
    ]
   },
   {
+   "method": "taskbc8",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 78,
+   "sd": null,
+   "min": 78,
+   "max": 78,
+   "seeds": [
+    0
+   ]
+  },
+  {
    "method": "wamplus",
    "sensor": "grid",
    "robot": "biped_plus",
-   "n": 1,
-   "mean": 82,
-   "sd": null,
-   "min": 82,
+   "n": 2,
+   "mean": 77.5,
+   "sd": 6.4,
+   "min": 73,
    "max": 82,
    "seeds": [
-    0
+    0,
+    1
    ]
   },
   {
@@ -314,16 +330,44 @@
    ]
   },
   {
-   "method": "taskbc_big",
+   "method": "taskbc",
    "sensor": "grid",
    "robot": "biped",
    "n": 1,
-   "mean": 38,
+   "mean": 40,
    "sd": null,
-   "min": 38,
-   "max": 38,
+   "min": 40,
+   "max": 40,
    "seeds": [
     0
+   ]
+  },
+  {
+   "method": "taskbc8_plus",
+   "sensor": "grid",
+   "robot": "biped_plus",
+   "n": 1,
+   "mean": 40,
+   "sd": null,
+   "min": 40,
+   "max": 40,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "taskbc_big",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 3,
+   "mean": 39.7,
+   "sd": 6.7,
+   "min": 34,
+   "max": 47,
+   "seeds": [
+    0,
+    1,
+    2
    ]
   },
   {
@@ -340,9 +384,9 @@
    ]
   },
   {
-   "method": "taskbc",
+   "method": "taskbc_plus",
    "sensor": "grid",
-   "robot": "biped",
+   "robot": "biped_plus",
    "n": 1,
    "mean": 24,
    "sd": null,

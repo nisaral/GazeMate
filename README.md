@@ -40,9 +40,10 @@ network of ~15 KB** that runs on the robot's own microcontroller at 10 Hz. No la
 
 | Brain | Size | Score / success | Notes |
 |---|---|---|---|
-| Best walking brain (WAM v3, int8) | 15 KB, 141 µs per step | **99** on the 6-world benchmark | scripted gait + reflexes baseline: see the [Dream Lab](https://nisaral.github.io/GazeMate/sim/) |
+| Best walking brain (WAM v3, int8) | 15 KB, 141 µs per step | **99** on the 6-world benchmark (3 training runs: 86-99, mean 91) | scripted gait + reflexes baseline: see the [Dream Lab](https://nisaral.github.io/GazeMate/sim/) |
 | Task brain (one network, 4 tasks) | 26 KB | dock 10/20 · push 11/20 · follow 12/20 · dodge 9/20 | expert that reads exact positions: 18 · 20 · 14 · 17 |
-| Biped+ walking brain | 15 KB | 82-99 across training runs | knees lean into slopes: 0/20 tip-overs on 5-10° slopes |
+| Task brain (one network, 8 tasks) | 52 KB | dock 10 · push 10 · follow 14 · dodge 13 · find box 16 · find ball 17 · line 1 · patrol+home 0 (of 20) | line-following and patrol-then-home are still unsolved |
+| Biped+ walking brain | 15 KB | 73-99 across 3 training runs | knees lean into slopes: 0/20 tip-overs on 5-10° slopes |
 
 Everything above is measured in simulation; the first hardware build is in progress, with the twin test ready to measure the
 sim-to-real gap. Honest numbers, repeat runs and held-out worlds are part of the benchmark on purpose.

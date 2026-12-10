@@ -62,6 +62,46 @@
    "tasks8": false
   },
   {
+   "file": "wam3_s1_grid.gmb",
+   "name": "wam3_s1",
+   "sensor": "grid",
+   "robot": "biped",
+   "tasks": [
+    "edge",
+    "step",
+    "rough",
+    "study",
+    "bed",
+    "room"
+   ],
+   "score_int8": 87,
+   "kb": 15.1,
+   "inputs": 41,
+   "needs_grid": true,
+   "needs_camera": false,
+   "tasks8": false
+  },
+  {
+   "file": "wam3_s2_grid.gmb",
+   "name": "wam3_s2",
+   "sensor": "grid",
+   "robot": "biped",
+   "tasks": [
+    "edge",
+    "step",
+    "rough",
+    "study",
+    "bed",
+    "room"
+   ],
+   "score_int8": 86,
+   "kb": 15.1,
+   "inputs": 41,
+   "needs_grid": true,
+   "needs_camera": false,
+   "tasks8": false
+  },
+  {
    "file": "wamplus_grid.gmb",
    "name": "wamplus",
    "sensor": "grid",
@@ -167,6 +207,26 @@
    "score_int8": 73,
    "kb": 8.2,
    "inputs": 41,
+   "needs_grid": true,
+   "needs_camera": false,
+   "tasks8": false
+  },
+  {
+   "file": "wamplus_s1_grid.gmb",
+   "name": "wamplus_s1",
+   "sensor": "grid",
+   "robot": "biped_plus",
+   "tasks": [
+    "edge",
+    "step",
+    "rough",
+    "study",
+    "bed",
+    "room"
+   ],
+   "score_int8": 73,
+   "kb": 15.3,
+   "inputs": 43,
    "needs_grid": true,
    "needs_camera": false,
    "tasks8": false
@@ -327,6 +387,68 @@
    "tasks8": false
   },
   {
+   "file": "taskbc8_grid.gmb",
+   "name": "taskbc8",
+   "sensor": "grid",
+   "robot": "biped",
+   "tasks": [
+    "dock8",
+    "pushbox8",
+    "follow8",
+    "dodge8",
+    "patrol_dock",
+    "seek_box",
+    "seek_ball",
+    "line"
+   ],
+   "score_int8": 78,
+   "kb": 52.2,
+   "inputs": 63,
+   "needs_grid": true,
+   "needs_camera": true,
+   "tasks8": true
+  },
+  {
+   "file": "taskbc_big_s2_grid.gmb",
+   "name": "taskbc_big_s2",
+   "sensor": "grid",
+   "robot": "biped",
+   "tasks": [
+    "dock",
+    "pushbox",
+    "follow",
+    "dodge"
+   ],
+   "score_int8": 47,
+   "kb": 51.4,
+   "inputs": 59,
+   "needs_grid": true,
+   "needs_camera": true,
+   "tasks8": false
+  },
+  {
+   "file": "taskbc8_plus_grid.gmb",
+   "name": "taskbc8_plus",
+   "sensor": "grid",
+   "robot": "biped_plus",
+   "tasks": [
+    "dock8",
+    "pushbox8",
+    "follow8",
+    "dodge8",
+    "patrol_dock",
+    "seek_box",
+    "seek_ball",
+    "line"
+   ],
+   "score_int8": 40,
+   "kb": 52.5,
+   "inputs": 65,
+   "needs_grid": true,
+   "needs_camera": true,
+   "tasks8": true
+  },
+  {
    "file": "taskbc_grid.gmb",
    "name": "taskbc",
    "sensor": "grid",
@@ -356,6 +478,24 @@
     "dodge"
    ],
    "score_int8": 38,
+   "kb": 51.4,
+   "inputs": 59,
+   "needs_grid": true,
+   "needs_camera": true,
+   "tasks8": false
+  },
+  {
+   "file": "taskbc_big_s1_grid.gmb",
+   "name": "taskbc_big_s1",
+   "sensor": "grid",
+   "robot": "biped",
+   "tasks": [
+    "dock",
+    "pushbox",
+    "follow",
+    "dodge"
+   ],
+   "score_int8": 34,
    "kb": 51.4,
    "inputs": 59,
    "needs_grid": true,
