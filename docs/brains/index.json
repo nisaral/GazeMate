@@ -565,23 +565,6 @@
    "tasks8": false
   },
   {
-   "file": "smoke_lp_grid.gmb",
-   "name": "smoke_lp",
-   "sensor": "grid",
-   "robot": "biped",
-   "tasks": [
-    "line",
-    "patrol_dock",
-    "dock8"
-   ],
-   "score_int8": 25,
-   "kb": 27.0,
-   "inputs": 63,
-   "needs_grid": true,
-   "needs_camera": true,
-   "tasks8": true
-  },
-  {
    "file": "taskbc_plus_grid.gmb",
    "name": "taskbc_plus",
    "sensor": "grid",
