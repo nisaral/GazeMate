@@ -387,6 +387,28 @@
    "tasks8": false
   },
   {
+   "file": "taskbc8_big_grid.gmb",
+   "name": "taskbc8_big",
+   "sensor": "grid",
+   "robot": "biped",
+   "tasks": [
+    "dock8",
+    "pushbox8",
+    "follow8",
+    "dodge8",
+    "patrol_dock",
+    "seek_box",
+    "seek_ball",
+    "line"
+   ],
+   "score_int8": 115,
+   "kb": 85.3,
+   "inputs": 63,
+   "needs_grid": true,
+   "needs_camera": true,
+   "tasks8": true
+  },
+  {
    "file": "taskbc8_grid.gmb",
    "name": "taskbc8",
    "sensor": "grid",
@@ -401,9 +423,53 @@
     "seek_ball",
     "line"
    ],
-   "score_int8": 78,
+   "score_int8": 113,
    "kb": 52.2,
    "inputs": 63,
+   "needs_grid": true,
+   "needs_camera": true,
+   "tasks8": true
+  },
+  {
+   "file": "taskbc8_plus_big_grid.gmb",
+   "name": "taskbc8_plus_big",
+   "sensor": "grid",
+   "robot": "biped_plus",
+   "tasks": [
+    "dock8",
+    "pushbox8",
+    "follow8",
+    "dodge8",
+    "patrol_dock",
+    "seek_box",
+    "seek_ball",
+    "line"
+   ],
+   "score_int8": 103,
+   "kb": 85.9,
+   "inputs": 65,
+   "needs_grid": true,
+   "needs_camera": true,
+   "tasks8": true
+  },
+  {
+   "file": "taskbc8_plus_grid.gmb",
+   "name": "taskbc8_plus",
+   "sensor": "grid",
+   "robot": "biped_plus",
+   "tasks": [
+    "dock8",
+    "pushbox8",
+    "follow8",
+    "dodge8",
+    "patrol_dock",
+    "seek_box",
+    "seek_ball",
+    "line"
+   ],
+   "score_int8": 89,
+   "kb": 52.5,
+   "inputs": 65,
    "needs_grid": true,
    "needs_camera": true,
    "tasks8": true
@@ -425,28 +491,6 @@
    "needs_grid": true,
    "needs_camera": true,
    "tasks8": false
-  },
-  {
-   "file": "taskbc8_plus_grid.gmb",
-   "name": "taskbc8_plus",
-   "sensor": "grid",
-   "robot": "biped_plus",
-   "tasks": [
-    "dock8",
-    "pushbox8",
-    "follow8",
-    "dodge8",
-    "patrol_dock",
-    "seek_box",
-    "seek_ball",
-    "line"
-   ],
-   "score_int8": 40,
-   "kb": 52.5,
-   "inputs": 65,
-   "needs_grid": true,
-   "needs_camera": true,
-   "tasks8": true
   },
   {
    "file": "taskbc_grid.gmb",
@@ -519,6 +563,23 @@
    "needs_grid": true,
    "needs_camera": true,
    "tasks8": false
+  },
+  {
+   "file": "smoke_lp_grid.gmb",
+   "name": "smoke_lp",
+   "sensor": "grid",
+   "robot": "biped",
+   "tasks": [
+    "line",
+    "patrol_dock",
+    "dock8"
+   ],
+   "score_int8": 25,
+   "kb": 27.0,
+   "inputs": 63,
+   "needs_grid": true,
+   "needs_camera": true,
+   "tasks8": true
   },
   {
    "file": "taskbc_plus_grid.gmb",

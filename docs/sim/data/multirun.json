@@ -2,6 +2,45 @@
  "note": "int8 score over repeated training runs (seeds); sd needs n >= 2",
  "rows": [
   {
+   "method": "taskbc8_big",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 115,
+   "sd": null,
+   "min": 115,
+   "max": 115,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "taskbc8",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 113,
+   "sd": null,
+   "min": 113,
+   "max": 113,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "taskbc8_plus_big",
+   "sensor": "grid",
+   "robot": "biped_plus",
+   "n": 1,
+   "mean": 103,
+   "sd": null,
+   "min": 103,
+   "max": 103,
+   "seeds": [
+    0
+   ]
+  },
+  {
    "method": "distill",
    "sensor": "grid",
    "robot": "biped",
@@ -56,14 +95,14 @@
    ]
   },
   {
-   "method": "taskbc8",
+   "method": "taskbc8_plus",
    "sensor": "grid",
-   "robot": "biped",
+   "robot": "biped_plus",
    "n": 1,
-   "mean": 78,
+   "mean": 89,
    "sd": null,
-   "min": 78,
-   "max": 78,
+   "min": 89,
+   "max": 89,
    "seeds": [
     0
    ]
@@ -343,19 +382,6 @@
    ]
   },
   {
-   "method": "taskbc8_plus",
-   "sensor": "grid",
-   "robot": "biped_plus",
-   "n": 1,
-   "mean": 40,
-   "sd": null,
-   "min": 40,
-   "max": 40,
-   "seeds": [
-    0
-   ]
-  },
-  {
    "method": "taskbc_big",
    "sensor": "grid",
    "robot": "biped",
@@ -379,6 +405,19 @@
    "sd": null,
    "min": 29,
    "max": 29,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "smoke_lp",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 25,
+   "sd": null,
+   "min": 25,
+   "max": 25,
    "seeds": [
     0
    ]
