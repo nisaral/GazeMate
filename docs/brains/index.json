@@ -453,6 +453,28 @@
    "tasks8": true
   },
   {
+   "file": "taskbc8_s1_grid.gmb",
+   "name": "taskbc8_s1",
+   "sensor": "grid",
+   "robot": "biped",
+   "tasks": [
+    "dock8",
+    "pushbox8",
+    "follow8",
+    "dodge8",
+    "patrol_dock",
+    "seek_box",
+    "seek_ball",
+    "line"
+   ],
+   "score_int8": 100,
+   "kb": 52.2,
+   "inputs": 63,
+   "needs_grid": true,
+   "needs_camera": true,
+   "tasks8": true
+  },
+  {
    "file": "taskbc8_plus_grid.gmb",
    "name": "taskbc8_plus",
    "sensor": "grid",

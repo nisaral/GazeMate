@@ -18,13 +18,14 @@
    "method": "taskbc8",
    "sensor": "grid",
    "robot": "biped",
-   "n": 1,
-   "mean": 113,
-   "sd": null,
-   "min": 113,
+   "n": 2,
+   "mean": 106.5,
+   "sd": 9.2,
+   "min": 100,
    "max": 113,
    "seeds": [
-    0
+    0,
+    1
    ]
   },
   {
@@ -405,19 +406,6 @@
    "sd": null,
    "min": 29,
    "max": 29,
-   "seeds": [
-    0
-   ]
-  },
-  {
-   "method": "smoke_lp",
-   "sensor": "grid",
-   "robot": "biped",
-   "n": 1,
-   "mean": 25,
-   "sd": null,
-   "min": 25,
-   "max": 25,
    "seeds": [
     0
    ]
