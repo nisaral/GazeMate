@@ -90,12 +90,12 @@ def fake_log(path, seconds=12, robot="biped"):
     n = len(sim["roll"])
     cols = ["ms", "roll", "pitch", "gx", "gy", "gz", "tof", "q0", "q1", "q2", "q3", "q4", "q5", "v", "w", "a0", "a1", "a2", "a3",
             "pad_u", "pad_v", "pad_vis", "pad_size", "box_u", "box_v", "box_vis", "box_size", "ball_u", "ball_v", "ball_vis", "ball_size",
-            "edge", "limp", "phase"]
+            "tape_u", "tape_v", "tape_vis", "tape_size", "edge", "limp", "phase"]
     rows = []
     for i in range(n):
-        _, v, ph = TF.script_at(i / 50, 6)
+        _, v, ph = TF.script_at(i / 50, 6 if robot == "biped_plus" else 4)
         rows.append([i * 20, sim["roll"][i], sim["pitch"][i], sim["gx"][i], sim["gy"][i], sim["gz"][i], 0.093] + [0] * 6 +
-                    [v, 0] + [0] * 4 + [0] * 12 + [0, 0, ph])
+                    [v, 0] + [0] * 4 + [0] * 16 + [0, 0, ph])
     Path(path).write_text(json.dumps(dict(format="gazemate-log-1", label="synthetic_twin", robot=robot, mass_g=152, hz=50,
                                           cols=cols, rows=rows, note="synthetic: simulator pretending to be the robot")))
     return path

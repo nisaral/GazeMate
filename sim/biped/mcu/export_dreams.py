@@ -31,17 +31,27 @@ def main():
     ap.add_argument("--name", default="wam2")
     ap.add_argument("--seeds", default="5000,5001,5003")
     ap.add_argument("--scenario", default="edge")
+    ap.add_argument("--beam", action="store_true")
+    ap.add_argument("--cam-edge", action="store_true")
     a = ap.parse_args()
-    ck = torch.load(CK / f"{a.name}_model_grid.pt", map_location=T.DEV)
-    env = K.make_env(a.scenario, True)
+    tag = "beam" if a.beam else "grid"
+    ck = torch.load(CK / f"{a.name}_model_{tag}.pt", map_location=T.DEV)
+    cam_edge = a.cam_edge or bool(ck.get("cam_edge", False))
+    env = K.make_env(a.scenario, not a.beam, cam_edge=cam_edge)
     D = env.observation_space.shape[0]
     film = any(k.startswith("cond.") for k in ck["net"])
-    wam = T.WAM(D, H=ck["H"], film=film)
-    wam.net.load_state_dict(ck["net"]); wam.mean, wam.std = ck["mean"].to(T.DEV), ck["std"].to(T.DEV)
+    res_obs = bool(ck.get("res_obs", False))
+    hidden = int(ck.get("hidden", 512))
+    wam = T.WAM(D, H=ck["H"], film=film, zero_noise=film, hidden=hidden, res_obs=res_obs)
+    wam.net.load_state_dict(ck["net"])
+    wam.mean, wam.std = ck["mean"].to(T.DEV), ck["std"].to(T.DEV)
+    wam.obs_mu = ck.get("obs_mu", ck["mean"]).to(T.DEV)
+    wam.obs_sd = ck.get("obs_sd", ck["std"]).to(T.DEV)
     wam.net.eval(); wam.reset(1)
-    d = np.load(CK / f"{a.name}_grid.npz", allow_pickle=True)
+    d = np.load(CK / f"{a.name}_{tag}.npz", allow_pickle=True)
     student = dict(layers=list(d["layers"]), mean=d["mean"], std=d["std"])
     H = ck["H"]
+    g_sl = slice(-20, -4) if cam_edge else slice(-16, None)
     runs = []
     for sd in [int(s) for s in a.seeds.split(",")]:
         o, info = env.reset(seed=sd)
@@ -50,10 +60,15 @@ def main():
             acts, fut = wam.generate(o[None])
             fut, acts = fut[0].cpu().numpy(), acts[0].cpu().numpy()
             a_s = X.fp32_forward(student, o)
-            steps.append(dict(tof=round(float(o[TOF]) * 50, 1), edge=round(float(info["toe_to_edge"]) * 100, 1),
-                              grid=np.round(o[-16:], 2).tolist(), speed=round(float(a_s[0]), 2),
-                              d_grid=[np.round(fut[k, -16:], 2).tolist() for k in (4, 9, H - 1)],
-                              d_speed=np.round(acts[:, 0], 2).tolist()))
+            rec = dict(tof=round(float(o[TOF]) * 50, 1), edge=round(float(info["toe_to_edge"]) * 100, 1),
+                       grid=[] if a.beam else np.round(o[g_sl], 2).tolist(), speed=round(float(a_s[0]), 2),
+                       d_grid=[] if a.beam else [np.round(fut[k, g_sl], 2).tolist() for k in (4, 9, H - 1)],
+                       d_tof=[round(float(fut[k, TOF]) * 50, 1) for k in (4, 9, H - 1)],
+                       d_speed=np.round(acts[:, 0], 2).tolist())
+            if cam_edge:
+                rec["cam_edge"] = np.round(o[-4:], 2).tolist()
+                rec["d_cam_edge"] = [np.round(fut[k, -4:], 2).tolist() for k in (4, 9, H - 1)]
+            steps.append(rec)
             o, r, term, trunc, info = env.step(a_s)
             done = term or trunc
         runs.append(dict(seed=sd, outcome=info["outcome"], hz=env.control_hz, steps=steps))

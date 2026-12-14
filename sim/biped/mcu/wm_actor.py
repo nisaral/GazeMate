@@ -66,10 +66,11 @@ class TanhGauss(nn.Module):
 
 # ----------------------------------------------------------------- data collection
 def _collect(args):
-    sid, grid, seeds, mode, actor_state, method, noise = args
+    sid, grid, seeds, mode, actor_state, method, noise = args[:7]
+    cam_edge = args[7] if len(args) > 7 else False
     torch.set_num_threads(1)
     import common as K2
-    env = K2.make_env(sid, grid)
+    env = K2.make_env(sid, grid, cam_edge=cam_edge)
     rng = np.random.default_rng(seeds[0])
     pol = None
     if actor_state is not None:

@@ -100,7 +100,7 @@ void imuInit() { Wire.beginTransmission(IMU); Wire.write(0x6B); Wire.write(0); W
                  Wire.beginTransmission(IMU); Wire.write(0x1A); Wire.write(3); Wire.endTransmission(); }   // 44 Hz DLPF
 void imuRead(float dt) {
   Wire.beginTransmission(IMU); Wire.write(0x3B); Wire.endTransmission(false);
-  Wire.requestFrom(IMU, (uint8_t)14);
+  if (Wire.requestFrom(IMU, (uint8_t)14) != 14) return;
   int16_t r[7]; for (int i = 0; i < 7; i++) r[i] = (Wire.read() << 8) | Wire.read();
   float ax = r[0] / 16384.f, ay = r[1] / 16384.f, az = r[2] / 16384.f;
   for (int i = 0; i < 3; i++) gyro[i] = r[4 + i] / 131.f * DEG_TO_RAD - gyroBias[i];
@@ -122,7 +122,13 @@ void tofRead() {
   }
 }
 #else
-void tofRead() { uint16_t mm = tofSensor.readRangeContinuousMillimeters(); tof = (mm == 0 || mm > 1200 || tofSensor.timeoutOccurred()) ? 2.f : mm / 1000.f; }
+void tofRead() {
+  // Non-blocking continuous read: avoids Pololu's readRangeContinuousMillimeters() stalling the 50 Hz gait loop.
+  if ((tofSensor.readReg(VL53L0X::RESULT_INTERRUPT_STATUS) & 0x07) == 0) return;
+  uint16_t mm = tofSensor.readReg16Bit(VL53L0X::RESULT_RANGE_STATUS + 10);
+  tofSensor.writeReg(VL53L0X::SYSTEM_INTERRUPT_CLEAR, 0x01);
+  tof = (mm == 0 || mm > 1200) ? 2.f : mm / 1000.f;
+}
 #endif
 
 // ---------------------------------------------------------------- state, commands
@@ -147,6 +153,7 @@ bool twinOn = false; float twinT = 0; int twinPhase = 0;
 SemaphoreHandle_t camLock;
 volatile bool camWanted = false;      // camera loop runs while a task brain, the recorder or the preview needs it
 Blob blobs[4];                         // latest copy, written by the camera task (pad, box, ball, tape)
+float camEdge[4] = {1.f, 1.f, 1.f, 1.f};
 float blobMem[2][5] = {{0, 0, 15, 0, 0}, {0, 0, 15, 0, 0}};   // per slot: u (gyro dead-reckoned while unseen), v, seconds since seen (cap 15 s), u when seen, heading when seen
 // Must match mem_u() in sim/biped/biped_env.py: where a blob last seen at u_seen should be after turning `turned` rad.
 const float CAM_TH = tanf(atanf(tanf(41.f * DEG_TO_RAD / 2) * 4.f / 3.f));     // tan(half horizontal view)
@@ -162,7 +169,7 @@ const float BLOB_MEM_S = 15.f;        // must match BLOB_MEM_S in sim/biped/bipe
 bool arenaTask() { return mode >= 5; }
 
 // Same order as BipedEnv._obs with obs_mode="mcu" (sim/biped/biped_env.py). Changing it breaks every brain.
-int buildObs(float* o, bool withGrid, bool withArena) {
+int buildObs(float* o, bool withGrid, bool withArena, bool withCamEdge = false) {
   int n = 0;
   o[n++] = roll; o[n++] = pitch;
   for (int i = 0; i < 3; i++) o[n++] = gyro[i] / 5.f;
@@ -181,6 +188,7 @@ int buildObs(float* o, bool withGrid, bool withArena) {
     o[n++] = m;
   }
 #endif
+  if (withCamEdge) for (int c = 0; c < 4; c++) o[n++] = camEdge[c];
   if (withArena) {
     int t = constrain(mode - 5, 0, 7);
     int shown = (t == 4 && goHome) ? 0 : t;                          // patrol_dock after "go home" reads as dock
@@ -203,14 +211,20 @@ int buildObs(float* o, bool withGrid, bool withArena) {
 }
 
 bool brainReady() {
-  if (brain.ok) return true;
+  if (brain.ok) {
+    if ((brain.flags & 2) && !arenaTask()) return false;             // task-only brain does not hijack manual Walk
+#ifndef GM_TOF_GRID
+    if (brain.flags & 1) return false;
+#endif
+    return true;
+  }
 #ifdef GM_POLICY
-  return true;
+  return !arenaTask();
 #endif
   return false;
 }
 String brainInfo() {
-  if (brain.ok) return String(brain.name) + " (" + brain.nin + " inputs" + ((brain.flags & 4) ? ", 8-task camera brain" : (brain.flags & 2) ? ", camera task brain" : "") + ")";
+  if (brain.ok) return String(brain.name) + " (" + brain.nin + " inputs" + ((brain.flags & 4) ? ", 8-task camera brain" : (brain.flags & 2) ? ", camera task brain" : (brain.flags & 8) ? ", camera-edge brain" : "") + ")";
 #ifdef GM_POLICY
   return "compiled policy.h";
 #endif
@@ -220,17 +234,19 @@ String brainInfo() {
 bool brainStep() {
   static float o[170];
   if (brain.ok) {
-    bool g = brain.flags & 1, ar = brain.flags & 2;
+    bool g = brain.flags & 1, ar = brain.flags & 2, ce = brain.flags & 8;
+    if (ar && !arenaTask()) return false;
 #ifndef GM_TOF_GRID
     if (g) return false;                              // needs the 8x8 sensor build
 #endif
-    int n = buildObs(o, g, ar);
+    int n = buildObs(o, g, ar, ce);
     if (n != brain.nin) return false;
     brain.step(o, a);
     return true;
   }
 #ifdef GM_POLICY
-  int n = buildObs(o, true, false);
+  if (arenaTask()) return false;
+  int n = buildObs(o, true, false, false);
   if (n != POLICY_NIN) return false;
   policy_step(o, a);
   return true;
@@ -252,18 +268,19 @@ void calibrate() {                     // standing still on the desk: gyro bias,
 #ifdef GM_TOF_GRID
   for (int i = 0; i < 64; i++) grid0[i] = gridM[i];
 #endif
+  if (cam.ok && camLock && xSemaphoreTake(camLock, pdMS_TO_TICKS(50))) { cam.learnSurface(); xSemaphoreGive(camLock); }
   heading = 0;
 }
 
 // ---------------------------------------------------------------- camera task (core 0)
 void camTask(void*) {
   for (;;) {
-    if (camWanted && cam.ok && xSemaphoreTake(camLock, pdMS_TO_TICKS(50))) {
+    if (camWanted && cam.ok && xSemaphoreTake(camLock, pdMS_TO_TICKS(40))) {
       cam.update();
-      for (int i = 0; i < 4; i++) blobs[i] = cam.blob[i];
+      for (int i = 0; i < 4; i++) { blobs[i] = cam.blob[i]; camEdge[i] = cam.edgeCol[i]; }
       xSemaphoreGive(camLock);
     }
-    vTaskDelay(pdMS_TO_TICKS(camWanted ? 60 : 200));
+    vTaskDelay(pdMS_TO_TICKS(camWanted ? 45 : 200));
   }
 }
 
@@ -352,8 +369,8 @@ void handleCamJpg() {
   previewUntil = millis() + 5000; camWanted = true;
   uint8_t* jpg = nullptr; size_t len = 0;
   bool ok = false;
-  if (xSemaphoreTake(camLock, pdMS_TO_TICKS(300))) { ok = cam.jpeg(&jpg, &len); xSemaphoreGive(camLock); }
-  if (!ok) { server.send(503, "text/plain", "camera not ready"); return; }
+  if (xSemaphoreTake(camLock, pdMS_TO_TICKS(40))) { ok = cam.jpeg(&jpg, &len); xSemaphoreGive(camLock); }
+  if (!ok) { server.send(503, "text/plain", "camera busy"); return; }
   server.sendHeader("Cache-Control", "no-store");
   server.send_P(200, "image/jpeg", (const char*)jpg, len);
   free(jpg);
@@ -455,7 +472,7 @@ void setup() {
   for (int i = 0; i < selftest.n; i++) Serial.printf("  [%s] %s: %s\n", selftest.c[i].ok ? " OK " : "FAIL", selftest.c[i].name, selftest.c[i].detail.c_str());
 }
 
-uint32_t lastTick = 0; int tick = 0;
+uint32_t lastTick = 0; int tick = 0; bool brainActive = false;
 void loop() {
   server.handleClient();
   net.loop();
@@ -463,24 +480,35 @@ void loop() {
   if (now - lastTick < 20000) return;                  // 50 Hz
   float dt = (now - lastTick) * 1e-6f; lastTick = now;
   imuRead(dt); tofRead();
-  camWanted = (running && arenaTask()) || (logger.on && brain.ok && (brain.flags & 2)) || millis() < previewUntil;
+  camWanted = (running && (arenaTask() || (brain.ok && (brain.flags & 10)))) || (logger.on && brain.ok && (brain.flags & 10)) || millis() < previewUntil;
   if (calibMode) { servosSet(calibQ); return; }        // calibration holds the test pose; gait and brain are paused
   float v = running ? vCmd : 0, w = running ? wCmd : 0;
   bool usedScript = false;
+  bool wantBrain = !twinOn && running && (vCmd > 0 || arenaTask()) && brainReady();
   if (twinOn) {                                         // twin test: scripted joints / walk, identical in the simulator
+    brainActive = false;
     twinT += dt;
     float tv; twinPhase = twin.at(twinT, q, NSERVO, tv);
     if (twinPhase == 0) { twinOn = false; logger.stop(); }
     else if (tv > 0) { v = tv; w = 0; }
     else { servosSet(q); usedScript = true; }
-  } else if (running && (vCmd > 0 || arenaTask()) && brainReady() && (tick % 5) == 0) {   // 10 Hz, like training
-    if (brainStep()) for (int i = 0; i < 4; i++) { a[i] = constrain(a[i], -1.f, 1.f); prevAct[i] = a[i]; }
+  } else if (wantBrain) {
+    if ((tick % 5) == 0) {                              // 10 Hz, like training
+      brainActive = brainStep();
+      if (brainActive) for (int i = 0; i < 4; i++) { a[i] = constrain(a[i], -1.f, 1.f); prevAct[i] = a[i]; }
+    }
+  } else {
+    brainActive = false;
   }
-  if (!twinOn && running && (vCmd > 0 || arenaTask()) && brainReady()) {   // residual mapping, same as BipedEnv._apply_action
+  if (brainActive && wantBrain) {                       // residual mapping, same as BipedEnv._apply_action
     v = vCmd * constrain(1.f + a[0], 0.f, 1.f);
     w = 0.6f * a[1];
     gait.p.ankle_amp = base.ankle_amp * (1 + 0.3f * a[2]);
     gait.p.period = base.period * (1 + 0.3f * a[3]);
+  } else {
+    gait.p.ankle_amp = base.ankle_amp;
+    gait.p.period = base.period;
+    if (!wantBrain) for (int i = 0; i < 4; i++) a[i] = prevAct[i] = 0;
   }
   if (!usedScript) { if (gait.step(dt, v, w, roll, pitch, tof, q)) servosSet(q); else servosLimp(); }
   if (logger.on) {

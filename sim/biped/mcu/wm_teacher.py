@@ -192,14 +192,14 @@ class PlannerPolicy:
         return self.p.plan(o[None])[0]
 
 
-def gather(planner, student, grid, eps, it, batch=48, sids=None):
+def gather(planner, student, grid, eps, it, batch=48, sids=None, cam_edge=False):
     """Lockstep rollouts. Behaviour = planner (it 0) or student (it > 0); label = planner's action at every state.
     Returns labelled (obs, act) and a wm_actor-style transition dict for refining the world model."""
     specs = [(sid, K.SEED_OFF + 70000 + 1000 * it + 100 * k + j) for k, sid in enumerate(sids or K.SID) for j in range(eps)]
     O, Y, tr, outcomes = [], [], [], {}
     for b0 in range(0, len(specs), batch):
         part = specs[b0:b0 + batch]
-        envs = [K.make_env(sid, grid) for sid, _ in part]
+        envs = [K.make_env(sid, grid, cam_edge=cam_edge) for sid, _ in part]
         obs = [e.reset(seed=int(sd))[0] for e, (_, sd) in zip(envs, part)]
         rows = [[] for _ in part]
         live = list(range(len(part)))

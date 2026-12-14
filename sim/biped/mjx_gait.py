@@ -41,7 +41,7 @@ def start_state(robot):
     return env, env.model, env.data.qpos.copy(), env.data.qvel.copy()
 
 
-def rollout_fn(m_cpu, qpos0, qvel0, nj, seconds, knees, torso_id, joint_qadr):
+def rollout_fn(m_cpu, qpos0, qvel0, nj, seconds, knees, torso_id, joint_qadr, knee_side=1.0):
     import jax
     import jax.numpy as jnp
     from mujoco import mjx
@@ -77,7 +77,8 @@ def rollout_fn(m_cpu, qpos0, qvel0, nj, seconds, knees, torso_id, joint_qadr):
                 crouch, lift, lean = g[4], g[5], g[6]
                 pitch_f = pitch_f + (pitch - pitch_f) * jnp.minimum(1.0, dt / 0.3)
                 base = crouch + jnp.clip(lean * pitch_f, -0.35, 0.35)
-                q += [base + lift * act * jnp.maximum(0.0, s_ank), base + lift * act * jnp.maximum(0.0, -s_ank)]
+                q += [base + lift * act * jnp.maximum(0.0, -knee_side * s_ank),
+                      base + lift * act * jnp.maximum(0.0, knee_side * s_ank)]
             tgt = jnp.stack(q)
             slew = slew + jnp.clip(tgt - slew, -speed * dt, speed * dt)   # servo slew limit (gait.py -> servo.py)
             d = d.replace(ctrl=slew)
@@ -109,18 +110,18 @@ def main():
     keys = KEYS + (KNEE_KEYS if knees else [])
     space = dict(SPACE, **(KNEE_SPACE if knees else {}))
     lo, hi = np.array([space[k][0] for k in keys]), np.array([space[k][1] for k in keys])
-    env, m, qpos0, qvel0 = start_state(a.robot)
-    # start yaw: rotate so the robot faces +x (spawn yaw is randomised in the CPU sim)
-    yaw = 2 * math.atan2(qpos0[6], qpos0[3])
-    run, secs = rollout_fn(m, qpos0, qvel0, env.nj, a.seconds, knees, env.torso_id, env.joint_qadr)
-    rng = np.random.default_rng(0)
-    R = np.stack([rng.uniform(0.9, 1.15, a.robots), rng.uniform(0.8, 1.2, a.robots), rng.uniform(0.8, 1.1, a.robots),
-                  rng.uniform(0.8, 1.2, a.robots), rng.uniform(8 / 10.5, 11 / 10.5, a.robots)], 1).astype(np.float32)
     from gait import GAIT_DEFAULTS
     import biped_env as BE
     cur = dict(GAIT_DEFAULTS, **BE.tuned_gait())
     if knees and (HERE / "gait_plus.json").exists():
         cur.update(json.loads((HERE / "gait_plus.json").read_text()))
+    env, m, qpos0, qvel0 = start_state(a.robot)
+    # start yaw: rotate so the robot faces +x (spawn yaw is randomised in the CPU sim)
+    yaw = 2 * math.atan2(qpos0[6], qpos0[3])
+    run, secs = rollout_fn(m, qpos0, qvel0, env.nj, a.seconds, knees, env.torso_id, env.joint_qadr, float(cur.get("knee_side", 1.0)))
+    rng = np.random.default_rng(0)
+    R = np.stack([rng.uniform(0.9, 1.15, a.robots), rng.uniform(0.8, 1.2, a.robots), rng.uniform(0.8, 1.1, a.robots),
+                  rng.uniform(0.8, 1.2, a.robots), rng.uniform(8 / 10.5, 11 / 10.5, a.robots)], 1).astype(np.float32)
     mu = np.clip(np.array([cur[k] for k in keys], float), lo, hi)       # start the search at the current gait
     sd = (hi - lo) / 4
 

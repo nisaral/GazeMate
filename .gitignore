@@ -10,3 +10,5 @@ checkpoints/
 /data/
 *.zip
 sim2real/robot_params.json
+sim/biped/robot_calib_selftest.json
+firmware/policies/

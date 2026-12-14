@@ -31,7 +31,7 @@ kbd{background:#123;border:1px solid #345;border-radius:4px;padding:0 4px;font-s
   <h2>ROBOT</h2><select id="robot" aria-label="Robot"><option value="biped">MK 3.1 · 4 servos</option><option value="biped_plus">Biped+ · 6 servos</option></select>
   <h2>DISTANCE SENSOR</h2><select id="sensor" aria-label="Distance sensor"><option value="0">VL53L0X (single beam)</option><option value="1">VL53L5CX (8×8 grid)</option></select>
   <h2>BRAIN</h2><select id="brain" aria-label="Brain"></select><p id="binfo" class="small"></p>
-  <h2>MODE</h2><select id="mode" aria-label="Mode"><option value="1">Edge-safe (stop at drops)</option><option value="0">Walk only</option><option value="3">Patrol</option></select>
+  <h2>MODE</h2><select id="mode" aria-label="Mode"><option value="1">Edge-safe (stop at drops)</option><option value="2">Step (drop or warn)</option><option value="0">Walk only</option><option value="3">Patrol</option></select>
   <p class="small">Keys: <kbd>W</kbd> walk · <kbd>A</kbd>/<kbd>D</kbd> turn · <kbd>S</kbd> stop · <kbd>P</kbd> shove · <kbd>R</kbd> reset</p>
 </section>
 <section id="hud" class="panel" aria-live="polite"><h2 style="margin-top:0">ROBOT</h2><div id="stats"></div></section>
@@ -186,7 +186,7 @@ function reset() {
 }
 function fillBrains() {
   const rob = $('robot').value, grid = $('sensor').value === '1';
-  const ok = CAT.filter(b => b.robot === rob && !b.needs_camera && (!b.needs_grid || grid) && (b.needs_grid === grid));
+  const ok = CAT.filter(b => b.robot === rob && !b.needs_camera && !b.cam_edge && (b.needs_grid === grid));
   $('brain').innerHTML = '<option value="">Tuned gait + reflexes (no brain)</option>' + ok.map(b => `<option value="${b.file}">${b.name} · score ${b.score_int8 ?? '–'} · ${b.kb} KB</option>`).join('');
   brain = null; $('binfo').textContent = ok.length ? `${ok.length} brains trained for this robot and sensor.` : 'No brains trained for this combination yet.';
 }
@@ -219,6 +219,7 @@ function gaitTick() {
   const g = G.p;
   if (brain && cmd.run && cmd.v > 0) { v = cmd.v * Math.max(0, Math.min(1, 1 + act4[0])); w = 0.6 * act4[1];
     G.p = { ...g, ankle_amp: meta.gait.ankle_amp * (1 + 0.3 * act4[2]), period: meta.gait.period * (1 + 0.3 * act4[3]) }; }
+  else { G.p = { ...g, ankle_amp: meta.gait.ankle_amp, period: meta.gait.period }; if (!cmd.run) { act4 = [0, 0, 0, 0]; prev = [0, 0, 0, 0]; } }
   const q = G.step(dt, v, w, s.roll, s.pitch, s.tof);
   const ctrl = data.ctrl;
   if (q === null) for (let i = 0; i < meta.nj; i++) ctrl[i] = data.qpos[meta.joint_qadr[i]];

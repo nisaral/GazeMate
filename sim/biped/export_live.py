@@ -38,6 +38,10 @@ META = {
     "wmteacher3": ("World-model planner teacher v3 -> student", 2026, "Crisp stop decisions + stop-hold input; distilled"),
     "wam2": ("World-action model v2 teacher -> student", 2026, "FiLM-conditioned, no spin bias; distilled"),
     "wam3": ("World-action model v3 teacher -> student", 2026, "Temporal ensembling, wider student, quantization-aware training"),
+    "wam4": ("World-action model v4 (v2 terrain)", 2026, "WAM v3 trained on benchmark v2 slopes, shoves and planks"),
+    "wam5": ("World-action model v5 (v2 terrain)", 2026, "WAM v3 repeat on benchmark v2 scenarios"),
+    "wam_res": ("ResWAM teacher -> student", 2026, "Delta-observation residual WAM (obs_{t+k} - obs_t); distilled"),
+    "wam_cam": ("ResWAM + camera edge -> student", 2026, "Single-beam ToF + OV2640 4-column visual desk-edge strip"),
     "ppo_res": ("PPO, residual", 2017, "Model-free baseline; corrections on top of the tuned gait"),
     "ars": ("ARS, linear", 2018, "One matrix: the cheapest possible policy"),
     "td3": ("FastTD3-style", 2025, "Parallel off-policy RL"),
@@ -77,7 +81,9 @@ def brains():
         rep = json.loads(rep_path.read_text())
         meth, sensor = rep.get("method"), rep.get("sensor")
         npz, pt = ck / f"{rep_path.stem}.npz", ck / f"{rep_path.stem}.pt"
-        if meth not in META or rep.get("stale"):
+        if meth not in META or rep.get("stale") or rep.get("robot", "biped") != "biped" or rep.get("cam_edge"):
+            continue
+        if any(x in ("dock", "pushbox", "follow", "dodge", "dock8", "pushbox8", "follow8", "dodge8", "patrol_dock", "seek_box", "seek_ball", "line", "dock_dim", "seek_dim") for x in rep.get("sids", [])):
             continue
         if not npz.exists() and pt.exists() and meth in ("tdmpc", "jepa", "jepa_sigma"):
             import torch

@@ -31,9 +31,10 @@ FW = ROOT / "firmware" / "policies"
 
 
 def _rollouts(args):
-    sid, grid, seeds, actor_npz, beta = args
+    sid, grid, seeds, actor_npz, beta = args[:5]
+    cam_edge = args[5] if len(args) > 5 else False
     import common as K2
-    env = K2.make_env(sid, grid)
+    env = K2.make_env(sid, grid, cam_edge=cam_edge)
     rng = np.random.default_rng(seeds[0])
     teacher = K2.OracleResidual(env.task, seed=seeds[0])
     if actor_npz is None:
@@ -58,8 +59,8 @@ def _rollouts(args):
     return np.asarray(obs_all, np.float32), np.asarray(act_all, np.float32), sid, res
 
 
-def gather(grid, eps, it, actor_npz, procs, sids=None, beta=0.0):
-    jobs = [(sid, grid, [K.SEED_OFF + 10000 + 1000 * it + 100 * k + j for j in range(eps)], actor_npz, beta) for k, sid in enumerate(sids or K.SID)]
+def gather(grid, eps, it, actor_npz, procs, sids=None, beta=0.0, cam_edge=False):
+    jobs = [(sid, grid, [K.SEED_OFF + 10000 + 1000 * it + 100 * k + j for j in range(eps)], actor_npz, beta, cam_edge) for k, sid in enumerate(sids or K.SID)]
     with mp.Pool(min(procs, len(jobs))) as pool:
         outs = pool.map(_rollouts, jobs)
     O = np.concatenate([o for o, _, _, _ in outs])
@@ -102,6 +103,7 @@ def main():
     ap.add_argument("--hidden", type=int, default=64)
     ap.add_argument("--epochs", type=int, default=60)
     ap.add_argument("--beta0", type=float, default=0.0, help="teacher-mixing probability on the first DAgger round, decays linearly to 0")
+    ap.add_argument("--cam-edge", action="store_true", help="include 4-col camera visual edge strip (flags & 8)")
     a = ap.parse_args()
     K.seed_all()
     import os
@@ -111,7 +113,7 @@ def main():
     tag = "grid" if a.grid else "beam"
     CK.mkdir(parents=True, exist_ok=True); FW.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    O, A = gather(a.grid, a.eps, 0, None, a.procs, sids)                 # teacher drives
+    O, A = gather(a.grid, a.eps, 0, None, a.procs, sids, cam_edge=a.cam_edge)                 # teacher drives
     npz = CK / f"{a.name}_{tag}.npz"
     for it in range(1, a.iters + 1):
         actor, loss = train(O, A, a.hidden, a.epochs)
@@ -119,18 +121,18 @@ def main():
         print(f"iter {it}: trained on {len(O)} states, loss {loss:.4f}, {time.time() - t0:.0f} s", flush=True)
         if it < a.iters:
             beta = a.beta0 * (1 - (it - 1) / max(1, a.iters - 1))
-            O2, A2 = gather(a.grid, a.eps, it, str(npz), a.procs, sids, beta)   # student drives, teacher labels
+            O2, A2 = gather(a.grid, a.eps, it, str(npz), a.procs, sids, beta, cam_edge=a.cam_edge)   # student drives, teacher labels
             O, A = np.concatenate([O, O2]), np.concatenate([A, A2])
     q = X.quantize(actor, O[np.random.default_rng(0).choice(len(O), min(4000, len(O)), replace=False)])
     h = X.write_header(q, FW / f"policy_{a.name}_{tag}.h", "policy", note=f"DAgger student, {tag} sensor, obs_mode=mcu, residual actions")
-    X.write_brain(q, FW / f"brain_{a.name}_{tag}.gmb", name=f"{a.name}_{tag}", grid=a.grid,
+    X.write_brain(q, FW / f"brain_{a.name}_{tag}.gmb", name=f"{a.name}_{tag}", grid=a.grid, cam_edge=a.cam_edge,
                   arena=any(x in ("dock", "pushbox", "follow", "dodge", "dock8", "pushbox8", "follow8", "dodge8", "patrol_dock", "seek_box", "seek_ball", "line", "dock_dim", "seek_dim") for x in (sids or [])),
                   arena8=any(K.SCN[x].get("task") in ("patrol_dock", "seek_box", "seek_ball", "line") or (K.SCN[x].get("world_params") or {}).get("arena8")
                              for x in (sids or [])))   # upload over Wi-Fi
     parity = X.c_parity(q, h, O[:300])
-    fp = K.evaluate(lambda o: X.fp32_forward(actor, o), a.grid, a.eval_n, sids=sids)
-    i8 = K.evaluate(X.Int8Actor(q), a.grid, a.eval_n, sids=sids)
-    rep = dict(method=a.name, sensor=tag, sids=sids or K.SID, robot=a.robot, cost=X.cost(actor), c_parity=parity, fp32={k: v["headline"] for k, v in fp.items()},
+    fp = K.evaluate(lambda o: X.fp32_forward(actor, o), a.grid, a.eval_n, sids=sids, cam_edge=a.cam_edge)
+    i8 = K.evaluate(X.Int8Actor(q), a.grid, a.eval_n, sids=sids, cam_edge=a.cam_edge)
+    rep = dict(method=a.name, sensor=tag, cam_edge=a.cam_edge, sids=sids or K.SID, robot=a.robot, cost=X.cost(actor), c_parity=parity, fp32={k: v["headline"] for k, v in fp.items()},
                int8={k: v["headline"] for k, v in i8.items()}, score_fp32=K.score(fp), score_int8=K.score(i8), minutes=round((time.time() - t0) / 60, 1))
     (CK / f"{a.name}_{tag}.json").write_text(json.dumps(rep, indent=1))
     print(json.dumps(rep, indent=1))

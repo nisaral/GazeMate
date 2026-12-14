@@ -108,13 +108,14 @@ class BipedEnv(gym.Env):
     def __init__(self, task="walk", world=None, action_mode="command", control_hz=10, gait_hz=50, randomize=True,
                  edge_reflex=True, latency_steps=(0, 2), render_mode=None, render_size=(120, 160), camera_fx=True,
                  detector=False, episode_s=None, model_params=None, gait_params=None, world_params=None,
-                 obs_mode="full", tof_grid=False, v_cmd=1.0, perturb=None, robot="biped", calib=None):
+                 obs_mode="full", tof_grid=False, cam_edge=False, v_cmd=1.0, perturb=None, robot="biped", calib=None):
         """obs_mode "mcu": only signals the ESP32 itself has (no foot-contact flag), and no Wi-Fi delay, because the
         policy runs on the chip. action_mode "residual": [speed, turn, tilt, period] corrections on top of the tuned
-        gait; zero output = the plain gait walking at v_cmd. tof_grid: add a VL53L5CX 8x8 zone grid (16 pooled zones)."""
+        gait; zero output = the plain gait walking at v_cmd. tof_grid: add a VL53L5CX 8x8 zone grid (16 pooled zones).
+        cam_edge: add 4-column visual desk-edge distances from the OV2640 camera (zero extra hardware)."""
         assert task in ("walk", "edge", "step", "patrol", "goto") + ARENA and action_mode in ("command", "gait", "joint", "residual")
         assert obs_mode in ("full", "mcu")
-        self.obs_mode, self.tof_grid, self.v_cmd = obs_mode, tof_grid, v_cmd
+        self.obs_mode, self.tof_grid, self.cam_edge, self.v_cmd = obs_mode, tof_grid, cam_edge, v_cmd
         # perturb (benchmark v2): weak=servo strength factor (e.g. 0.7), push=(min N, max N) side shoves every 2-4 s,
         # tof_fault=probability a distance reading / grid zone drops out, desk_rand=True for a new desk size every episode
         self.perturb = dict(perturb or {})
@@ -159,7 +160,7 @@ class BipedEnv(gym.Env):
         self.recorder = None          # callable(env) called at every gait tick (50 Hz); used by benchmark.py
         na = {"command": 2, "gait": 5, "joint": 6, "residual": 4}[action_mode]
         self.action_space = gym.spaces.Box(-1, 1, (na,), np.float32)
-        nobs = (17 if obs_mode == "full" else 16 + 5) + na + (4 if detector else 0) + (16 if tof_grid else 0) + ((22 if self.arena8 else 18) if task in ARENA else 0) + (self.nj - 4)
+        nobs = (17 if obs_mode == "full" else 16 + 5) + na + (4 if detector else 0) + (16 if tof_grid else 0) + (4 if cam_edge else 0) + ((22 if self.arena8 else 18) if task in ARENA else 0) + (self.nj - 4)
         self.observation_space = gym.spaces.Box(-5, 5, (nobs,), np.float32)
         self._build(np.random.default_rng(0))
 
@@ -354,7 +355,8 @@ class BipedEnv(gym.Env):
         dist = float(np.linalg.norm(p - c))
         gid = np.zeros(1, dtype=np.int32)
         hit = mujoco.mj_ray(self.model, d, c, (p - c) / dist, None, 1, self.torso_id, gid)
-        if 0 <= hit < dist - BLOB_R[name] - 0.01:                                 # something in between
+        tgt_g = "box" if name == "box0" else name
+        if 0 <= hit < dist - BLOB_R[name] - 0.01 and self.model.geom(int(gid[0])).name != tgt_g:   # something else in between
             return [0.0, 0.0, 0.0, 0.0]
         n = rng.normal(0, 0.02 + 0.04 * self.perturb.get("dim", 0.0), 2)
         return [float(np.clip(u + n[0], -1, 1)), float(np.clip(vv + n[1], -1, 1)), 1.0, float(min(size, 1.0))]
@@ -378,6 +380,31 @@ class BipedEnv(gym.Env):
             o += b + [mem[0], mem[1], mem[2] / BLOB_MEM_S]
         return o
 
+    def _cam_edge(self, s):
+        """4-column visual desk-edge distance strip (0..0.60 m normalized to 0..1) from the OV2640 camera view.
+        Matches BlobCam::edgeCol in camblob.h without calling the OpenGL renderer."""
+        d, rng = self.data, self.np_random
+        x, y, yaw = float(d.qpos[0]), float(d.qpos[1]), s["yaw"]
+        sup = self._support()
+        dim = self.perturb.get("dim", 0.0)
+        out = []
+        for az in (-0.34, -0.11, 0.11, 0.34):
+            ang = yaw + az
+            ca, sa = math.cos(ang), math.sin(ang)
+            dist = 0.60
+            for k in range(3, 31):
+                r = k * 0.02
+                g = self.ground_z(x + (TOE_X + r) * ca, y + (TOE_X + r) * sa, sup + 0.15)
+                if g < -0.5 or sup - g > 0.010 or sup - g < -0.025:
+                    dist = r
+                    break
+            if rng.random() < 0.04 + 0.15 * dim:
+                dist = 0.60
+            else:
+                dist = max(0.0, min(0.60, dist + float(rng.normal(0, 0.02 + 0.03 * dim))))
+            out.append(dist / 0.60)
+        return out
+
     def _obs(self, s):
         g = self.gait
         o = [s["roll"], s["pitch"], *(np.asarray(s["gyro"]) / 5.0), min(s["tof"], 0.5) / 0.5, float(g.edge),
@@ -394,6 +421,8 @@ class BipedEnv(gym.Env):
         if self.tof_grid:                                  # 4x4 min-pooled zones, relative to the calibrated desk
             rel = np.clip((s["grid"] - self.grid0) / 0.1, -1.0, 3.0)
             o += rel.reshape(4, 2, 4, 2).min(axis=(1, 3)).ravel().tolist()
+        if self.cam_edge:
+            o += self._cam_edge(s)
         if self.task in ARENA:
             o += self._arena_obs()
         return np.asarray(o, dtype=np.float32)

@@ -38,6 +38,9 @@ struct BlobCam {
                          {220, 25, 0.40f, 0.20f}};  // blue tape
   bool hflip = false, vflip = false;
   Blob blob[NT];
+  ColourRange surf = {0, 0, 0, 0};               // desk surface HSV learned at calibrate() for camera edge foresight
+  bool surfOk = false;
+  float edgeCol[4] = {1.f, 1.f, 1.f, 1.f};       // normalized visual edge distances [0..1] across 4 FOV columns (0.6 m cap)
   uint32_t frames = 0;
   const char* NAMES[NT] = {"pad", "box", "ball", "tape"};
 
@@ -93,23 +96,62 @@ struct BlobCam {
   }
   static float hueDist(float a, float b) { float d = fabsf(a - b); return d > 180 ? 360 - d : d; }
 
-  // grab one frame and update blob[0..3]; ~8 ms at QQVGA with stride 2
+  // grab one frame and update blob[0..3] + visual edgeCol[0..3]; ~8 ms at QQVGA with stride 2
   void update() {
     if (!ok) return;
     camera_fb_t* fb = esp_camera_fb_get();
     if (!fb) return;
     const int W = fb->width, H = fb->height;
     const uint16_t* p = (const uint16_t*)fb->buf;
-    uint32_t n[NT] = {0}; float sx[NT] = {0}, sy[NT] = {0};
+    // Spatial 10x8 cell clustering rejects distant background colour clutter instead of averaging the whole frame.
+    const int GX = 10, GY = 8, CW = 16, CH = 15;
+    static uint16_t cellN[NT][GY][GX];
+    static float cellX[NT][GY][GX], cellY[NT][GY][GX];
+    memset(cellN, 0, sizeof cellN); memset(cellX, 0, sizeof cellX); memset(cellY, 0, sizeof cellY);
     static uint16_t rowN[256]; static float rowX[256];          // tape pixels per (stride-2) row
     memset(rowN, 0, sizeof rowN); memset(rowX, 0, sizeof rowX);
-    for (int y = 0; y < H; y += 2) for (int x = 0; x < W; x += 2) {
-      float h, s, v; hsv(p[y * W + x], h, s, v);
-      for (int t = 0; t < NT; t++)
-        if (s >= rng[t].smin && v >= rng[t].vmin && hueDist(h, rng[t].hue) <= rng[t].tol) {
-          n[t]++; sx[t] += x; sy[t] += y;
-          if (t == 3 && (y >> 1) < 256) { rowN[y >> 1]++; rowX[y >> 1] += x; }
+    static uint8_t surfCnt[64][4], surfTot[64][4];              // surface hits per (stride-2 row, 4 horizontal strips)
+    memset(surfCnt, 0, sizeof surfCnt); memset(surfTot, 0, sizeof surfTot);
+    for (int y = 0; y < H; y += 2) {
+      int ry = y >> 1;
+      int gy = (y / CH); if (gy >= GY) gy = GY - 1;
+      for (int x = 0; x < W; x += 2) {
+        float h, s, v; hsv(p[y * W + x], h, s, v);
+        if (surfOk && ry < 64) {
+          int col = (x * 4) / W; if (col > 3) col = 3;
+          surfTot[ry][col]++;
+          float vTol = fmaxf(0.18f, surf.vmin * 0.45f);
+          bool vOk = fabsf(v - surf.vmin) <= vTol;
+          bool cOk = (s <= surf.smin) || (hueDist(h, surf.hue) <= surf.tol);
+          if (vOk && cOk) surfCnt[ry][col]++;
         }
+        int gx = (x / CW); if (gx >= GX) gx = GX - 1;
+        for (int t = 0; t < NT; t++)
+          if (s >= rng[t].smin && v >= rng[t].vmin && hueDist(h, rng[t].hue) <= rng[t].tol) {
+            cellN[t][gy][gx]++; cellX[t][gy][gx] += x; cellY[t][gy][gx] += y;
+            if (t == 3 && ry < 256) { rowN[ry]++; rowX[ry] += x; }
+          }
+      }
+    }
+    if (surfOk) {
+      const float fy = (H / 2.f) / tanf(41.f * DEG_TO_RAD / 2.f);
+      const float tilt = 25.f * DEG_TO_RAD, camH = 0.126f;
+      int nr = H >> 1; if (nr > 64) nr = 64;
+      for (int c = 0; c < 4; c++) {
+        int miss = 0, yBreak = -1;
+        for (int ry = nr - 1; ry >= 0; ry--) {
+          bool hit = surfTot[ry][c] > 0 && surfCnt[ry][c] * 2 >= surfTot[ry][c];
+          if (hit) miss = 0;
+          else if (++miss >= 2) { yBreak = (ry + 1) * 2; break; }
+        }
+        if (yBreak >= H - 4) edgeCol[c] = 0.f;
+        else if (yBreak < 0) edgeCol[c] = 1.f;
+        else {
+          float ang = tilt + atanf((yBreak - H / 2.f) / fy);
+          float dist = (ang <= 0.02f) ? 0.60f : (camH / tanf(ang) + 0.017f);
+          edgeCol[c] = fminf(fmaxf(dist, 0.f), 0.60f) / 0.60f;
+        }
+      }
     }
     for (int t = 0; t < NT; t++) {
       if (t == 3) {                                  // tape: the nearest visible bit (lowest rows), like _line_seen() in the sim
@@ -125,10 +167,20 @@ struct BlobCam {
         } else blob[t] = Blob();
         continue;
       }
-      float area = n[t] * 4.f;                       // stride 2 in x and y
+      int bestX = -1, bestY = -1; uint16_t bestN = 0;
+      for (int gy = 0; gy < GY; gy++) for (int gx = 0; gx < GX; gx++)
+        if (cellN[t][gy][gx] > bestN) { bestN = cellN[t][gy][gx]; bestX = gx; bestY = gy; }
+      uint32_t cn = 0; float cxSum = 0, cySum = 0;
+      if (bestN > 0) {
+        for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+          int ny = bestY + dy, nx = bestX + dx;
+          if (ny >= 0 && ny < GY && nx >= 0 && nx < GX) { cn += cellN[t][ny][nx]; cxSum += cellX[t][ny][nx]; cySum += cellY[t][ny][nx]; }
+        }
+      }
+      float area = cn * 4.f;                         // stride 2 in x and y
       float size = sqrtf(area / PI) / (H / 2.f);
-      if (n[t] >= 6 && size >= 0.03f) {
-        float cx = sx[t] / n[t], cy = sy[t] / n[t];
+      if (cn >= 6 && size >= 0.03f) {
+        float cx = cxSum / cn, cy = cySum / cn;
         blob[t].u = (cx - W / 2.f) / (W / 2.f);
         blob[t].v = (H / 2.f - cy) / (H / 2.f);
         blob[t].vis = 1; blob[t].size = fminf(size, 1.f);
@@ -136,6 +188,26 @@ struct BlobCam {
     }
     esp_camera_fb_return(fb);
     frames++;
+  }
+  // learn the standing desk surface from the bottom-centre patch of the camera frame
+  bool learnSurface() {
+    if (!ok) return false;
+    camera_fb_t* fb = esp_camera_fb_get();
+    if (!fb) return false;
+    const int W = fb->width, H = fb->height; const uint16_t* p = (const uint16_t*)fb->buf;
+    float cx = 0, cy = 0, ss = 0, vv = 0; int k = 0;
+    for (int y = (int)(H * 0.78f); y < H - 2; y += 2) for (int x = (int)(W * 0.30f); x < (int)(W * 0.70f); x += 2) {
+      float h, s, v; hsv(p[y * W + x], h, s, v);
+      cx += cosf(h * DEG_TO_RAD); cy += sinf(h * DEG_TO_RAD); ss += s; vv += v; k++;
+    }
+    esp_camera_fb_return(fb);
+    if (k < 4) return false;
+    float hue = atan2f(cy, cx) * RAD_TO_DEG; if (hue < 0) hue += 360;
+    surf.hue = hue; surf.tol = 35.f;
+    surf.smin = fmaxf(0.25f, (ss / k) * 1.8f);       // low-saturation tolerance (grey/wood/white desks)
+    surf.vmin = fmaxf(0.15f, vv / k);
+    surfOk = true;
+    return true;
   }
   // sample the centre 12x12 pixels and store that colour for target t
   bool learn(int t) {

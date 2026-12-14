@@ -35,7 +35,7 @@ struct Logger {
 // The twin-test script: joint targets and walk commands as a function of time. The simulator runs the identical
 // script (sim/biped/twin_fit.py TWIN_SCRIPT); keep the two in step.
 struct TwinScript {
-  static const int NPH = 7;
+  static const int NPH = 9;
   // phase: start s, end s, joint index stepped (-1 none), step size rad, walk v
   struct Ph { float t0, t1; int joint; float amp; float v; };
   Ph ph[NPH] = {{0, 2, -1, 0, 0},          // 1 stand still: IMU noise, bias, posture
@@ -44,13 +44,16 @@ struct TwinScript {
                 {8, 11, 0, 0.30f, 0},      // 4 left hip twist
                 {11, 14, 1, 0.30f, 0},     // 5 right hip twist
                 {14, 20, -1, 0, 1.0f},     // 6 walk forward 6 s
-                {20, 22, -1, 0, 0}};       // 7 stop and settle
-  float T() const { return ph[NPH - 1].t1; }
-  // fills q (zeros + one stepped joint) and v; returns phase number 1..7, 0 when finished
+                {20, 22, -1, 0, 0},        // 7 stop and settle
+                {22, 25, 4, 0.25f, 0},     // 8 Biped+ left knee step (skipped on 4-servo v3.1)
+                {25, 28, 5, 0.25f, 0}};    // 9 Biped+ right knee step
+  float T(int nq = 4) const { return ph[(nq > 4 ? NPH : 7) - 1].t1; }
+  // fills q (zeros + one stepped joint) and v; returns phase number 1..NPH, 0 when finished
   int at(float t, float* q, int nq, float& v) const {
     for (int i = 0; i < nq; i++) q[i] = 0;
     v = 0;
-    for (int k = 0; k < NPH; k++) if (t >= ph[k].t0 && t < ph[k].t1) {
+    int lim = nq > 4 ? NPH : 7;
+    for (int k = 0; k < lim; k++) if (t >= ph[k].t0 && t < ph[k].t1) {
       const Ph& p = ph[k];
       if (p.joint >= 0 && p.joint < nq && t - p.t0 < 1.5f) q[p.joint] = p.amp;   // step for 1.5 s, then back to 0
       v = p.v;

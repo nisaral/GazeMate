@@ -21,7 +21,7 @@ button.b:focus-visible{outline:3px solid #ffb347}button.go{background:#1f6b45;bo
 
 <section id=drive class=on>
 <div class=card><button class="b go" onclick="c('walk')">Walk</button><button class="b stop" onclick="c('stop')">Stop</button><button class=b onclick="c('left')">Left</button><button class=b onclick="c('right')">Right</button><button class=b id=mic>🎤 Voice</button><p id=heard class=small></p></div>
-<div class=card><h2>WALKING MODE</h2><button class=b onclick="m(1)">Edge-safe</button><button class=b onclick="m(3)">Patrol</button><button class=b onclick="m(0)">Walk only</button><button class=b onclick="c('calibrate')">Re-zero sensors</button></div>
+<div class=card><h2>WALKING MODE</h2><button class=b onclick="m(1)">Edge-safe</button><button class=b onclick="m(2)">Step</button><button class=b onclick="m(3)">Patrol</button><button class=b onclick="m(0)">Walk only</button><button class=b onclick="c('calibrate')">Re-zero sensors</button></div>
 <div class=card><h2>TASKS (need a task brain + camera)</h2><button class=b onclick="t(5)">Dock on green pad</button><button class=b onclick="t(6)">Push red box</button><button class=b onclick="t(7)">Follow orange ball</button><button class=b onclick="t(8)">Dodge ball</button><br>
 <span class=small>8-task brains only:</span><br><button class=b onclick="t(9)">Patrol</button><button class="b go" onclick="c('home')">Go home</button><button class=b onclick="t(10)">Find red box</button><button class=b onclick="t(11)">Find orange ball</button><button class=b onclick="t(12)">Follow blue tape</button><p id=tmsg class=small></p></div>
 <div class=card><h2>LIVE</h2><div id=live class=mono></div></div></section>
@@ -59,7 +59,7 @@ function info(){fetch('/info').then(r=>r.json()).then(j=>{INFO=j;hdr.textContent
 function selftest(){fetch('/selftest').then(()=>info())}
 function live(){fetch('/state').then(r=>r.json()).then(s=>{ST=s;$('live').innerHTML=`${s.running?'<b class=ok>RUNNING</b>':'stopped'} · ${s.mode}<br>tilt ${s.roll}° / ${s.pitch}° · heading ${s.heading}°<br>distance ${s.tof_cm} cm (desk ${s.desk_cm})<br>edge reflex ${s.edge?'<b class=bad>FIRED</b>':'clear'} · ${s.limp?'<b class=bad>LIMP (fall)</b>':'balance ok'}<br>brain: ${s.brain||'none (tuned gait)'}`;
  cur.textContent=s.brain||'None: the robot runs the tuned gait with its reflexes.';rmsg.textContent=s.rec?`Recording… ${s.rows}/${s.cap} rows`:`${s.rows} rows recorded`;
- tmsg2.textContent=s.twin?`Twin test running: phase ${s.twin} of 7`:(s.rows&&!s.rec?'Finished: download the file.':'');drawBlobs(s.blobs)}).catch(()=>{})}
+ tmsg2.textContent=s.twin?`Twin test running: phase ${s.twin}`:(s.rows&&!s.rec?'Finished: download the file.':'');drawBlobs(s.blobs)}).catch(()=>{})}
 setInterval(live,500);info();live();
 // calibration wizard
 const HINT={hip:'the toe turns to the LEFT (anticlockwise seen from above)',ankle:'the LEFT edge of the foot lifts',knee:'the foot moves FORWARD (knee bends forward)'};
@@ -93,5 +93,6 @@ function upfw(){const f=fw.files[0];if(!f)return;fwmsg.textContent='Uploading…
 const R=window.SpeechRecognition||window.webkitSpeechRecognition;
 mic.onclick=()=>{if(!R){heard.textContent='Voice needs Chrome';return}const r=new R();r.lang='en-IN';r.onresult=e=>{const x=e.results[0][0].transcript.toLowerCase();heard.textContent='Heard: '+x;
  if(x.includes('home'))c('home');else if(x.includes('dock'))t(5);else if(x.includes('push'))t(6);else if(x.includes('follow'))t(7);else if(x.includes('dodge'))t(8);
+ else if(x.includes('patrol'))t(9);else if(x.includes('box'))t(10);else if(x.includes('ball'))t(11);else if(x.includes('tape')||x.includes('line'))t(12);else if(x.includes('step'))m(2);
  else ['walk','stop','left','right','calibrate'].forEach(k=>{if(x.includes(k)||(k=='walk'&&x.includes('go')))c(k)})};r.start()}
 </script></html>)HTML";

@@ -126,7 +126,7 @@ def ppo_path(scn):
     return p if p.exists() else None
 
 
-def run_episode(env, ctrl, seed, record=False):
+def run_episode(env, ctrl, seed, record=False, options=None):
     frames, track = [], []
     if record:
         ids = [env.model.body(b).id for b in BODIES]
@@ -142,7 +142,7 @@ def run_episode(env, ctrl, seed, record=False):
                 row += list(d.xpos[i]) + list(d.xquat[i])
             frames.append(row)
         env.recorder = rec
-    obs, info = env.reset(seed=seed)
+    obs, info = env.reset(seed=seed, options=options)
     ctrl.reset(info)
     if record:
         env.recorder = None
@@ -192,7 +192,8 @@ def summarize(scn, rows):
     elif task == "walk":
         sp = float(np.mean([r["fwd"] / max(r["t"], 1e-6) for r in rows])) * 100
         drift = sum(r["side"] for r in rows) / max(1e-6, sum(max(r["fwd"], 0) for r in rows)) * 30
-        out.update(success=n - out["tips"] - out["falls"], speed_cms=round(sp, 2), drift_cm_per_30=round(drift, 1),
+        ok = sum(bool((not (r["tipped"] or r["fell"])) and r["fwd"] >= 0.03) for r in rows)
+        out.update(success=ok, speed_cms=round(sp, 2), drift_cm_per_30=round(drift, 1),
                    heading_deg=round(float(np.median([r["dyaw"] for r in rows])), 0),
                    headline=f"{sp:.1f} cm/s, {drift:.1f} cm drift per 30 cm, {out['tips']}/{n} tip-overs")
     elif task == "patrol":
@@ -259,9 +260,10 @@ def main():
             na = env.action_space.shape[0]
             ctrl = C.make(cname, scn["task"], na, seed=1, ckpt_dir=ppo_path(scn))
             rows, replays = [], []
-            for sd in seeds:
+            n_lanes = len(env.wspec.get("lanes", [])) if scn["task"] == "step" else 0
+            for idx, sd in enumerate(seeds):
                 rec = sd in rep_seeds
-                r, frames, track = run_episode(env, ctrl, sd, record=rec)
+                r, frames, track = run_episode(env, ctrl, sd, record=rec, options={"lane": idx % n_lanes} if n_lanes else None)
                 rows.append(r)
                 if rec:
                     stem = f"roll_{scn['id']}_{cname}_{sd}"

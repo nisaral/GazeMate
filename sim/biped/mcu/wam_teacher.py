@@ -105,7 +105,7 @@ class Episodes:
             sid = int(d["sid"][s]) if "sid" in d else sid_of(int(ep[s]))
             self.eps.append(dict(obs=d["obs"][s:e], act=d["act"][s:e], rew=d["rew"][s:e], sid=sid))
 
-    def tensors(self, H, gamma=0.97, spin_cost=0.0):
+    def tensors(self, H, gamma=0.97, spin_cost=0.0, res_obs=False):
         S0, X_, R, sids = [], [], [], []
         for e in self.eps:
             T = len(e["obs"])
@@ -119,42 +119,58 @@ class Episodes:
             act_p[T:, 0] = -1.0                                 # after the episode: standing still
             for t in range(T):
                 S0.append(e["obs"][t])
-                X_.append(np.concatenate([act_p[t:t + H].ravel(), obs_p[t + 1:t + H + 1].ravel()]))
+                fut_o = obs_p[t + 1:t + H + 1] - e["obs"][t] if res_obs else obs_p[t + 1:t + H + 1]
+                X_.append(np.concatenate([act_p[t:t + H].ravel(), fut_o.ravel()]))
                 R.append(rtg[t]); sids.append(e["sid"])
         S0, X_, R, sids = np.asarray(S0, np.float32), np.asarray(X_, np.float32), np.asarray(R, np.float32), np.asarray(sids)
         rank = np.zeros_like(R)
         for s in np.unique(sids):                               # return rank within each scenario
             m = sids == s
             rank[m] = (np.argsort(np.argsort(R[m])) / max(1, m.sum() - 1)).astype(np.float32)
-        return S0, X_, rank
+        return S0, X_, rank, sids
 
 
 class WAM:
     """Receding-horizon teacher with the same interface as wm_teacher.Planner (reset / keep / plan)."""
     def __init__(self, D, H=15, steps=10, rank=0.9, guide=1.5, obs_w=0.3, film=False, zero_noise=False, spin_cost=0.0,
-                 ensemble=0, ens_decay=0.2):
+                 ensemble=0, ens_decay=0.2, hidden=512, res_obs=False):
         self.D, self.H, self.steps, self.rank, self.guide, self.obs_w = D, H, steps, rank, guide, obs_w
         self.ensemble, self.ens_decay, self.hist = ensemble, ens_decay, []
-        self.zero_noise, self.spin_cost = zero_noise, spin_cost
-        self.net = WAMNet(D, H, film=film).to(DEV)
+        self.zero_noise, self.spin_cost, self.res_obs = zero_noise, spin_cost, res_obs
+        self.net = WAMNet(D, H, h=hidden, film=film).to(DEV)
         self.mean = torch.zeros(D, device=DEV); self.std = torch.ones(D, device=DEV)
+        self.obs_mu = torch.zeros(D, device=DEV); self.obs_sd = torch.ones(D, device=DEV)
         self.noise = None
 
     def _norm_x(self, X_):
         a, o = X_[:, :self.H * A], X_[:, self.H * A:].reshape(len(X_), self.H, self.D)
-        return torch.cat([a, ((o - self.mean) / self.std).reshape(len(X_), -1)], -1)
+        return torch.cat([a, ((o - self.obs_mu) / self.obs_sd).reshape(len(X_), -1)], -1)
 
     def fit(self, data, iters, log, bs=512, lr=3e-4):
-        S0, X_, rank = data.tensors(self.H, spin_cost=self.spin_cost)
+        S0, X_, rank, sids = data.tensors(self.H, spin_cost=self.spin_cost, res_obs=self.res_obs)
         self.mean = torch.as_tensor(S0.mean(0), device=DEV); self.std = torch.as_tensor(S0.std(0) + 1e-2, device=DEV)
+        if self.res_obs:
+            sub = X_[::max(1, len(X_) // 20000), self.H * A:].reshape(-1, self.D)
+            self.obs_mu = torch.zeros(self.D, device=DEV)
+            self.obs_sd = torch.as_tensor(sub.std(0) + 1e-2, device=DEV)
+        else:
+            self.obs_mu, self.obs_sd = self.mean, self.std
         s0 = (torch.as_tensor(S0, device=DEV) - self.mean) / self.std
         x1 = self._norm_x(torch.as_tensor(X_, device=DEV))
         rk = torch.as_tensor(rank, device=DEV)
+        order_np = np.argsort(sids, kind="stable")
+        _, counts = np.unique(sids[order_np], return_counts=True)
+        order = torch.as_tensor(order_np, dtype=torch.long, device=DEV)
+        starts = torch.as_tensor(np.r_[0, np.cumsum(counts)[:-1]], dtype=torch.long, device=DEV)
+        counts_t = torch.as_tensor(counts, dtype=torch.long, device=DEV)
+        n_sids = len(counts_t)
         w = torch.ones(x1.shape[1], device=DEV); w[self.H * A:] = self.obs_w
         opt = torch.optim.AdamW(self.net.parameters(), lr, weight_decay=1e-5)
         self.net.train()
         for it in range(iters):
-            i = torch.randint(0, len(x1), (bs,), device=DEV)
+            s = (torch.arange(bs, device=DEV) + it) % n_sids    # balance short (edge/step) and long episodes
+            pos = starts[s] + torch.minimum((torch.rand(bs, device=DEV) * counts_t[s]).long(), counts_t[s] - 1)
+            i = order[pos]
             r = rk[i].clone(); r[torch.rand(bs, device=DEV) < 0.1] = -1.0
             x0 = torch.randn_like(x1[i]); t = torch.rand(bs, device=DEV)
             xt = (1 - t[:, None]) * x0 + t[:, None] * x1[i]
@@ -186,7 +202,9 @@ class WAM:
             vc, vu = self.net(x, t, s0, rc), self.net(x, t, s0, ru)
             x = x + (vu + self.guide * (vc - vu)) / self.steps
         acts = x[:, :self.H * A].reshape(E, self.H, A).clamp(-1, 1)
-        fut = x[:, self.H * A:].reshape(E, self.H, self.D) * self.std + self.mean
+        fut = x[:, self.H * A:].reshape(E, self.H, self.D) * self.obs_sd + self.obs_mu
+        if self.res_obs:
+            fut = fut + torch.as_tensor(np.asarray(obs), dtype=torch.float32, device=DEV)[:, None, :]
         return acts, fut
 
     def plan(self, obs):
@@ -247,14 +265,14 @@ def train_student(O, Y, hidden=64, epochs=60, qat_epochs=0, dev="cpu", calib_n=4
             loss = ((fwd(x[idx], qat, scales) - y[idx]) ** 2).mean()
             opt.zero_grad(); loss.backward(); opt.step()
     seq = nn.Sequential(lin[0], nn.ELU(), lin[1], nn.ELU(), lin[2], nn.Tanh()).cpu()
-    return X.actor_from_torch(seq, mean, std), float(loss)
+    return X.actor_from_torch(seq, mean, std), float(loss.detach())
 
 
-def collect_mix(grid, eps, rnd, procs, teacher_eps, sids=None):
+def collect_mix(grid, eps, rnd, procs, teacher_eps, sids=None, cam_edge=False):
     sids = sids or K.SID
     """Mixed behaviour on every scenario plus extra demonstrations, keeping the scenario of each episode."""
-    jobs = [(sid, grid, [K.SEED_OFF + 60000 + 10000 * rnd + 100 * k + j for j in range(eps)], "mix", None, "tdmpc", 0.0) for k, sid in enumerate(sids)]
-    jobs += [(sid, grid, [K.SEED_OFF + 80000 + 10000 * rnd + 100 * k + j for j in range(teacher_eps)], "teacher", None, "tdmpc", 0.0) for k, sid in enumerate(sids)]
+    jobs = [(sid, grid, [K.SEED_OFF + 60000 + 10000 * rnd + 100 * k + j for j in range(eps)], "mix", None, "tdmpc", 0.0, cam_edge) for k, sid in enumerate(sids)]
+    jobs += [(sid, grid, [K.SEED_OFF + 80000 + 10000 * rnd + 100 * k + j for j in range(teacher_eps)], "teacher", None, "tdmpc", 0.0, cam_edge) for k, sid in enumerate(sids)]
     with mp.get_context("spawn").Pool(min(procs, len(jobs))) as pool:
         outs = pool.map(W._collect, jobs)
     eps_out, n_fail = [], 0
@@ -291,6 +309,9 @@ def main():
     ap.add_argument("--spin-cost", type=float, default=0.0)
     ap.add_argument("--ensemble", type=int, default=0, help="temporal ensembling over the last K chunks (0 = off)")
     ap.add_argument("--student-hidden", type=int, default=64)
+    ap.add_argument("--wam-hidden", type=int, default=512, help="WAM MLP width (768 recommended with --train-v2)")
+    ap.add_argument("--res-obs", action="store_true", help="ResWAM: predict obs_{t+k} - obs_t normalized by delta std")
+    ap.add_argument("--cam-edge", action="store_true", help="include 4-col camera visual edge strip (flags & 8)")
     ap.add_argument("--qat-epochs", type=int, default=0)
     ap.add_argument("--train-v2", action="store_true", help="also train on the benchmark-v2 train split (never held-out)")
     ap.add_argument("--robot", default="biped", choices=["biped", "biped_plus"])
@@ -307,18 +328,18 @@ def main():
     CK.mkdir(parents=True, exist_ok=True); FW.mkdir(parents=True, exist_ok=True)
     t0, rng = time.time(), np.random.default_rng(0)
     log = lambda s: print(f"[{a.name}/{tag} {time.time() - t0:5.0f}s] {s}", flush=True)
-    D = K.make_env(sids[0], a.grid).observation_space.shape[0]
+    D = K.make_env(sids[0], a.grid, cam_edge=a.cam_edge).observation_space.shape[0]
 
     data = Episodes()
     for rnd in range(a.data_rounds):
-        eps, nf = collect_mix(a.grid, a.eps, rnd, a.procs, a.teacher_eps, sids)
+        eps, nf = collect_mix(a.grid, a.eps, rnd, a.procs, a.teacher_eps, sids, cam_edge=a.cam_edge)
         data.eps += eps
         log(f"data round {rnd}: +{len(eps)} episodes ({sum(len(e['obs']) for e in eps)} steps, {nf} failure steps)")
     wam = WAM(D, H=a.horizon, rank=a.rank, guide=a.guide, film=a.film, zero_noise=a.zero_noise, spin_cost=a.spin_cost,
-              ensemble=a.ensemble)
+              ensemble=a.ensemble, hidden=a.wam_hidden, res_obs=a.res_obs)
     wam.fit(data, a.fit_iters, log)
 
-    O, Y, d, summ = gather(wam, None, a.grid, a.dagger_eps, 0, sids=sids)
+    O, Y, d, summ = gather(wam, None, a.grid, a.dagger_eps, 0, sids=sids, cam_edge=a.cam_edge)
     log(f"dagger 0 (WAM drives): {len(O)} labelled states; {summ}")
     npz = CK / f"{a.name}_{tag}.npz"
     for it in range(1, a.dagger_iters + 1):
@@ -329,32 +350,35 @@ def main():
         data.add_dict(d, None)
         wam.fit(data, a.refine_iters, log)
         if it < a.dagger_iters:
-            O2, Y2, d, summ = gather(wam, actor, a.grid, a.dagger_eps, it, sids=sids)
+            O2, Y2, d, summ = gather(wam, actor, a.grid, a.dagger_eps, it, sids=sids, cam_edge=a.cam_edge)
             log(f"dagger {it} (student drives): +{len(O2)} states; {summ}")
             O, Y = np.concatenate([O, O2]), np.concatenate([Y, Y2])
-    torch.save(dict(net=wam.net.state_dict(), mean=wam.mean.cpu(), std=wam.std.cpu(), H=a.horizon), CK / f"{a.name}_model_{tag}.pt")
+    torch.save(dict(net=wam.net.state_dict(), mean=wam.mean.cpu(), std=wam.std.cpu(), obs_mu=wam.obs_mu.cpu(),
+                    obs_sd=wam.obs_sd.cpu(), res_obs=a.res_obs, hidden=a.wam_hidden, cam_edge=a.cam_edge, H=a.horizon),
+               CK / f"{a.name}_model_{tag}.pt")
 
     q = X.quantize(actor, O[rng.choice(len(O), min(4000, len(O)), replace=False)])
     h = X.write_header(q, FW / f"policy_{a.name}_{tag}.h", "policy", note=f"world-action model teacher -> DAgger student, {tag} sensor")
-    X.write_brain(q, FW / f"brain_{a.name}_{tag}.gmb", name=f"{a.name}_{tag}", grid=a.grid,
+    X.write_brain(q, FW / f"brain_{a.name}_{tag}.gmb", name=f"{a.name}_{tag}", grid=a.grid, cam_edge=a.cam_edge,
                   arena=any(x in ("dock", "pushbox", "follow", "dodge", "dock8", "pushbox8", "follow8", "dodge8", "patrol_dock", "seek_box", "seek_ball", "line", "dock_dim", "seek_dim") for x in (sids or [])),
                   arena8=any(K.SCN[x].get("task") in ("patrol_dock", "seek_box", "seek_ball", "line") or (K.SCN[x].get("world_params") or {}).get("arena8")
                              for x in (sids or [])))   # upload over Wi-Fi
-    fp = K.evaluate(lambda o: X.fp32_forward(actor, o), a.grid, a.eval_n, sids=base)
-    i8 = K.evaluate(X.Int8Actor(q), a.grid, a.eval_n, sids=base)
-    rep = dict(method=a.name, sensor=tag, sids=base, robot=a.robot, cost=X.cost(actor), c_parity=X.c_parity(q, h, O[:300]),
+    fp = K.evaluate(lambda o: X.fp32_forward(actor, o), a.grid, a.eval_n, sids=base, cam_edge=a.cam_edge)
+    i8 = K.evaluate(X.Int8Actor(q), a.grid, a.eval_n, sids=base, cam_edge=a.cam_edge)
+    rep = dict(method=a.name, sensor=tag, cam_edge=a.cam_edge, res_obs=a.res_obs, wam_hidden=a.wam_hidden,
+               sids=base, robot=a.robot, cost=X.cost(actor), c_parity=X.c_parity(q, h, O[:300]),
                fp32={k: v["headline"] for k, v in fp.items()}, int8={k: v["headline"] for k, v in i8.items()},
                score_fp32=K.score(fp), score_int8=K.score(i8))
     log(f"student scores: fp32 {rep['score_fp32']}, int8 {rep['score_int8']}; scoring the WAM teacher")
     if a.teacher_eval_n > 0:
-        te = K.evaluate(PlannerPolicy(wam), a.grid, a.teacher_eval_n, sids=base)
+        te = K.evaluate(PlannerPolicy(wam), a.grid, a.teacher_eval_n, sids=base, cam_edge=a.cam_edge)
         rep.update(teacher={k: v["headline"] for k, v in te.items()}, teacher_score=K.score(te), teacher_eval_n=a.teacher_eval_n)
     if a.train_v2 and not a.sids:
-        tv = K.evaluate(X.Int8Actor(q), a.grid, a.eval_n, sids=sids[len(K.SID):])
+        tv = K.evaluate(X.Int8Actor(q), a.grid, a.eval_n, sids=sids[len(K.SID):], cam_edge=a.cam_edge)
         rep["int8_train_v2"] = {k: v["headline"] for k, v in tv.items()}
     rep["minutes"] = round((time.time() - t0) / 60, 1)
-    (CK / f"{a.name}_{tag}.json").write_text(json.dumps(rep, indent=1))
-    print(json.dumps(rep, indent=1))
+    (CK / f"{a.name}_{tag}.json").write_text(json.dumps(rep, indent=1, default=int))
+    print(json.dumps(rep, indent=1, default=int))
 
 
 if __name__ == "__main__":

@@ -8,7 +8,8 @@
 //   per layer: uint16 in, out; uint8 kind (0 none, 1 relu, 2 tanh, 3 elu); uint8 pad; float act_scale;
 //              int8 W[out*in] (row-major, row = output); float w_scale[out]; float bias[out]
 //   flags: bit0 = trained with the 8x8 grid sensor (GM_TOF_GRID inputs), bit1 = task-arena inputs (camera blobs),
-//          bit2 = 8-task arena input (dock, push, follow, dodge, patrol_dock, seek_box, seek_ball, line)
+//          bit2 = 8-task arena input (dock, push, follow, dodge, patrol_dock, seek_box, seek_ball, line),
+//          bit3 = 4-column camera visual edge strip from OV2640 (BlobCam::edgeCol)
 #pragma once
 #include <LittleFS.h>
 #include <math.h>
@@ -24,7 +25,11 @@ struct Brain {
   float* bufA = nullptr; float* bufB = nullptr; int8_t* xq = nullptr; int width = 0;
   String err;
 
-  static void* alloc(size_t n) {                 // PSRAM when the board has it (ESP32-CAM: 4 MB)
+  static void* alloc(size_t n) {                 // internal DRAM for small weights when heap has headroom; PSRAM fallback
+    if (n <= 24576 && ESP.getFreeHeap() > 90000) {
+      void* p = malloc(n);
+      if (p) return p;
+    }
     void* p = ps_malloc(n);
     return p ? p : malloc(n);
   }

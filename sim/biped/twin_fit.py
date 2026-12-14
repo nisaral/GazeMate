@@ -29,16 +29,21 @@ sys.path.insert(0, str(HERE))
 
 # (start s, end s, joint stepped or -1, step rad, walk v) -- same as firmware TwinScript
 TWIN_SCRIPT = [(0, 2, -1, 0, 0), (2, 5, 2, 0.25, 0), (5, 8, 3, 0.25, 0), (8, 11, 0, 0.30, 0), (11, 14, 1, 0.30, 0),
-               (14, 20, -1, 0, 1.0), (20, 22, -1, 0, 0)]
-T_END, HZ = 22.0, 50
+               (14, 20, -1, 0, 1.0), (20, 22, -1, 0, 0), (22, 25, 4, 0.25, 0), (25, 28, 5, 0.25, 0)]
+HZ = 50
 SPACE = dict(servo_speed_rad_s=(5.0, 13.0), backlash_deg=(0.0, 5.0), kp_scale=(0.5, 1.5), torque_scale=(0.5, 1.3),
              friction_scale=(0.6, 1.4))
 SIGNALS = ("roll", "pitch", "gx", "gy", "gz")
 
 
+def script_end(nq):
+    return float(TWIN_SCRIPT[8 if nq > 4 else 6][1])
+
+
 def script_at(t, nq):
     q, v = [0.0] * nq, 0.0
-    for k, (t0, t1, j, amp, vv) in enumerate(TWIN_SCRIPT):
+    lim = 9 if nq > 4 else 7
+    for k, (t0, t1, j, amp, vv) in enumerate(TWIN_SCRIPT[:lim]):
         if t0 <= t < t1:
             if 0 <= j < nq and t - t0 < 1.5:
                 q[j] = amp
@@ -65,8 +70,8 @@ def simulate(params, robot="biped", seed=0):
     dt = 1.0 / HZ
     sub = max(1, int(round(dt / m.opt.timestep)))
     out = {k: [] for k in SIGNALS + ("phase",)}
-    t = 0.0
-    while t < T_END - 1e-9:
+    t, t_end = 0.0, script_end(env.nj)
+    while t < t_end - 1e-9:
         s = env._sense()
         q, v, ph = script_at(t, env.nj)
         if v > 0:
@@ -91,7 +96,8 @@ def load_real(path):
     if len(tw) < 100:
         raise SystemExit("This file has no twin test in it (phase column is 0). Run 'Twin test' on the robot page.")
     t = (tw[:, ix["ms"]] - tw[0, ix["ms"]]) / 1000.0
-    grid = np.arange(0, T_END, 1.0 / HZ)
+    nq = 6 if d.get("robot") == "biped_plus" else 4
+    grid = np.arange(0, script_end(nq), 1.0 / HZ)
     real = {k: np.interp(grid, t, tw[:, ix[k]]) for k in SIGNALS}
     real["phase"] = np.interp(grid, t, tw[:, ix["phase"]]).round()
     return real, d

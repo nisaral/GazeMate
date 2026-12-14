@@ -49,16 +49,18 @@ def brain_sids(brain):
     if brain.startswith("cpg_"):
         return ALL + (K.SID_TASKS if brain.endswith("_grid") else [])
     js = json.loads((CK / f"{brain}.json").read_text())
-    own = [x for x in js.get("sids", []) if x in K.SID_TASKS]
+    own = [x for x in js.get("sids", []) if x in K.SID_TASKS or x in K.SID_TASKS8]
     return own if own else ALL
 
 
 @functools.lru_cache(maxsize=4)
 def load(brain):
-    """-> (callable obs -> action, grid flag)."""
+    """-> (callable obs -> action, grid flag, cam_edge flag)."""
     grid = brain.endswith("_grid")
     if brain.startswith("cpg_"):
-        return (lambda o: np.zeros(4, np.float32)), grid
+        return (lambda o: np.zeros(4, np.float32)), grid, False
+    js = json.loads((CK / f"{brain}.json").read_text())
+    cam_edge = bool(js.get("cam_edge"))
     d = np.load(CK / f"{brain}.npz", allow_pickle=True)
     if "M" in d.files:                                     # ARS: a linear map, output clipped to [-1, 1]
         M = d["M"].astype(np.float32)
@@ -66,7 +68,7 @@ def load(brain):
     else:
         actor = dict(layers=[tuple(L) for L in d["layers"]], mean=d["mean"], std=d["std"])
     calib = []
-    env = K.MixEnv(grid, sids=[s for s in brain_sids(brain) if s in K.SID + K.SID_TASKS], seed=123)
+    env = K.MixEnv(grid, sids=[s for s in brain_sids(brain) if s in K.SID + K.SID_TASKS], seed=123, cam_edge=cam_edge)
     for ep in range(12):                                   # the brain drives itself; its observations calibrate int8
         o, _ = env.reset(seed=900 + ep)
         done = False
@@ -75,7 +77,7 @@ def load(brain):
             o, _, te, tr, _ = env.step(np.clip(X.fp32_forward(actor, o), -1, 1))
             done = te or tr
     i8 = X.Int8Actor(X.quantize(actor, np.asarray(calib)))
-    return (lambda o: np.clip(i8(o), -1, 1)), grid
+    return (lambda o: np.clip(i8(o), -1, 1)), grid, cam_edge
 
 
 def success(task, r):
@@ -85,6 +87,8 @@ def success(task, r):
         return r["outcome"] == "stopped_in_band"
     if task == "step":
         return r["outcome"] == ("descended" if r["step_h"] is not None and r["step_h"] <= STEP_SAFE else "warned")
+    if task == "walk":
+        return (not (r["fell"] or r["tipped"])) and r.get("fwd", 1.0) >= 0.03
     return not (r["fell"] or r["tipped"])
 
 
@@ -97,14 +101,16 @@ def brain_robot(brain):
 def _job(args):
     brain, sid, seeds = args
     K.ROBOT = brain_robot(brain)
-    pol, grid = load(brain)
-    env = K.make_env(sid, grid)
+    pol, grid, cam_edge = load(brain)
+    env = K.make_env(sid, grid, cam_edge=cam_edge)
     task = K.SCN[sid]["task"]
+    n_lanes = len(env.wspec.get("lanes", [])) if task == "step" else 0
     rows = []
     for sd in seeds:
-        r = K.run(env, pol, sd)[0]
+        r = K.run(env, pol, sd, options={"lane": sd % n_lanes} if n_lanes else None)[0]
+        ok = bool(success(task, r))
         rows.append(dict(seed=sd, outcome=r["outcome"], fell=bool(r["fell"]), tipped=bool(r["tipped"]),
-                         ok=bool(success(task, r)), score=int(success(task, r)) - 2 * int(r["fell"]) - int(r["tipped"])))
+                         fwd=round(float(r["fwd"]), 4), ok=ok, score=int(ok) - 2 * int(r["fell"]) - int(r["tipped"])))
     return brain, sid, rows
 
 

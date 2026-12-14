@@ -63,15 +63,16 @@ def main():
         arena8 = any(K.SCN.get(x, {}).get("task") in ("patrol_dock", "seek_box", "seek_ball", "line")
                      or (K.SCN.get(x, {}).get("world_params") or {}).get("arena8") for x in sids)   # 8-slot task input
         arena = arena8 or any(s in ("dock", "pushbox", "follow", "dodge") for s in sids)
+        cam_edge = bool(r.get("cam_edge"))
         path = OUT / f"{stem}.gmb"
-        X.write_brain(q, path, name=stem, grid=sensor == "grid", arena=arena, arena8=arena8)
+        X.write_brain(q, path, name=stem, grid=sensor == "grid", arena=arena, arena8=arena8, cam_edge=cam_edge)
         back = X.read_brain(path)                         # round trip, then the same int8 maths as the header
         obs = rng.normal(0, 1, (64, len(q["mean"]))).astype(np.float32) * q["std"] + q["mean"]
         diff = float(np.abs(X.Int8Actor(back)(obs) - X.Int8Actor(q)(obs)).max()) if hasattr(X, "Int8Actor") else 0.0
         assert diff < 1e-5, f"{stem}: brain file differs from header ({diff})"
         cat.append(dict(file=f"{stem}.gmb", name=name, sensor=sensor, robot=r.get("robot", "biped"),
                         tasks=r.get("sids") or ["walk"], score_int8=r.get("score_int8"), kb=round(path.stat().st_size / 1024, 1),
-                        inputs=len(q["mean"]), needs_grid=sensor == "grid", needs_camera=arena, tasks8=arena8))
+                        inputs=len(q["mean"]), needs_grid=sensor == "grid", needs_camera=arena or cam_edge, cam_edge=cam_edge, tasks8=arena8))
     cat.sort(key=lambda c: (c["needs_camera"], -(c["score_int8"] or -999)))
     (OUT / "index.json").write_text(json.dumps(dict(note="Upload a .gmb from the robot's page (Brain section). "
                                                          "needs_grid: VL53L5CX 8x8 sensor; needs_camera: task brains.",

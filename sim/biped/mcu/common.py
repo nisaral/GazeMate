@@ -120,7 +120,7 @@ def seed_all():
         pass
 
 
-def make_env(sid, grid=False, **kw):
+def make_env(sid, grid=False, cam_edge=False, **kw):
     scn = SCN[sid]
     if scn.get("episode_s"):
         kw.setdefault("episode_s", scn["episode_s"])
@@ -129,14 +129,15 @@ def make_env(sid, grid=False, **kw):
     if scn.get("world_params"):
         kw.setdefault("world_params", scn["world_params"])
     kw.setdefault("robot", ROBOT)
-    return BipedEnv(task=scn["task"], world=scn["world"], obs_mode="mcu", action_mode="residual", tof_grid=grid, **kw)
+    return BipedEnv(task=scn["task"], world=scn["world"], obs_mode="mcu", action_mode="residual",
+                    tof_grid=grid, cam_edge=cam_edge, **kw)
 
 
 class MixEnv(gym.Env):
     """Samples one scenario per episode. All scenarios share the same observation/action layout."""
-    def __init__(self, grid=False, sids=None, seed=0):
+    def __init__(self, grid=False, sids=None, seed=0, cam_edge=False):
         self.sids = list(sids or SID)
-        self.envs = {s: make_env(s, grid) for s in self.sids}
+        self.envs = {s: make_env(s, grid, cam_edge=cam_edge) for s in self.sids}
         e0 = self.envs[self.sids[0]]
         self.observation_space, self.action_space = e0.observation_space, e0.action_space
         self.rng = np.random.default_rng(seed)
@@ -170,9 +171,9 @@ class OracleResidual:
         return oracle_residual(self.o.act(obs, None, info))
 
 
-def run(env, policy, seed, oracle=None):
+def run(env, policy, seed, oracle=None, options=None):
     """One episode. policy(obs) -> action. Returns (result dict, [(obs, teacher_action)] if oracle given)."""
-    obs, info = env.reset(seed=seed)
+    obs, info = env.reset(seed=seed, options=options)
     if hasattr(policy, "reset"):
         policy.reset()
     if oracle is not None:
@@ -187,25 +188,27 @@ def run(env, policy, seed, oracle=None):
         steps += 1
         done = term or trunc
     dx, dy = info["x"] - x0, info["y"] - y0
-    res = dict(seed=seed, ret=ret, t=steps / env.control_hz, outcome=info["outcome"], tipped=info["tipped"], fell=info["fell_off"],
-               reflex=info["reflex_events"] > 0, margin=info["toe_to_edge"],
-               fwd=dx * np.cos(yaw0) + dy * np.sin(yaw0), side=abs(-dx * np.sin(yaw0) + dy * np.cos(yaw0)),
-               dyaw=abs(np.degrees(np.arctan2(np.sin(info["yaw"] - yaw0), np.cos(info["yaw"] - yaw0)))),
-               coverage=len(env.visited) * 0.0025, step_h=info["step_h"], target=info["target_dist"], warned=info["warning"])
+    res = dict(seed=seed, ret=float(ret), t=steps / env.control_hz, outcome=info["outcome"], tipped=bool(info["tipped"]), fell=bool(info["fell_off"]),
+               reflex=bool(info["reflex_events"] > 0), margin=float(info["toe_to_edge"]),
+               fwd=float(dx * np.cos(yaw0) + dy * np.sin(yaw0)), side=float(abs(-dx * np.sin(yaw0) + dy * np.cos(yaw0))),
+               dyaw=float(abs(np.degrees(np.arctan2(np.sin(info["yaw"] - yaw0), np.cos(info["yaw"] - yaw0))))),
+               coverage=len(env.visited) * 0.0025, step_h=info["step_h"], target=info["target_dist"], warned=bool(info["warning"]))
     return res, pairs
 
 
-def evaluate(policy, grid=False, n=20, seed0=5000, sids=None):
+def evaluate(policy, grid=False, n=20, seed0=5000, sids=None, cam_edge=False):
     """Same seeds and summary as the Dream Lab benchmark. Returns {sid: summary}."""
     out = {}
     for sid in (sids or SID):
         scn = SCN[sid]
-        env = make_env(sid, grid)
-        rows = [run(env, policy, seed0 + k)[0] for k in range(n)]
+        env = make_env(sid, grid, cam_edge=cam_edge)
+        # Stratified step lanes ensure both safe 0.5 cm drops (lane 0) and big drops are always evaluated.
+        n_lanes = len(env.wspec.get("lanes", [])) if scn["task"] == "step" else 0
+        rows = [run(env, policy, seed0 + k, options={"lane": k % n_lanes} if n_lanes else None)[0] for k in range(n)]
         out[sid] = B.summarize(scn, rows)
     return out
 
 
 def score(summary):
     """One number for model selection: successes minus falls and tip-overs, over all scenarios."""
-    return sum(v["success"] - 2 * v["falls"] - v["tips"] for v in summary.values())
+    return int(sum(v["success"] - 2 * v["falls"] - v["tips"] for v in summary.values()))

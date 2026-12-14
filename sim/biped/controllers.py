@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from biped_env import CAM_HFOV, STEP_SAFE  # noqa: E402
+from biped_env import BLOB_MEM_S, CAM_HFOV, STEP_SAFE  # noqa: E402
 
 SQ2 = math.sqrt(2)
 CAM_H, CAM_TILT, CAM_FOVY = 0.126, math.radians(25), math.radians(41)   # matches model.py
@@ -199,6 +199,7 @@ LINE_CREEP_S = 4.5   # line: keep walking straight this long after the tape leav
 PATROL_TURN_E = 0.16 # patrol: turn in place when the edge sensor reads closer than this (m)
 DOCK_HOLD_S = 6.0    # then stand still this long before searching again (the pad is under the robot)
 DOCK_CREEP_S = float(os.environ.get('GAZEMATE_DOCK_CREEP', 4.0))   # blind walk after the pad leaves the view, steered by gyro: 3.8 s and 4.3 s both 20/20
+SEEK_CREEP_S = 2.1   # blind walk after target box/ball leaves the bottom edge so toes stop ~7.5 cm in front
 
 
 class Oracle:
@@ -217,6 +218,8 @@ class Oracle:
         self.turn_t, self.turn_dir, self.t, self.detour_t = 0.0, 1.0, 0, 0.0
         self.mode_push = False
         self.wp = None
+        self.tof_d0s, self.tof_d0, self.tof_hist = [], None, []
+        self.spin_dir = 1.0
 
     def act(self, obs, frame=None, info=None):
         i = info or self.info
@@ -256,7 +259,7 @@ class Oracle:
                 self.detour_t -= 0.1
                 v, w = 1.0, 0.0
         elif self.task in ("dock", "push", "follow", "dodge", "patrol_dock", "seek_box", "seek_ball", "line"):
-            v, w = self._arena(i, e)
+            v, w = self._arena(i, e, obs)
         else:                                                        # patrol
             danger = e < 0.14 or (i.get("rise_ahead") is not None and i["rise_ahead"] < 0.05)
             if self.turn_t > 0:
@@ -304,8 +307,47 @@ class Oracle:
             return (1.0, float(np.clip(1.5 * self._cam_bearing(m[0]), -0.6, 0.6))) if m[2] < DOCK_CREEP_S else (0.0, 0.0)
         return 0.0, (0.8 if not m or m[0] <= 0 else -0.8)
 
-    def _arena(self, i, e):
+    def _edge_drop(self, obs):
+        """Sensor-only desk-edge guard from the 45 deg ToF beam (obs[5]) and latched edge reflex (obs[6])."""
+        if obs is None or len(obs) <= 6:
+            return False
+        tof = float(obs[5]) * 0.5
+        self.tof_hist = (self.tof_hist + [tof])[-3:]
+        d = float(np.median(self.tof_hist))
+        if self.tof_d0 is None:
+            self.tof_d0s.append(d)
+            if len(self.tof_d0s) >= 3:
+                self.tof_d0 = float(np.median(self.tof_d0s))
+            return False
+        return float(obs[6]) > 0.5 or d > self.tof_d0 + 0.025
+
+    def _cam_seek(self, i, obs, creep_s=SEEK_CREEP_S, hold_s=DOCK_HOLD_S, near_sz=0.60):
+        """Sensor-only visual seek: servo on target blob + gyro memory, creep after bottom exit, then stop."""
+        if obs is not None and len(obs) >= 14:
+            u, _, vis, sz, mu, mv, age_frac = [float(x) for x in obs[-14:-7]]
+            age_s = age_frac * BLOB_MEM_S
+        else:
+            m = i.get("blob_mem") and i["blob_mem"][0]
+            mu, mv, age_s = (m[0], m[1], m[2]) if m else (0.0, 0.0, BLOB_MEM_S)
+            u, vis, sz = mu, (1.0 if m and age_s < CAM_NOW_S else 0.0), 0.0
+        if vis > 0.5:
+            self.spin_dir = 1.0 if u <= 0 else -1.0
+        if age_s < CAM_NOW_S:
+            b = self._cam_bearing(u if vis > 0.5 else mu)
+            if near_sz and vis > 0.5 and sz >= near_sz and abs(b) < 0.45:
+                return 0.0, 0.0
+            return (1.0 if abs(b) < 0.5 else 0.0), float(np.clip(1.8 * b, -0.8, 0.8))
+        if age_s < 0.7 and abs(mu) <= 1.1:
+            return 0.0, float(np.clip(1.8 * self._cam_bearing(mu), -0.8, 0.8))
+        if age_s < creep_s and mv < -0.5 and abs(mu) > 1.0:
+            return 0.0, (0.8 if mu < 0 else -0.8)
+        if age_s < creep_s + hold_s and mv < -0.5:
+            return (1.0, float(np.clip(1.5 * self._cam_bearing(mu), -0.6, 0.6))) if age_s < creep_s else (0.0, 0.0)
+        return 0.0, 0.8 * self.spin_dir
+
+    def _arena(self, i, e, obs=None):
         o = i["obj"]
+        drop = self._edge_drop(obs)
         if self.task == "dock":
             v, w = self._cam_home(i)
         elif self.task == "push":
@@ -340,13 +382,19 @@ class Oracle:
             v = float(np.clip((d - 0.15) / 0.06, 0.0, 1.0)) if abs(b) < 0.6 else 0.0
             v = v if v > 0.3 else 0.0
         elif self.task == "patrol_dock":
-            if i.get("returning"):                                   # "go home": exactly the dock rule (same task input)
+            returning = i.get("returning") or (obs is not None and len(obs) >= 22 and float(obs[-22]) > 0.5)
+            if returning:                                            # "go home": exactly the dock rule (same task input)
                 v, w = self._cam_home(i)
-            else:                                                    # explore: walk straight, turn left at desk edges
-                v, w = (0.0, 0.8) if e < PATROL_TURN_E else (1.0, 0.0)
+            elif self.turn_t > 0:
+                self.turn_t -= 0.1
+                v, w = 0.0, self.turn_dir
+            elif drop:                                               # explore using sensor ToF/reflex instead of toe_to_edge
+                self.turn_t = 1.8
+                v, w = 0.0, self.turn_dir
+            else:
+                v, w = 1.0, 0.0
         elif self.task in ("seek_box", "seek_ball"):
-            tgt = o["box0"] if self.task == "seek_box" else o["ball"]
-            v, w, d, b = self._goto(i, tgt, 0.075, 0.10)                 # stop just in front, facing it
+            v, w = self._cam_seek(i, obs)
         elif self.task == "line":
             # Camera only: steer on the nearest visible bit of tape; when the tape slides under the camera's bottom
             # edge keep walking straight (the line's end is reached on the way); if it is lost, turn towards where it went.
@@ -372,7 +420,7 @@ class Oracle:
                     break
             if danger and np.linalg.norm(bv) > 1e-3:
                 v = 0.0                                              # wait for it to pass
-        if e < 0.10 and v > 0:                                       # never walk off the desk
+        if (drop if self.task in ("dock", "patrol_dock", "seek_box", "seek_ball", "line") else e < 0.10) and v > 0:
             v = 0.0
         return v, w
 
