@@ -199,7 +199,11 @@ LINE_CREEP_S = 4.5   # line: keep walking straight this long after the tape leav
 PATROL_TURN_E = 0.16 # patrol: turn in place when the edge sensor reads closer than this (m)
 DOCK_HOLD_S = 6.0    # then stand still this long before searching again (the pad is under the robot)
 DOCK_CREEP_S = float(os.environ.get('GAZEMATE_DOCK_CREEP', 4.0))   # blind walk after the pad leaves the view, steered by gyro: 3.8 s and 4.3 s both 20/20
-SEEK_CREEP_S = 2.1   # blind walk after target box/ball leaves the bottom edge so toes stop ~7.5 cm in front
+CAM_TASKS = set(os.environ.get('GAZEMATE_CAM_TASKS', 'push').split(','))   # tasks whose expert uses only the camera (dodge from the camera alone: 8/20, the ball comes from the side)
+DODGE_NEAR_SZ = float(os.environ.get('GAZEMATE_DODGE_SZ', 0.17))     # ball nearer than ~40 cm and in front: wait
+PUSH_LEAD = float(os.environ.get('GAZEMATE_PUSH_LEAD', 1.0))         # how far past the box to aim, away from the pad
+PUSH_BLIND_S = float(os.environ.get("GAZEMATE_PUSH_BLIND", 15.0))  # keep pushing this long after the box slides under the camera
+SEEK_CREEP_S = 2.1  # blind walk after target box/ball leaves the bottom edge so toes stop ~7.5 cm in front
 
 
 class Oracle:
@@ -345,11 +349,48 @@ class Oracle:
             return (1.0, float(np.clip(1.5 * self._cam_bearing(mu), -0.6, 0.6))) if age_s < creep_s else (0.0, 0.0)
         return 0.0, 0.8 * self.spin_dir
 
+    @staticmethod
+    def _slot(obs, k):
+        """Camera slot k of the arena input: u, v, visible, size, memory u, memory v, seconds since seen."""
+        s = [float(x) for x in obs[len(obs) - 14 + 7 * k: len(obs) - 7 + 7 * k]]
+        return s[0], s[1], s[2] > 0.5, s[3], s[4], s[5], s[6] * BLOB_MEM_S
+
+    def _cam_dodge(self, i, obs):
+        """Cross to the pad (camera dock rule) but stand still while the ball is near and in front."""
+        v, w = self._cam_home(i)
+        u, _, vis, sz, mu, mv, age = self._slot(obs, 1)
+        if (vis and sz > DODGE_NEAR_SZ and abs(u) < 0.9) or (not vis and age < 1.0 and mv < -0.3 and abs(mu) < 1.2):
+            v = 0.0
+        return v, w
+
+    def _cam_push(self, obs):
+        """Push with the box and pad blobs only: aim a little past the box on the side away from the pad so the robot
+        swings onto the pad-box line, walk into the box, then (box under the camera) steer on the pad."""
+        ub, _, bvis, bsz, bmu, bmv, bage = self._slot(obs, 0)
+        up, _, pvis, _, pmu, _, page = self._slot(obs, 1)
+        bp = self._cam_bearing(up if pvis else pmu) if page < 3.0 else None
+        if bvis:
+            bb = self._cam_bearing(ub)
+            aim = bb + PUSH_LEAD * (bb - bp) if bp is not None else bb
+            return (0.6 if abs(aim) < 0.5 else 0.0), float(np.clip(2.0 * aim, -0.6, 0.6))
+        if bage < PUSH_BLIND_S and bmv < -0.5:                        # box under the camera: we are pushing it
+            if bp is not None:
+                return 1.0, float(np.clip(1.5 * bp, -0.5, 0.5))
+            return 1.0, float(np.clip(1.5 * self._cam_bearing(bmu), -0.5, 0.5))
+        if bage >= BLOB_MEM_S - 0.5 and bp is not None:              # box never seen (too close to see at the start):
+            return (1.0 if abs(bp) < 0.5 else 0.0), float(np.clip(1.5 * bp, -0.6, 0.6))   # it sits between us and the pad
+        return 0.0, (0.8 if bmu <= 0 else -0.8)
+
     def _arena(self, i, e, obs=None):
         o = i["obj"]
         drop = self._edge_drop(obs)
+        cam = obs is not None and len(obs) >= 22
         if self.task == "dock":
             v, w = self._cam_home(i)
+        elif self.task == "push" and cam and "push" in CAM_TASKS:
+            v, w = self._cam_push(obs)
+        elif self.task == "dodge" and cam and "dodge" in CAM_TASKS:
+            v, w = self._cam_dodge(i, obs)
         elif self.task == "push":
             bx, by, gx, gy = o["box0"][0], o["box0"][1], o["pad"][0], o["pad"][1]
             gd = math.hypot(gx - bx, gy - by) + 1e-9
