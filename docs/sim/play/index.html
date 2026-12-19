@@ -83,7 +83,7 @@ class Gait {
     this.dropN = drop ? this.dropN + 1 : 0;
     const need = tilt > p.edge_tilt ? 1 : p.edge_confirm;
     if (this.dropN >= need && !this.edge) { this.events++; this.edge = true; this.clearT = 0; }
-    else if (this.edge) { this.clearT = (!drop && v <= 0 && (w !== 0 || v < 0)) ? this.clearT + dt : 0; if (this.clearT > p.edge_clear_s - 1e-4) this.edge = false; }
+    else if (this.edge) { this.clearT = (!drop && v <= 0.05 && (Math.abs(w) > 0.05 || v < 0)) ? this.clearT + dt : 0; if (this.clearT > p.edge_clear_s - 1e-4) this.edge = false; }
     if (this.edge && v > 0) { v = 0; this.v = Math.min(this.v, 0); }
     const target = Math.min(1, Math.abs(v) + Math.abs(w));
     const k = Math.min(1, dt / ((this.edge && target < 0.01) ? p.freeze : p.ramp));

@@ -46,3 +46,27 @@ def test_line_expert_follows_the_tape():
         obs, r, term, trunc, info = env.step(oracle(obs, info))
         done = term or trunc
     assert info["outcome"] == "line_done"
+
+
+def _latched_gait():
+    import gait as G
+    g = G.GaitEngine()
+    for _ in range(10):
+        g.step(0.02, 1.0, 0.0, tof=g.tof_desk + 0.2)       # no desk ahead: the edge reflex latches
+    assert g.edge
+    return g
+
+
+def test_edge_latch_clears_when_a_network_turns():
+    """A network's "stop" is 0.002, not 0. Turning away with the desk in view must still release the latch."""
+    g = _latched_gait()
+    for _ in range(60):
+        g.step(0.02, 0.002, 0.6, tof=g.tof_desk)
+    assert not g.edge
+
+
+def test_edge_latch_holds_while_standing_still():
+    g = _latched_gait()
+    for _ in range(200):
+        g.step(0.02, 0.002, 0.01, tof=g.tof_desk)          # a tiny turn command is not turning away
+    assert g.edge

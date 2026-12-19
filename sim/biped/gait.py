@@ -18,6 +18,8 @@ Joint order everywhere: [hip_L, hip_R, ankle_L, ankle_R].
 """
 import math
 
+STOP_V = 0.05         # commands this small count as "stopped": a network never outputs exactly 0, and the edge latch would never clear
+
 GAIT_DEFAULTS = dict(
     period=0.9,          # s per full step cycle (two steps)
     hip_amp=0.35,        # rad
@@ -96,7 +98,7 @@ class GaitEngine:
             self.edge = True
             self.clear_t = 0.0
         elif self.edge:
-            self.clear_t = self.clear_t + dt if (not drop and v <= 0 and (w != 0 or v < 0)) else 0.0
+            self.clear_t = self.clear_t + dt if (not drop and v <= STOP_V and (abs(w) > STOP_V or v < 0)) else 0.0
             if self.clear_t > p["edge_clear_s"] - 1e-4:       # tolerance keeps the C++ port tick-identical
                 self.edge = False
         if self.edge and v > 0:

@@ -14,6 +14,7 @@
    "inputs": 41,
    "needs_grid": true,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -29,6 +30,7 @@
    "inputs": 41,
    "needs_grid": true,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -44,6 +46,7 @@
    "inputs": 41,
    "needs_grid": true,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -59,6 +62,7 @@
    "inputs": 25,
    "needs_grid": false,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -79,6 +83,7 @@
    "inputs": 41,
    "needs_grid": true,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -99,6 +104,7 @@
    "inputs": 41,
    "needs_grid": true,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -119,6 +125,7 @@
    "inputs": 43,
    "needs_grid": true,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -134,6 +141,7 @@
    "inputs": 41,
    "needs_grid": true,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -149,6 +157,7 @@
    "inputs": 41,
    "needs_grid": true,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -164,6 +173,7 @@
    "inputs": 25,
    "needs_grid": false,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -179,6 +189,7 @@
    "inputs": 41,
    "needs_grid": true,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -194,6 +205,7 @@
    "inputs": 41,
    "needs_grid": true,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -209,6 +221,7 @@
    "inputs": 41,
    "needs_grid": true,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -229,6 +242,7 @@
    "inputs": 43,
    "needs_grid": true,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -244,6 +258,7 @@
    "inputs": 41,
    "needs_grid": true,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -264,6 +279,7 @@
    "inputs": 41,
    "needs_grid": true,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -279,6 +295,7 @@
    "inputs": 41,
    "needs_grid": true,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -294,6 +311,7 @@
    "inputs": 41,
    "needs_grid": true,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -309,6 +327,7 @@
    "inputs": 41,
    "needs_grid": true,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -324,6 +343,7 @@
    "inputs": 25,
    "needs_grid": false,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -339,6 +359,7 @@
    "inputs": 41,
    "needs_grid": true,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -354,6 +375,7 @@
    "inputs": 41,
    "needs_grid": true,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -369,6 +391,7 @@
    "inputs": 41,
    "needs_grid": true,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -384,7 +407,31 @@
    "inputs": 41,
    "needs_grid": true,
    "needs_camera": false,
+   "cam_edge": false,
    "tasks8": false
+  },
+  {
+   "file": "taskbc8p_grid.gmb",
+   "name": "taskbc8p",
+   "sensor": "grid",
+   "robot": "biped",
+   "tasks": [
+    "dock8",
+    "pushbox8",
+    "follow8",
+    "dodge8",
+    "patrol_dock",
+    "seek_box",
+    "seek_ball",
+    "line"
+   ],
+   "score_int8": 136,
+   "kb": 52.2,
+   "inputs": 63,
+   "needs_grid": true,
+   "needs_camera": true,
+   "cam_edge": false,
+   "tasks8": true
   },
   {
    "file": "taskbc8_big_grid.gmb",
@@ -406,6 +453,7 @@
    "inputs": 63,
    "needs_grid": true,
    "needs_camera": true,
+   "cam_edge": false,
    "tasks8": true
   },
   {
@@ -428,6 +476,30 @@
    "inputs": 63,
    "needs_grid": true,
    "needs_camera": true,
+   "cam_edge": false,
+   "tasks8": true
+  },
+  {
+   "file": "taskbc8pd_grid.gmb",
+   "name": "taskbc8pd",
+   "sensor": "grid",
+   "robot": "biped",
+   "tasks": [
+    "dock8",
+    "pushbox8",
+    "follow8",
+    "dodge8",
+    "patrol_dock",
+    "seek_box",
+    "seek_ball",
+    "line"
+   ],
+   "score_int8": 107,
+   "kb": 52.2,
+   "inputs": 63,
+   "needs_grid": true,
+   "needs_camera": true,
+   "cam_edge": false,
    "tasks8": true
   },
   {
@@ -450,6 +522,7 @@
    "inputs": 65,
    "needs_grid": true,
    "needs_camera": true,
+   "cam_edge": false,
    "tasks8": true
   },
   {
@@ -472,6 +545,7 @@
    "inputs": 63,
    "needs_grid": true,
    "needs_camera": true,
+   "cam_edge": false,
    "tasks8": true
   },
   {
@@ -494,6 +568,7 @@
    "inputs": 65,
    "needs_grid": true,
    "needs_camera": true,
+   "cam_edge": false,
    "tasks8": true
   },
   {
@@ -512,6 +587,7 @@
    "inputs": 59,
    "needs_grid": true,
    "needs_camera": true,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -530,6 +606,7 @@
    "inputs": 59,
    "needs_grid": true,
    "needs_camera": true,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -548,6 +625,7 @@
    "inputs": 59,
    "needs_grid": true,
    "needs_camera": true,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -566,6 +644,7 @@
    "inputs": 59,
    "needs_grid": true,
    "needs_camera": true,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -584,6 +663,7 @@
    "inputs": 61,
    "needs_grid": true,
    "needs_camera": true,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -602,6 +682,7 @@
    "inputs": 61,
    "needs_grid": true,
    "needs_camera": true,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -617,6 +698,7 @@
    "inputs": 59,
    "needs_grid": true,
    "needs_camera": true,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -632,6 +714,7 @@
    "inputs": 59,
    "needs_grid": true,
    "needs_camera": true,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -647,6 +730,7 @@
    "inputs": 59,
    "needs_grid": true,
    "needs_camera": true,
+   "cam_edge": false,
    "tasks8": false
   },
   {
@@ -662,6 +746,7 @@
    "inputs": 59,
    "needs_grid": true,
    "needs_camera": true,
+   "cam_edge": false,
    "tasks8": false
   }
  ]

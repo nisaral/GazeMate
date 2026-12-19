@@ -2,6 +2,19 @@
  "note": "int8 score over repeated training runs (seeds); sd needs n >= 2",
  "rows": [
   {
+   "method": "taskbc8p",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 136,
+   "sd": null,
+   "min": 136,
+   "max": 136,
+   "seeds": [
+    0
+   ]
+  },
+  {
    "method": "taskbc8_big",
    "sensor": "grid",
    "robot": "biped",
@@ -10,6 +23,19 @@
    "sd": null,
    "min": 115,
    "max": 115,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "taskbc8pd",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 107,
+   "sd": null,
+   "min": 107,
+   "max": 107,
    "seeds": [
     0
    ]

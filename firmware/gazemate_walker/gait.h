@@ -22,6 +22,7 @@ struct GaitParams {
 class GaitEngine {
  public:
   GaitParams p;
+  static constexpr float STOP_V = 0.05f;   // commands this small count as "stopped": a network never outputs exactly 0, and the edge latch would never clear
   float tof_desk = 0.0933f;
   float phase = 0, act = 0, v = 0, w = 0, upright_t = 0, clear_t = 0, pitch_f = 0;
   bool limp = false, edge = false;
@@ -49,7 +50,7 @@ class GaitEngine {
     int need = tilt > p.edge_tilt ? 1 : p.edge_confirm;
     if (drop_n >= need && !edge) { edge_events++; edge = true; clear_t = 0; }
     else if (edge) {
-      clear_t = (!drop && vc <= 0 && (wc != 0 || vc < 0)) ? clear_t + dt : 0;
+      clear_t = (!drop && vc <= STOP_V && (fabsf(wc) > STOP_V || vc < 0)) ? clear_t + dt : 0;
       if (clear_t > p.edge_clear_s - 1e-4f) edge = false;   // tolerance: float32 vs float64 timer sums
     }
     if (edge && vc > 0) { vc = 0; v = fminf(v, 0.f); }
