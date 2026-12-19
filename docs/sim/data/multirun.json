@@ -15,6 +15,19 @@
    ]
   },
   {
+   "method": "taskbc8",
+   "sensor": "beam",
+   "robot": "biped",
+   "n": 1,
+   "mean": 126,
+   "sd": null,
+   "min": 126,
+   "max": 126,
+   "seeds": [
+    0
+   ]
+  },
+  {
    "method": "taskbc8_big",
    "sensor": "grid",
    "robot": "biped",
@@ -227,6 +240,19 @@
    ]
   },
   {
+   "method": "wam3",
+   "sensor": "beam",
+   "robot": "biped",
+   "n": 1,
+   "mean": 70,
+   "sd": null,
+   "min": 70,
+   "max": 70,
+   "seeds": [
+    0
+   ]
+  },
+  {
    "method": "jepa_sigma",
    "sensor": "grid",
    "robot": "biped",
@@ -242,6 +268,19 @@
   {
    "method": "wam5",
    "sensor": "grid",
+   "robot": "biped",
+   "n": 1,
+   "mean": 67,
+   "sd": null,
+   "min": 67,
+   "max": 67,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "wam_cam",
+   "sensor": "beam",
    "robot": "biped",
    "n": 1,
    "mean": 67,

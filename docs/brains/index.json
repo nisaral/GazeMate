@@ -246,6 +246,27 @@
    "tasks8": false
   },
   {
+   "file": "wam3_beam.gmb",
+   "name": "wam3",
+   "sensor": "beam",
+   "robot": "biped",
+   "tasks": [
+    "edge",
+    "step",
+    "rough",
+    "study",
+    "bed",
+    "room"
+   ],
+   "score_int8": 70,
+   "kb": 13.5,
+   "inputs": 25,
+   "needs_grid": false,
+   "needs_camera": false,
+   "cam_edge": false,
+   "tasks8": false
+  },
+  {
    "file": "jepa_sigma_grid.gmb",
    "name": "jepa_sigma",
    "sensor": "grid",
@@ -434,6 +455,29 @@
    "tasks8": true
   },
   {
+   "file": "taskbc8_beam.gmb",
+   "name": "taskbc8",
+   "sensor": "beam",
+   "robot": "biped",
+   "tasks": [
+    "dock8",
+    "pushbox8",
+    "follow8",
+    "dodge8",
+    "patrol_dock",
+    "seek_box",
+    "seek_ball",
+    "line"
+   ],
+   "score_int8": 126,
+   "kb": 49.0,
+   "inputs": 47,
+   "needs_grid": false,
+   "needs_camera": true,
+   "cam_edge": false,
+   "tasks8": true
+  },
+  {
    "file": "taskbc8_big_grid.gmb",
    "name": "taskbc8_big",
    "sensor": "grid",
@@ -570,6 +614,27 @@
    "needs_camera": true,
    "cam_edge": false,
    "tasks8": true
+  },
+  {
+   "file": "wam_cam_beam.gmb",
+   "name": "wam_cam",
+   "sensor": "beam",
+   "robot": "biped",
+   "tasks": [
+    "edge",
+    "step",
+    "rough",
+    "study",
+    "bed",
+    "room"
+   ],
+   "score_int8": 67,
+   "kb": 13.9,
+   "inputs": 29,
+   "needs_grid": false,
+   "needs_camera": true,
+   "cam_edge": true,
+   "tasks8": false
   },
   {
    "file": "taskbc_big_s2_grid.gmb",

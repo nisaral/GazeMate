@@ -46,7 +46,12 @@ network of ~15 KB** that runs on the robot's own microcontroller at 10 Hz. No la
 | Biped+ walking brain | 15 KB | 73-99 across 3 training runs | knees lean into slopes: 0/20 tip-overs on 5-10° slopes |
 
 **Sensor note:** the brains above use the 8×8 ToF grid (VL53L5CX, about ₹760 extra), which is not in the ₹1,800 parts list.
-Brains for the ₹200 single-beam sensor in that list are training now.
+With the ₹200 single-beam sensor that is in the list (int8, 1 training run each):
+
+| Brain | Score | Detail |
+|---|---|---|
+| 8 tasks | 126 | dock 20 · line 20 · find ball 20 · find box 20 · patrol+home 19 · push 16 · dodge 10 · follow 5 (of 20) |
+| Walking (WAM v3) | 70 | stops at desk edges in only 8 of 20 runs: keep the robot on the floor or add the 8×8 sensor |
 
 Everything above is measured in simulation; the first hardware build is in progress, with the twin test ready to measure the
 sim-to-real gap. Honest numbers, repeat runs and held-out worlds are part of the benchmark on purpose.
