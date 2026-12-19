@@ -253,6 +253,7 @@ def publish(name):
         subprocess.run(["git", "add", "docs/sim/data/mcu.json", "docs/sim/live/brains.json"], cwd=ROOT, check=True)
         if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=ROOT).returncode != 0:
             subprocess.run(["git", "commit", "-q", "-m", f"Dream Lab: add {name} results"], cwd=ROOT, check=True)
+            subprocess.run(["git", "pull", "-q", "--rebase", "--autostash"], cwd=ROOT, check=True)   # the firmware workflow pushes binaries too
             subprocess.run(["git", "push", "-q"], cwd=ROOT, check=True)
             print(f"[queue] published {name} to the Dream Lab", flush=True)
     except subprocess.CalledProcessError as e:
