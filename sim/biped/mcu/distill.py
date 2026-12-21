@@ -104,9 +104,11 @@ def main():
     ap.add_argument("--epochs", type=int, default=60)
     ap.add_argument("--beta0", type=float, default=0.0, help="teacher-mixing probability on the first DAgger round, decays linearly to 0")
     ap.add_argument("--cam-edge", action="store_true", help="include 4-col camera visual edge strip (flags & 8)")
+    ap.add_argument("--lens", default="normal", choices=["normal", "wide"], help="camera lens: the kit lens or the 160 deg one")
     a = ap.parse_args()
     K.seed_all()
     import os
+    os.environ["GAZEMATE_LENS"] = a.lens
     os.environ["GAZEMATE_ROBOT"] = a.robot
     K.ROBOT = a.robot
     sids = [x for x in a.sids.split(",") if x] or None
@@ -125,14 +127,14 @@ def main():
             O, A = np.concatenate([O, O2]), np.concatenate([A, A2])
     q = X.quantize(actor, O[np.random.default_rng(0).choice(len(O), min(4000, len(O)), replace=False)])
     h = X.write_header(q, FW / f"policy_{a.name}_{tag}.h", "policy", note=f"DAgger student, {tag} sensor, obs_mode=mcu, residual actions")
-    X.write_brain(q, FW / f"brain_{a.name}_{tag}.gmb", name=f"{a.name}_{tag}", grid=a.grid, cam_edge=a.cam_edge,
+    X.write_brain(q, FW / f"brain_{a.name}_{tag}.gmb", name=f"{a.name}_{tag}", grid=a.grid, cam_edge=a.cam_edge, wide=a.lens == "wide",
                   arena=any(x in ("dock", "pushbox", "follow", "dodge", "dock8", "pushbox8", "follow8", "dodge8", "patrol_dock", "seek_box", "seek_ball", "line", "dock_dim", "seek_dim") for x in (sids or [])),
                   arena8=any(K.SCN[x].get("task") in ("patrol_dock", "seek_box", "seek_ball", "line") or (K.SCN[x].get("world_params") or {}).get("arena8")
                              for x in (sids or [])))   # upload over Wi-Fi
     parity = X.c_parity(q, h, O[:300])
     fp = K.evaluate(lambda o: X.fp32_forward(actor, o), a.grid, a.eval_n, sids=sids, cam_edge=a.cam_edge)
     i8 = K.evaluate(X.Int8Actor(q), a.grid, a.eval_n, sids=sids, cam_edge=a.cam_edge)
-    rep = dict(method=a.name, sensor=tag, cam_edge=a.cam_edge, sids=sids or K.SID, robot=a.robot, cost=X.cost(actor), c_parity=parity, fp32={k: v["headline"] for k, v in fp.items()},
+    rep = dict(method=a.name, sensor=tag, cam_edge=a.cam_edge, lens=a.lens, sids=sids or K.SID, robot=a.robot, cost=X.cost(actor), c_parity=parity, fp32={k: v["headline"] for k, v in fp.items()},
                int8={k: v["headline"] for k, v in i8.items()}, score_fp32=K.score(fp), score_int8=K.score(i8), minutes=round((time.time() - t0) / 60, 1))
     (CK / f"{a.name}_{tag}.json").write_text(json.dumps(rep, indent=1))
     print(json.dumps(rep, indent=1))

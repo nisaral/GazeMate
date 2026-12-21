@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from biped_env import BLOB_MEM_S, CAM_HFOV, STEP_SAFE  # noqa: E402
+from biped_env import BLOB_MEM_S, CAM_HFOV, STEP_SAFE, WIDE_H, WIDE_V, lens_name  # noqa: E402
 
 SQ2 = math.sqrt(2)
 CAM_H, CAM_TILT, CAM_FOVY = 0.126, math.radians(25), math.radians(41)   # matches model.py
@@ -205,6 +205,11 @@ PUSH_LEAD = float(os.environ.get('GAZEMATE_PUSH_LEAD', 1.0))         # how far p
 PUSH_BLIND_S = float(os.environ.get("GAZEMATE_PUSH_BLIND", 15.0))  # keep pushing this long after the box slides under the camera
 SEEK_CREEP_S = 2.1  # blind walk after target box/ball leaves the bottom edge so toes stop ~7.5 cm in front
 
+# The 160 deg lens sees the floor almost down to the toes, so the blind walks after an object leaves the view are much
+# shorter; objects also look smaller by WIDE_SZ.
+WIDE_SZ = math.tan(math.radians(20.5)) / WIDE_V
+WIDE_DOCK_CREEP_S, WIDE_LINE_CREEP_S, WIDE_SEEK_CREEP_S = 2.0, 2.5, 0.3
+
 
 class Oracle:
     """Privileged teacher: uses the simulator's ground truth (true edge distance, step height, heading, mug position).
@@ -215,6 +220,11 @@ class Oracle:
     def __init__(self, task, na=2, seed=0):
         self.task, self.na = task, na
         self.rng = np.random.default_rng(seed)
+        self.wide = lens_name() == "wide"
+        self.dock_creep = WIDE_DOCK_CREEP_S if self.wide else DOCK_CREEP_S
+        self.line_creep = WIDE_LINE_CREEP_S if self.wide else LINE_CREEP_S
+        self.seek_creep = WIDE_SEEK_CREEP_S if self.wide else SEEK_CREEP_S
+        self.sz_k = WIDE_SZ if self.wide else 1.0
 
     def reset(self, info=None):
         self.info = info or {}
@@ -292,9 +302,10 @@ class Oracle:
         v = 0.0 if d < stop_r or abs(b) > 0.5 else float(np.clip(d / slow_r, 0.4, 1.0))
         return v, w, d, b
 
-    @staticmethod
-    def _cam_bearing(u):
+    def _cam_bearing(self, u):
         """Blob u (+ = right of image centre, -1..1) -> bearing in radians (+ = left), from the OV2640's view angle."""
+        if self.wide:
+            return -u * WIDE_H
         return -math.atan(u * math.tan(CAM_HFOV / 2))
 
     def _cam_home(self, i):
@@ -304,11 +315,11 @@ class Oracle:
         if m and m[2] < CAM_NOW_S:
             b = self._cam_bearing(m[0])
             return (1.0 if abs(b) < 0.5 else 0.0), float(np.clip(1.5 * b, -0.8, 0.8))
-        if m and m[2] < DOCK_CREEP_S and m[1] < -0.5 and abs(m[0]) > 1.0:   # left by a bottom corner: face it first
+        if m and m[2] < self.dock_creep and m[1] < -0.5 and abs(m[0]) > 1.0:   # left by a bottom corner: face it first
             return 0.0, (0.8 if m[0] < 0 else -0.8)
-        if m and m[2] < DOCK_CREEP_S + DOCK_HOLD_S and m[1] < -0.5:   # slid under the bottom edge: blind walk, then hold still
+        if m and m[2] < self.dock_creep + DOCK_HOLD_S and m[1] < -0.5:   # slid under the bottom edge: blind walk, then hold still
             # walk on, steering at where the gyro says the pad now is
-            return (1.0, float(np.clip(1.5 * self._cam_bearing(m[0]), -0.6, 0.6))) if m[2] < DOCK_CREEP_S else (0.0, 0.0)
+            return (1.0, float(np.clip(1.5 * self._cam_bearing(m[0]), -0.6, 0.6))) if m[2] < self.dock_creep else (0.0, 0.0)
         return 0.0, (0.8 if not m or m[0] <= 0 else -0.8)
 
     def _edge_drop(self, obs):
@@ -325,8 +336,9 @@ class Oracle:
             return False
         return float(obs[6]) > 0.5 or d > self.tof_d0 + 0.025
 
-    def _cam_seek(self, i, obs, creep_s=SEEK_CREEP_S, hold_s=DOCK_HOLD_S, near_sz=0.60):
+    def _cam_seek(self, i, obs, hold_s=DOCK_HOLD_S, near_sz=0.60):
         """Sensor-only visual seek: servo on target blob + gyro memory, creep after bottom exit, then stop."""
+        creep_s, near_sz = self.seek_creep, near_sz * self.sz_k
         if obs is not None and len(obs) >= 14:
             u, _, vis, sz, mu, mv, age_frac = [float(x) for x in obs[-14:-7]]
             age_s = age_frac * BLOB_MEM_S
@@ -359,7 +371,7 @@ class Oracle:
         """Cross to the pad (camera dock rule) but stand still while the ball is near and in front."""
         v, w = self._cam_home(i)
         u, _, vis, sz, mu, mv, age = self._slot(obs, 1)
-        if (vis and sz > DODGE_NEAR_SZ and abs(u) < 0.9) or (not vis and age < 1.0 and mv < -0.3 and abs(mu) < 1.2):
+        if (vis and sz > DODGE_NEAR_SZ * self.sz_k and abs(u) < 0.9) or (not vis and age < 1.0 and mv < -0.3 and abs(mu) < 1.2):
             v = 0.0
         return v, w
 
@@ -444,7 +456,7 @@ class Oracle:
                 b = self._cam_bearing(m[0])
                 w = float(np.clip(2.5 * b, -0.8, 0.8))
                 v = 0.8 if abs(b) < 0.5 else 0.0
-            elif m and m[2] < LINE_CREEP_S and m[1] < -0.5:
+            elif m and m[2] < self.line_creep and m[1] < -0.5:
                 v, w = 0.8, float(np.clip(1.5 * self._cam_bearing(m[0]), -0.6, 0.6))
             else:
                 v, w = 0.0, (0.6 if not m or m[0] <= 0 else -0.6)

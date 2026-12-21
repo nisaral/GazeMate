@@ -16,7 +16,7 @@
 // #define GM_POLICY            // also compile policy.h in (used when no brain file is uploaded)
 // #define GM_TOF_GRID          // VL53L5CX 8x8 instead of the VL53L0X beam
 // #define GM_BIPED_PLUS        // Biped+: knee servos on channels 4-5
-#define GM_VERSION "3.3"
+#define GM_VERSION "3.4"
 
 #include <Wire.h>
 #include <WebServer.h>
@@ -156,12 +156,7 @@ Blob blobs[4];                         // latest copy, written by the camera tas
 float camEdge[4] = {1.f, 1.f, 1.f, 1.f};
 float blobMem[2][5] = {{0, 0, 15, 0, 0}, {0, 0, 15, 0, 0}};   // per slot: u (gyro dead-reckoned while unseen), v, seconds since seen (cap 15 s), u when seen, heading when seen
 // Must match mem_u() in sim/biped/biped_env.py: where a blob last seen at u_seen should be after turning `turned` rad.
-const float CAM_TH = tanf(atanf(tanf(41.f * DEG_TO_RAD / 2) * 4.f / 3.f));     // tan(half horizontal view)
-float memU(float uSeen, float turned) {
-  float b = atanf(uSeen * CAM_TH) + turned;
-  b = atan2f(sinf(b), cosf(b)); b = constrain(b, -1.4f, 1.4f);
-  return constrain(tanf(b) / CAM_TH, -4.f, 4.f);
-}
+float memU(float uSeen, float turned) { return lensMemU(uSeen, turned, cam.wide); }
 // camera objects in each task's two input slots: 0 pad, 1 box, 2 ball, 3 tape (sim: BLOBS in biped_env.py)
 const int SLOT[8][2] = {{0, -1}, {1, 0}, {2, -1}, {0, 2}, {0, -1}, {1, 2}, {2, 1}, {3, -1}};
 const float BLOB_MEM_S = 15.f;        // must match BLOB_MEM_S in sim/biped/biped_env.py
@@ -210,8 +205,15 @@ int buildObs(float* o, bool withGrid, bool withArena, bool withCamEdge = false) 
   return n;
 }
 
+// a camera task brain only works with the lens it was trained on
+bool lensOk(const Brain& b) { return !(b.flags & 2) || (bool)(b.flags & 16) == cam.wide; }
+String lensMsg(const Brain& b) {
+  return (b.flags & 16) ? "this brain needs the 160 degree lens. If it is fitted, press Camera -> Wide lens first"
+                        : "this brain needs the normal lens. If it is fitted, press Camera -> Wide lens to switch the setting off";
+}
 bool brainReady() {
   if (brain.ok) {
+    if (!lensOk(brain)) return false;
     if ((brain.flags & 2) && !arenaTask()) return false;             // task-only brain does not hijack manual Walk
 #ifndef GM_TOF_GRID
     if (brain.flags & 1) return false;
@@ -302,6 +304,7 @@ void handleCmd() {
     int t = server.arg("t").toInt();
     if (t < 5 || t > 12) { server.send(400, "text/plain", "task must be 5-12"); return; }
     if (!brain.ok || !(brain.flags & 2)) { server.send(200, "text/plain", "upload a task brain first (Brain section)"); return; }
+    if (!lensOk(brain)) { server.send(200, "text/plain", lensMsg(brain)); return; }
     if (t > 8 && !(brain.flags & 4)) { server.send(200, "text/plain", "this task needs an 8-task brain (taskbc8...)"); return; }
     startTask(t);
   }
@@ -359,6 +362,7 @@ void handleBrainDone() {
 #ifndef GM_TOF_GRID
   if (test.flags & 1) { test.clear(); LittleFS.remove("/brain.tmp"); server.send(400, "text/plain", "Rejected: this brain needs the 8x8 VL53L5CX sensor build"); return; }
 #endif
+  if (!lensOk(test)) { String m = lensMsg(test); test.clear(); LittleFS.remove("/brain.tmp"); server.send(400, "text/plain", "Rejected: " + m); return; }
   test.clear();
   running = false;
   LittleFS.remove("/brain.gmb"); LittleFS.rename("/brain.tmp", "/brain.gmb");
@@ -384,6 +388,12 @@ void handleCamCmd() {
   }
   if (act == "hflip") { cam.hflip = !cam.hflip; cam.applyFlip(); cam.save(); }
   if (act == "vflip") { cam.vflip = !cam.vflip; cam.applyFlip(); cam.save(); }
+  if (act == "wide") {
+    running = false;                                     // the installed brain may no longer fit this lens
+    cam.wide = !cam.wide; cam.save();
+    server.send(200, "text/plain", String("Lens setting: ") + (cam.wide ? "160 degree wide" : "normal") + (brain.ok && !lensOk(brain) ? ". Note: " + lensMsg(brain) : String("")));
+    return;
+  }
   server.send(200, "text/plain", "ok");
 }
 void handleLog() {

@@ -8,6 +8,7 @@
 #include "esp_camera.h"
 #include "img_converters.h"
 #include <Preferences.h>
+#include "lens.h"
 
 // AI-Thinker ESP32-CAM pins (the camera has its own bus; the robot's I2C stays on 14/15)
 #define CAM_PWDN 32
@@ -37,6 +38,7 @@ struct BlobCam {
                          {28, 12, 0.50f, 0.35f},    // orange ball
                          {220, 25, 0.40f, 0.20f}};  // blue tape
   bool hflip = false, vflip = false;
+  bool wide = false;                             // 160 deg lens fitted (set on the robot's page, kept in flash)
   Blob blob[NT];
   ColourRange surf = {0, 0, 0, 0};               // desk surface HSV learned at calibrate() for camera edge foresight
   bool surfOk = false;
@@ -70,7 +72,7 @@ struct BlobCam {
       snprintf(k, sizeof k, "s%d", i); rng[i].smin = p.getFloat(k, rng[i].smin);
       snprintf(k, sizeof k, "v%d", i); rng[i].vmin = p.getFloat(k, rng[i].vmin);
     }
-    hflip = p.getBool("hf", false); vflip = p.getBool("vf", false);
+    hflip = p.getBool("hf", false); vflip = p.getBool("vf", false); wide = p.getBool("wide", false);
     p.end();
   }
   void save() {
@@ -81,7 +83,7 @@ struct BlobCam {
       snprintf(k, sizeof k, "s%d", i); p.putFloat(k, rng[i].smin);
       snprintf(k, sizeof k, "v%d", i); p.putFloat(k, rng[i].vmin);
     }
-    p.putBool("hf", hflip); p.putBool("vf", vflip);
+    p.putBool("hf", hflip); p.putBool("vf", vflip); p.putBool("wide", wide);
     p.end();
   }
   static void hsv(uint16_t px, float& h, float& s, float& v) {
@@ -118,12 +120,16 @@ struct BlobCam {
       for (int x = 0; x < W; x += 2) {
         float h, s, v; hsv(p[y * W + x], h, s, v);
         if (surfOk && ry < 64) {
-          int col = (x * 4) / W; if (col > 3) col = 3;
+          // the 4 strips span the normal lens's view; with the wide lens that is the middle 41% of the image
+          int col = wide ? (int)floorf(((x - W / 2.f) / (W * 0.414f) + 0.5f) * 4.f) : (x * 4) / W;
+          if (!wide && col > 3) col = 3;
+          if (col >= 0 && col <= 3) {
           surfTot[ry][col]++;
           float vTol = fmaxf(0.18f, surf.vmin * 0.45f);
           bool vOk = fabsf(v - surf.vmin) <= vTol;
           bool cOk = (s <= surf.smin) || (hueDist(h, surf.hue) <= surf.tol);
           if (vOk && cOk) surfCnt[ry][col]++;
+          }
         }
         int gx = (x / CW); if (gx >= GX) gx = GX - 1;
         for (int t = 0; t < NT; t++)
@@ -134,7 +140,6 @@ struct BlobCam {
       }
     }
     if (surfOk) {
-      const float fy = (H / 2.f) / tanf(41.f * DEG_TO_RAD / 2.f);
       const float tilt = 25.f * DEG_TO_RAD, camH = 0.126f;
       int nr = H >> 1; if (nr > 64) nr = 64;
       for (int c = 0; c < 4; c++) {
@@ -147,7 +152,7 @@ struct BlobCam {
         if (yBreak >= H - 4) edgeCol[c] = 0.f;
         else if (yBreak < 0) edgeCol[c] = 1.f;
         else {
-          float ang = tilt + atanf((yBreak - H / 2.f) / fy);
+          float ang = tilt + lensRowAngle((yBreak - H / 2.f) / (H / 2.f), wide);
           float dist = (ang <= 0.02f) ? 0.60f : (camH / tanf(ang) + 0.017f);
           edgeCol[c] = fminf(fmaxf(dist, 0.f), 0.60f) / 0.60f;
         }
@@ -161,8 +166,8 @@ struct BlobCam {
         for (int r = yb; r >= 0 && r > yb - 4; r--) { bn += rowN[r]; bx += rowX[r]; }   // an 8-pixel band
         float size = sqrtf(bn * 4.f / PI) / (H / 2.f);
         if (yb >= 0 && bn >= 4) {
-          blob[t].u = (bx / bn - W / 2.f) / (W / 2.f);
           blob[t].v = (H / 2.f - (2 * yb - 3)) / (H / 2.f);
+          blob[t].u = lensU((bx / bn - W / 2.f) / (W / 2.f), blob[t].v, wide);
           blob[t].vis = 1; blob[t].size = fminf(size, 1.f);
         } else blob[t] = Blob();
         continue;
@@ -181,8 +186,8 @@ struct BlobCam {
       float size = sqrtf(area / PI) / (H / 2.f);
       if (cn >= 6 && size >= 0.03f) {
         float cx = cxSum / cn, cy = cySum / cn;
-        blob[t].u = (cx - W / 2.f) / (W / 2.f);
         blob[t].v = (H / 2.f - cy) / (H / 2.f);
+        blob[t].u = lensU((cx - W / 2.f) / (W / 2.f), blob[t].v, wide);
         blob[t].vis = 1; blob[t].size = fminf(size, 1.f);
       } else blob[t] = Blob();
     }

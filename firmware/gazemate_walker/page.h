@@ -40,7 +40,7 @@ button.b:focus-visible{outline:3px solid #ffb347}button.go{background:#1f6b45;bo
 <section id=cam>
 <div class=card><div id=camwrap><img id=cimg alt="Robot camera view"><canvas id=cov></canvas></div><p class=small>Boxes: what the robot detects. Put an object in the middle of the view, then press Learn.</p>
 <button class=b onclick="learn(0)">Learn pad (green)</button><button class=b onclick="learn(1)">Learn box (red)</button><button class=b onclick="learn(2)">Learn ball (orange)</button><button class=b onclick="learn(3)">Learn tape (blue)</button>
-<button class=b onclick="fetch('/cam?a=hflip')">Mirror</button><button class=b onclick="fetch('/cam?a=vflip')">Flip</button><p id=cmsg class=small></p></div></section>
+<button class=b onclick="fetch('/cam?a=hflip')">Mirror</button><button class=b onclick="fetch('/cam?a=vflip')">Flip</button><button class=b onclick="fetch('/cam?a=wide').then(r=>r.text()).then(t=>cmsg.textContent=t)">Wide lens</button><p id=cmsg class=small></p></div></section>
 
 <section id=rec>
 <div class=card><h2>RECORD A RUN</h2><input id=lab placeholder="name, e.g. desk_edge_1"><button class="b go" onclick="fetch('/log?a=start&label='+encodeURIComponent(lab.value||'run'))">Start</button><button class="b stop" onclick="fetch('/log?a=stop')">Stop</button><a href=/log.json download><button class=b>Download</button></a><p id=rmsg class=small></p>

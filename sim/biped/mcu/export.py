@@ -177,7 +177,7 @@ int main(void){{ FILE* f = fopen("obs.bin", "rb"); FILE* g = fopen("act.bin", "w
     return float(np.abs(c_out - py_out).max())
 
 
-def write_brain(q, path, name="", grid=False, arena=False, arena8=False, cam_edge=False):
+def write_brain(q, path, name="", grid=False, arena=False, arena8=False, cam_edge=False, wide=False):
     """Write the quantized actor as a .gmb brain file that firmware/gazemate_walker/brain.h loads at runtime (upload it
     from the robot's page, no reflashing). Same numbers as write_header, binary instead of C source."""
     import struct
@@ -186,7 +186,7 @@ def write_brain(q, path, name="", grid=False, arena=False, arena8=False, cam_edg
     if any(l["act"] not in kinds for l in L):
         raise ValueError("brain files support relu/tanh/elu/none layers only")
     nin, nout = L[0]["Wq"].shape[1], L[-1]["Wq"].shape[0]
-    flags = (1 if grid else 0) | (2 if arena or arena8 else 0) | (4 if arena8 else 0) | (8 if cam_edge else 0)
+    flags = (1 if grid else 0) | (2 if arena or arena8 else 0) | (4 if arena8 else 0) | (8 if cam_edge else 0) | (16 if wide else 0)
     b = bytearray(b"GMB1" + struct.pack("<4H", nin, nout, len(L), flags) + name.encode()[:32].ljust(32, b"\0"))
     b += np.asarray(q["mean"], "<f4").tobytes() + np.asarray(q["std"], "<f4").tobytes()
     for l in L:
@@ -217,4 +217,4 @@ def read_brain(path):
         layers.append(dict(Wq=W, w_scale=ws, a_scale=np.float32(a), b=bb, act=inv[k]))
     assert p == len(d), "trailing bytes"
     return dict(mean=mean, std=std, layers=layers, name=name, grid=bool(flags & 1), arena=bool(flags & 2),
-                arena8=bool(flags & 4), cam_edge=bool(flags & 8))
+                arena8=bool(flags & 4), cam_edge=bool(flags & 8), wide=bool(flags & 16))

@@ -75,9 +75,39 @@ BLOB_MEM_S = 15.0   # seconds the 'time since seen' memory counts to: long enoug
 CAM_HFOV = 2 * math.atan(math.tan(math.radians(41.0) / 2) * 4 / 3)
 
 
-def mem_u(u_seen, turned):
+# Optional 160 deg (diagonal) OV2640 lens, about 128 x 96 deg on the 4:3 image, modelled as an equidistant fisheye.
+# Select it with BipedEnv(lens="wide") or GAZEMATE_LENS=wide (so spawned training workers use it too).
+WIDE_H, WIDE_V, CAM_TILT = math.radians(64), math.radians(48), math.radians(25)
+WIDE_U_MAX = 1.4       # u is a true floor bearing / WIDE_H, so blobs low in the corners go a little past 1
+WIDE_MIN_SIZE = 0.046  # the firmware needs 6 samples of a blob (every 2nd pixel): radius ~2.8 px of 60
+
+
+def lens_name():
+    return os.environ.get("GAZEMATE_LENS", "normal")
+
+
+def wide_u(x, y):
+    """Fisheye image angles x (right), y (up) in rad -> floor bearing / WIDE_H with the camera tilt removed. The
+    firmware computes the same in lens.h (lensU)."""
+    t = math.hypot(x, y) + 1e-9
+    k = math.sin(t) / t
+    az = math.atan2(k * x, math.cos(t) * math.cos(CAM_TILT) + k * y * math.sin(CAM_TILT))
+    return max(-WIDE_U_MAX, min(WIDE_U_MAX, az / WIDE_H))
+
+
+def wide_project(v):
+    """Points in the camera frame (x right, y up, -z forward) -> equidistant fisheye image angles x, y in rad."""
+    r = np.hypot(v[..., 0], v[..., 1]) + 1e-9
+    th = np.arctan2(r, -v[..., 2])
+    return th * v[..., 0] / r, th * v[..., 1] / r
+
+
+def mem_u(u_seen, turned, wide=False):
     """Where a blob last seen at image position u_seen should be now, after the robot turned `turned` rad (gyro),
     in the same u units (+ = right; beyond +-1 means outside the view). The firmware computes exactly this."""
+    if wide:
+        b = u_seen * WIDE_H + turned
+        return math.atan2(math.sin(b), math.cos(b)) / WIDE_H
     th = math.tan(CAM_HFOV / 2)
     b = math.atan(u_seen * th) + turned                 # bearing to the right of the camera axis
     b = max(-1.4, min(1.4, math.atan2(math.sin(b), math.cos(b))))
@@ -108,7 +138,8 @@ class BipedEnv(gym.Env):
     def __init__(self, task="walk", world=None, action_mode="command", control_hz=10, gait_hz=50, randomize=True,
                  edge_reflex=True, latency_steps=(0, 2), render_mode=None, render_size=(120, 160), camera_fx=True,
                  detector=False, episode_s=None, model_params=None, gait_params=None, world_params=None,
-                 obs_mode="full", tof_grid=False, cam_edge=False, v_cmd=1.0, perturb=None, robot="biped", calib=None):
+                 obs_mode="full", tof_grid=False, cam_edge=False, v_cmd=1.0, perturb=None, robot="biped", calib=None,
+                 lens=None):
         """obs_mode "mcu": only signals the ESP32 itself has (no foot-contact flag), and no Wi-Fi delay, because the
         policy runs on the chip. action_mode "residual": [speed, turn, tilt, period] corrections on top of the tuned
         gait; zero output = the plain gait walking at v_cmd. tof_grid: add a VL53L5CX 8x8 zone grid (16 pooled zones).
@@ -119,6 +150,9 @@ class BipedEnv(gym.Env):
         # perturb (benchmark v2): weak=servo strength factor (e.g. 0.7), push=(min N, max N) side shoves every 2-4 s,
         # tof_fault=probability a distance reading / grid zone drops out, desk_rand=True for a new desk size every episode
         self.perturb = dict(perturb or {})
+        lens = lens or lens_name()
+        assert lens in ("normal", "wide")
+        self.lens, self.wide, self._lens_k = lens, lens == "wide", 1.0   # _lens_k: this episode's lens scale error
         # calib: a fitted twin (sim/biped/twin_fit.py) -> randomise narrowly around YOUR robot instead of a generic SG90
         # build. Keys: servo_speed_rad_s, backlash_deg, kp_scale, torque_scale, mass_scale, friction_scale.
         if calib is None and os.environ.get("GAZEMATE_CALIB"):
@@ -343,6 +377,8 @@ class BipedEnv(gym.Env):
         p = self.obj_pos(name)
         c, R_ = d.cam_xpos[self.cam_id], d.cam_xmat[self.cam_id].reshape(3, 3)
         v = R_.T @ (p - c)
+        if self.wide:
+            return self._blob_wide(name, p, c, v)
         fwd = -v[2]
         if fwd < 0.02:
             return [0.0, 0.0, 0.0, 0.0]
@@ -352,14 +388,31 @@ class BipedEnv(gym.Env):
         dim = self.perturb.get("dim", 0.0)                 # dim light: more missed frames, noisier blobs, small ones vanish
         if abs(u) > 1 or abs(vv) > 1 or size < 0.03 + 0.04 * dim or rng.random() < 0.05 + 0.25 * dim:
             return [0.0, 0.0, 0.0, 0.0]
-        dist = float(np.linalg.norm(p - c))
-        gid = np.zeros(1, dtype=np.int32)
-        hit = mujoco.mj_ray(self.model, d, c, (p - c) / dist, None, 1, self.torso_id, gid)
-        tgt_g = "box" if name == "box0" else name
-        if 0 <= hit < dist - BLOB_R[name] - 0.01 and self.model.geom(int(gid[0])).name != tgt_g:   # something else in between
+        if self._hidden(name, p, c):
             return [0.0, 0.0, 0.0, 0.0]
         n = rng.normal(0, 0.02 + 0.04 * self.perturb.get("dim", 0.0), 2)
         return [float(np.clip(u + n[0], -1, 1)), float(np.clip(vv + n[1], -1, 1)), 1.0, float(min(size, 1.0))]
+
+    def _hidden(self, name, p, c):
+        """Is something else between the camera and the object?"""
+        dist = float(np.linalg.norm(p - c))
+        gid = np.zeros(1, dtype=np.int32)
+        hit = mujoco.mj_ray(self.model, self.data, c, (p - c) / dist, None, 1, self.torso_id, gid)
+        tgt_g = "box" if name == "box0" else name
+        return 0 <= hit < dist - BLOB_R[name] - 0.01 and self.model.geom(int(gid[0])).name != tgt_g
+
+    def _blob_wide(self, name, p, c, v):
+        """_blob for the 160 deg lens: sees much further to the sides and down, but everything looks smaller."""
+        rng, dim = self.np_random, self.perturb.get("dim", 0.0)
+        x, y = (float(q) * self._lens_k for q in wide_project(v))
+        size = BLOB_R[name] / float(np.linalg.norm(p - c)) / WIDE_V * self._lens_k
+        if abs(x) > WIDE_H or abs(y) > WIDE_V or size < WIDE_MIN_SIZE + 0.04 * dim or rng.random() < 0.05 + 0.25 * dim:
+            return [0.0, 0.0, 0.0, 0.0]
+        if self._hidden(name, p, c):
+            return [0.0, 0.0, 0.0, 0.0]
+        n = rng.normal(0, 0.02 + 0.04 * dim, 2)
+        x, y = x + n[0] * WIDE_H, y + n[1] * WIDE_V
+        return [wide_u(x, y), float(np.clip(y / WIDE_V, -1, 1)), 1.0, float(min(size, 1.0))]
 
     def _arena_obs(self):
         shown = "dock" if (self.task == "patrol_dock" and self.returning) else self.task   # "go home" switches the input
@@ -376,7 +429,7 @@ class BipedEnv(gym.Env):
             else:
                 mem[2] = min(mem[2] + 1.0 / self.control_hz, BLOB_MEM_S)
                 if mem[2] < BLOB_MEM_S:                     # dead-reckon: turn the remembered bearing with the gyro
-                    mem[0] = mem_u(mem[3], hdg - mem[4])
+                    mem[0] = mem_u(mem[3], hdg - mem[4], self.wide)
             o += b + [mem[0], mem[1], mem[2] / BLOB_MEM_S]
         return o
 
@@ -466,6 +519,8 @@ class BipedEnv(gym.Env):
         mujoco.mj_resetData(self.model, d)
         mujoco.mj_forward(self.model, d)
         self.lane = None
+        if self.wide and self.randomize:                   # cheap wide lenses differ: the true view is up to 6% off nominal
+            self._lens_k = float(self.np_random.uniform(0.94, 1.06))
         for _ in range(200):                               # reject spawns on uneven ground or next to obstacles
             x, y, yaw = (options or {}).get("pose") or self.wspec.get("pose") or self._spawn(options)
             c, s = math.cos(yaw), math.sin(yaw)
@@ -789,6 +844,11 @@ class BipedEnv(gym.Env):
         d = self.data
         c, R_ = d.cam_xpos[self.cam_id], d.cam_xmat[self.cam_id].reshape(3, 3)
         v = (Q - c) @ R_
+        if self.wide:
+            X, Y = wide_project(v)
+            size = BLOB_R["line"] / np.linalg.norm(v, axis=1) / WIDE_V
+            ok = (np.abs(X * self._lens_k) < 0.97 * WIDE_H) & (np.abs(Y * self._lens_k) < 0.97 * WIDE_V) & (size > 0.03)
+            return Q[int(np.argmax(ok))] if ok.any() else self._line_ahead()
         fwd = -v[:, 2]
         tv, th = math.tan(math.radians(41.0) / 2), math.tan(CAM_HFOV / 2)
         with np.errstate(divide="ignore", invalid="ignore"):
