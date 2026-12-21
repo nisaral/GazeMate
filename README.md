@@ -51,6 +51,7 @@ With the ₹200 single-beam sensor that is in the list (int8, 1 training run eac
 | Brain | Score | Detail |
 |---|---|---|
 | 8 tasks | 126 | dock 20 · line 20 · find ball 20 · find box 20 · patrol+home 19 · push 16 · dodge 10 · follow 5 (of 20) |
+| 8 tasks, 160° camera lens (optional, about ₹850) | 143 | dock 20 · line 20 · find ball 20 · find box 20 · patrol+home 20 · push 20 · follow 14 · dodge 10 (of 20). Not yet tried on a real lens |
 | Walking (WAM v3) | 70 | stops at desk edges in only 8 of 20 runs: keep the robot on the floor or add the 8×8 sensor |
 
 Everything above is measured in simulation; the first hardware build is in progress, with the twin test ready to measure the

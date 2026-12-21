@@ -2,6 +2,19 @@
  "note": "int8 score over repeated training runs (seeds); sd needs n >= 2",
  "rows": [
   {
+   "method": "taskbc8w",
+   "sensor": "beam",
+   "robot": "biped",
+   "n": 1,
+   "mean": 143,
+   "sd": null,
+   "min": 143,
+   "max": 143,
+   "seeds": [
+    0
+   ]
+  },
+  {
    "method": "taskbc8p",
    "sensor": "grid",
    "robot": "biped",

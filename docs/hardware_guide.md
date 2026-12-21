@@ -81,7 +81,8 @@ Not needed now: VL53L5CX 8×8 sensor (₹800–1,300). The robot works without i
 
 Optional later: an **OV2640 camera with a 160° lens** (24-pin, about ₹850), for following and dodging a ball. Search
 `OV2640 160 degree 24 pin`. Reject "night vision" / "850nm" versions: they let infrared in and the colours wash out. After
-fitting it, press **Camera → Wide lens** on the robot's page; it needs a brain trained for that lens.
+fitting it, press **Camera → Wide lens** on the robot's page; it needs a brain trained for that lens:
+[`taskbc8w_beam.gmb`](brains/taskbc8w_beam.gmb) (simulation only so far).
 
 ---
 
