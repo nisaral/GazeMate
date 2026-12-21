@@ -50,6 +50,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import model as bm  # noqa: E402
 import worlds as W  # noqa: E402
+from balltrack import BallTrack  # noqa: E402
 from gait import GAIT_DEFAULTS, GaitEngine  # noqa: E402
 from servo import ServoBank  # noqa: E402
 
@@ -139,11 +140,12 @@ class BipedEnv(gym.Env):
                  edge_reflex=True, latency_steps=(0, 2), render_mode=None, render_size=(120, 160), camera_fx=True,
                  detector=False, episode_s=None, model_params=None, gait_params=None, world_params=None,
                  obs_mode="full", tof_grid=False, cam_edge=False, v_cmd=1.0, perturb=None, robot="biped", calib=None,
-                 lens=None):
+                 lens=None, ball_track=None):
         """obs_mode "mcu": only signals the ESP32 itself has (no foot-contact flag), and no Wi-Fi delay, because the
         policy runs on the chip. action_mode "residual": [speed, turn, tilt, period] corrections on top of the tuned
         gait; zero output = the plain gait walking at v_cmd. tof_grid: add a VL53L5CX 8x8 zone grid (16 pooled zones).
-        cam_edge: add 4-column visual desk-edge distances from the OV2640 camera (zero extra hardware)."""
+        cam_edge: add 4-column visual desk-edge distances from the OV2640 camera (zero extra hardware).
+        ball_track: add the ball's position and velocity on the desk (balltrack.py), or set GAZEMATE_BALL=1."""
         assert task in ("walk", "edge", "step", "patrol", "goto") + ARENA and action_mode in ("command", "gait", "joint", "residual")
         assert obs_mode in ("full", "mcu")
         self.obs_mode, self.tof_grid, self.cam_edge, self.v_cmd = obs_mode, tof_grid, cam_edge, v_cmd
@@ -153,6 +155,9 @@ class BipedEnv(gym.Env):
         lens = lens or lens_name()
         assert lens in ("normal", "wide")
         self.lens, self.wide, self._lens_k = lens, lens == "wide", 1.0   # _lens_k: this episode's lens scale error
+        self.ball_track = bool(int(os.environ.get("GAZEMATE_BALL", "0"))) if ball_track is None else bool(ball_track)
+        self.ball_track = self.ball_track and task in ARENA
+        self.track, self._size_k = BallTrack(), 1.0
         # calib: a fitted twin (sim/biped/twin_fit.py) -> randomise narrowly around YOUR robot instead of a generic SG90
         # build. Keys: servo_speed_rad_s, backlash_deg, kp_scale, torque_scale, mass_scale, friction_scale.
         if calib is None and os.environ.get("GAZEMATE_CALIB"):
@@ -194,7 +199,7 @@ class BipedEnv(gym.Env):
         self.recorder = None          # callable(env) called at every gait tick (50 Hz); used by benchmark.py
         na = {"command": 2, "gait": 5, "joint": 6, "residual": 4}[action_mode]
         self.action_space = gym.spaces.Box(-1, 1, (na,), np.float32)
-        nobs = (17 if obs_mode == "full" else 16 + 5) + na + (4 if detector else 0) + (16 if tof_grid else 0) + (4 if cam_edge else 0) + ((22 if self.arena8 else 18) if task in ARENA else 0) + (self.nj - 4)
+        nobs = (17 if obs_mode == "full" else 16 + 5) + na + (4 if detector else 0) + (16 if tof_grid else 0) + (4 if cam_edge else 0) + (4 if self.ball_track else 0) + ((22 if self.arena8 else 18) if task in ARENA else 0) + (self.nj - 4)
         self.observation_space = gym.spaces.Box(-5, 5, (nobs,), np.float32)
         self._build(np.random.default_rng(0))
 
@@ -433,6 +438,18 @@ class BipedEnv(gym.Env):
             o += b + [mem[0], mem[1], mem[2] / BLOB_MEM_S]
         return o
 
+    def _ball_obs(self, slots):
+        """Ball position and velocity on the desk. The distance comes from the blob's size, which on the real camera is a
+        count of a few pixels, so it gets 8% noise per frame and an 8% error that lasts the whole episode."""
+        k = BLOBS[self.task].index("ball") if "ball" in BLOBS[self.task] else None
+        b = slots[7 * k: 7 * k + 4] if k is not None else [0.0] * 4
+        u, vis, size = b[0], b[2] > 0.5, b[3]
+        if vis:
+            size *= self._size_k * (1 + float(self.np_random.normal(0, 0.08)))
+        tv = math.tan(math.radians(41.0) / 2)
+        bearing = u * WIDE_H if self.wide else math.atan(u * math.tan(CAM_HFOV / 2))
+        return self.track.step(bearing, vis, size, self._hdg, self.gait.v * self.gait.act, WIDE_V if self.wide else tv)
+
     def _cam_edge(self, s):
         """4-column visual desk-edge distance strip (0..0.60 m normalized to 0..1) from the OV2640 camera view.
         Matches BlobCam::edgeCol in camblob.h without calling the OpenGL renderer."""
@@ -477,7 +494,10 @@ class BipedEnv(gym.Env):
         if self.cam_edge:
             o += self._cam_edge(s)
         if self.task in ARENA:
-            o += self._arena_obs()
+            arena = self._arena_obs()
+            if self.ball_track:
+                o += self._ball_obs(arena[-14:])
+            o += arena
         return np.asarray(o, dtype=np.float32)
 
     # ---------------- spawn ----------------
@@ -572,6 +592,9 @@ class BipedEnv(gym.Env):
         self.outcome = None
         self.target = self.wspec.get("target")
         self.blob_mem = [[0.0, 0.0, BLOB_MEM_S, 0.0, 0.0], [0.0, 0.0, BLOB_MEM_S, 0.0, 0.0]]
+        self.track.reset()
+        if self.ball_track:
+            self._size_k = float(np.clip(1 + self.np_random.normal(0, 0.08), 0.8, 1.2))
         self.good_t, self.ball_t, self.ball_wp, self.ball_vel = 0, 0.0, 1, np.zeros(3)
         self.returning, self.line_bad_t, self.line_dev = False, 0.0, []
         self.line_pts = np.asarray(self.wspec["line"], float) if self.wspec.get("line") else None

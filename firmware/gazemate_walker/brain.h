@@ -9,7 +9,8 @@
 //              int8 W[out*in] (row-major, row = output); float w_scale[out]; float bias[out]
 //   flags: bit0 = trained with the 8x8 grid sensor (GM_TOF_GRID inputs), bit1 = task-arena inputs (camera blobs),
 //          bit2 = 8-task arena input (dock, push, follow, dodge, patrol_dock, seek_box, seek_ball, line),
-//          bit3 = 4-column camera visual edge strip from OV2640 (BlobCam::edgeCol), bit4 = trained with the 160 deg camera lens
+//          bit3 = 4-column camera visual edge strip from OV2640 (BlobCam::edgeCol), bit4 = trained with the 160 deg camera lens,
+//          bit5 = 4 inputs with the ball's position and velocity (balltrack.h)
 #pragma once
 #include <LittleFS.h>
 #include <math.h>

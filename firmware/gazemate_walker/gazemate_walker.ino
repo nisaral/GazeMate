@@ -16,7 +16,7 @@
 // #define GM_POLICY            // also compile policy.h in (used when no brain file is uploaded)
 // #define GM_TOF_GRID          // VL53L5CX 8x8 instead of the VL53L0X beam
 // #define GM_BIPED_PLUS        // Biped+: knee servos on channels 4-5
-#define GM_VERSION "3.4"
+#define GM_VERSION "3.5"
 
 #include <Wire.h>
 #include <WebServer.h>
@@ -26,6 +26,7 @@
 #include "net.h"
 #include "brain.h"
 #include "camblob.h"
+#include "balltrack.h"
 #include "selftest.h"
 #include "logger.h"
 #include "page.h"
@@ -159,12 +160,13 @@ float blobMem[2][5] = {{0, 0, 15, 0, 0}, {0, 0, 15, 0, 0}};   // per slot: u (gy
 float memU(float uSeen, float turned) { return lensMemU(uSeen, turned, cam.wide); }
 // camera objects in each task's two input slots: 0 pad, 1 box, 2 ball, 3 tape (sim: BLOBS in biped_env.py)
 const int SLOT[8][2] = {{0, -1}, {1, 0}, {2, -1}, {0, 2}, {0, -1}, {1, 2}, {2, 1}, {3, -1}};
+BallTrack ballTrack;                   // the ball's position and speed on the desk
 const float BLOB_MEM_S = 15.f;        // must match BLOB_MEM_S in sim/biped/biped_env.py
 
 bool arenaTask() { return mode >= 5; }
 
 // Same order as BipedEnv._obs with obs_mode="mcu" (sim/biped/biped_env.py). Changing it breaks every brain.
-int buildObs(float* o, bool withGrid, bool withArena, bool withCamEdge = false) {
+int buildObs(float* o, bool withGrid, bool withArena, bool withCamEdge = false, bool withBall = false) {
   int n = 0;
   o[n++] = roll; o[n++] = pitch;
   for (int i = 0; i < 3; i++) o[n++] = gyro[i] / 5.f;
@@ -186,6 +188,10 @@ int buildObs(float* o, bool withGrid, bool withArena, bool withCamEdge = false) 
   if (withCamEdge) for (int c = 0; c < 4; c++) o[n++] = camEdge[c];
   if (withArena) {
     int t = constrain(mode - 5, 0, 7);
+    if (withBall) {
+      Blob b; if (SLOT[t][0] == 2 || SLOT[t][1] == 2) b = blobs[2];
+      ballTrack.step(b.u, b.vis > 0, b.size, h, gait.v * gait.act, cam.wide, o + n); n += 4;
+    }
     int shown = (t == 4 && goHome) ? 0 : t;                          // patrol_dock after "go home" reads as dock
     int slots = (brain.ok && (brain.flags & 4)) ? 8 : 4;
     for (int i = 0; i < slots; i++) o[n++] = (i == shown) ? 1.f : 0.f;
@@ -236,12 +242,12 @@ String brainInfo() {
 bool brainStep() {
   static float o[170];
   if (brain.ok) {
-    bool g = brain.flags & 1, ar = brain.flags & 2, ce = brain.flags & 8;
+    bool g = brain.flags & 1, ar = brain.flags & 2, ce = brain.flags & 8, bt = brain.flags & 32;
     if (ar && !arenaTask()) return false;
 #ifndef GM_TOF_GRID
     if (g) return false;                              // needs the 8x8 sensor build
 #endif
-    int n = buildObs(o, g, ar, ce);
+    int n = buildObs(o, g, ar, ce, bt);
     if (n != brain.nin) return false;
     brain.step(o, a);
     return true;
@@ -289,7 +295,7 @@ void camTask(void*) {
 // ---------------------------------------------------------------- web handlers
 uint32_t previewUntil = 0;   // (calibMode / calibQ are declared with the servo code above)
 
-void startTask(int m) { mode = m; goHome = false; running = true; vCmd = 1; wCmd = 0; for (int k = 0; k < 2; k++) { blobMem[k][0] = blobMem[k][1] = blobMem[k][3] = blobMem[k][4] = 0; blobMem[k][2] = BLOB_MEM_S; } }
+void startTask(int m) { mode = m; goHome = false; running = true; vCmd = 1; wCmd = 0; ballTrack.reset(); for (int k = 0; k < 2; k++) { blobMem[k][0] = blobMem[k][1] = blobMem[k][3] = blobMem[k][4] = 0; blobMem[k][2] = BLOB_MEM_S; } }
 void handleCmd() {
   String c = server.arg("c");
   if (calibMode) { server.send(200, "text/plain", "finish calibration first"); return; }

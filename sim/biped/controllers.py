@@ -201,6 +201,7 @@ DOCK_HOLD_S = 6.0    # then stand still this long before searching again (the pa
 DOCK_CREEP_S = float(os.environ.get('GAZEMATE_DOCK_CREEP', 4.0))   # blind walk after the pad leaves the view, steered by gyro: 3.8 s and 4.3 s both 20/20
 CAM_TASKS = set(os.environ.get('GAZEMATE_CAM_TASKS', 'push').split(','))   # tasks whose expert uses only the camera (dodge from the camera alone: 8/20, the ball comes from the side)
 DODGE_NEAR_SZ = float(os.environ.get('GAZEMATE_DODGE_SZ', 0.17))     # ball nearer than ~40 cm and in front: wait
+DODGE_GAP = 0.12     # teacher: closest the ball's centre may pass (m); a hit is < 0.06
 PUSH_LEAD = float(os.environ.get('GAZEMATE_PUSH_LEAD', 1.0))         # how far past the box to aim, away from the pad
 PUSH_BLIND_S = float(os.environ.get("GAZEMATE_PUSH_BLIND", 15.0))  # keep pushing this long after the box slides under the camera
 SEEK_CREEP_S = 2.1  # blind walk after target box/ball leaves the bottom edge so toes stop ~7.5 cm in front
@@ -465,14 +466,12 @@ class Oracle:
             bp, bv = np.array(o["ball"][:2]), np.array(i["ball_vel"] or [0.0, 0.0])
             me = np.array([i["x"], i["y"]])
             hd = np.array([math.cos(i["yaw"]), math.sin(i["yaw"])])
-            danger = False
-            for k in range(1, 31):                                   # imagine 3 s: me walking on, the ball rolling
-                t = 0.1 * k
-                if np.linalg.norm((me + hd * 0.035 * t) - (bp + bv * t)) < 0.10:
-                    danger = True
-                    break
-            if danger and np.linalg.norm(bv) > 1e-3:
-                v = 0.0                                              # wait for it to pass
+            if np.linalg.norm(bv) > 1e-3:                            # imagine 4 s of the ball rolling while I walk or wait
+                t = 0.1 * np.arange(41)[:, None]
+                walk = np.linalg.norm(me + hd * 0.035 * t - bp - bv * t, axis=1).min()
+                wait = np.linalg.norm(me - bp - bv * t, axis=1).min()
+                if walk < DODGE_GAP and wait > walk:                 # wait only if that is the safer choice: standing
+                    v = 0.0                                          # still in the ball's path gets hit too
         if (drop if self.task in ("dock", "patrol_dock", "seek_box", "seek_ball", "line") else e < 0.10) and v > 0:
             v = 0.0
         return v, w

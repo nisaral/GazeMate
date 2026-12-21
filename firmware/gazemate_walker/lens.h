@@ -25,5 +25,7 @@ inline float lensMemU(float uSeen, float turned, bool wide) {
   if (wide) return b / WIDE_H;
   return lensClamp(tanf(lensClamp(b, -1.4f, 1.4f)) / NORMAL_TH, -4.f, 4.f);
 }
+// blob u -> bearing in rad, + = right of straight ahead
+inline float lensBearing(float u, bool wide) { return wide ? u * WIDE_H : atanf(u * NORMAL_TH); }
 // angle below the camera axis of an image row (down = 0 centre .. 1 bottom edge)
 inline float lensRowAngle(float down, bool wide) { return wide ? down * WIDE_V : atanf(down * NORMAL_TV); }
