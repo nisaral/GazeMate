@@ -1,5 +1,5 @@
 {
- "note": "Upload a .gmb from the robot's page (Brain section). needs_grid: VL53L5CX 8x8 sensor; needs_camera: task brains; needs_wide_lens: 160 deg camera lens.",
+ "note": "Upload a .gmb from the robot's page (Brain section). needs_grid: VL53L5CX 8x8 sensor; needs_camera: task brains; needs_wide_lens: 160 deg camera lens; ball_track: needs firmware 3.5 or newer.",
  "brains": [
   {
    "file": "wam3_grid.gmb",
@@ -16,6 +16,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -33,6 +34,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -50,6 +52,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -67,6 +70,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -89,6 +93,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -111,6 +116,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -133,6 +139,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -150,6 +157,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -167,6 +175,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -184,6 +193,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -201,6 +211,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -218,6 +229,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -235,6 +247,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -257,6 +270,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -279,6 +293,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -296,6 +311,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -318,6 +334,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -335,6 +352,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -352,6 +370,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -369,6 +388,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -386,6 +406,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -403,6 +424,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -420,6 +442,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -437,6 +460,7 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -454,7 +478,33 @@
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
+  },
+  {
+   "file": "taskbc8wb_beam.gmb",
+   "name": "taskbc8wb",
+   "sensor": "beam",
+   "robot": "biped",
+   "tasks": [
+    "dock8",
+    "pushbox8",
+    "follow8",
+    "dodge8",
+    "patrol_dock",
+    "seek_box",
+    "seek_ball",
+    "line"
+   ],
+   "score_int8": 144,
+   "kb": 49.8,
+   "inputs": 51,
+   "needs_grid": false,
+   "needs_camera": true,
+   "cam_edge": false,
+   "needs_wide_lens": true,
+   "ball_track": true,
+   "tasks8": true
   },
   {
    "file": "taskbc8w_beam.gmb",
@@ -478,6 +528,7 @@
    "needs_camera": true,
    "cam_edge": false,
    "needs_wide_lens": true,
+   "ball_track": false,
    "tasks8": true
   },
   {
@@ -502,6 +553,7 @@
    "needs_camera": true,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": true
   },
   {
@@ -526,6 +578,7 @@
    "needs_camera": true,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": true
   },
   {
@@ -550,6 +603,7 @@
    "needs_camera": true,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": true
   },
   {
@@ -574,6 +628,7 @@
    "needs_camera": true,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": true
   },
   {
@@ -598,6 +653,7 @@
    "needs_camera": true,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": true
   },
   {
@@ -622,6 +678,7 @@
    "needs_camera": true,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": true
   },
   {
@@ -646,6 +703,7 @@
    "needs_camera": true,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": true
   },
   {
@@ -670,6 +728,7 @@
    "needs_camera": true,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": true
   },
   {
@@ -692,6 +751,7 @@
    "needs_camera": true,
    "cam_edge": true,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -712,6 +772,7 @@
    "needs_camera": true,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -732,6 +793,7 @@
    "needs_camera": true,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -752,6 +814,7 @@
    "needs_camera": true,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -772,6 +835,7 @@
    "needs_camera": true,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -792,6 +856,7 @@
    "needs_camera": true,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -812,6 +877,7 @@
    "needs_camera": true,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -829,6 +895,7 @@
    "needs_camera": true,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -846,6 +913,7 @@
    "needs_camera": true,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -863,6 +931,7 @@
    "needs_camera": true,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   },
   {
@@ -880,6 +949,7 @@
    "needs_camera": true,
    "cam_edge": false,
    "needs_wide_lens": false,
+   "ball_track": false,
    "tasks8": false
   }
  ]

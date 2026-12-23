@@ -247,7 +247,8 @@ def _status(u, name):
 
 def publish(name):
     """Rebuild the Dream Lab's on-robot leaderboard + live brains from the pulled results and push them."""
-    py = sys.executable
+    venv = [p for p in (ROOT / ".venv" / "Scripts" / "python.exe", ROOT / ".venv" / "bin" / "python") if p.exists()]
+    py = str(venv[0]) if venv else sys.executable          # the simulator imports need the project's own packages
     try:
         subprocess.run([py, "sim/biped/mcu/leaderboard.py"], cwd=ROOT, check=True, capture_output=True)
         subprocess.run([py, "-c", "import sys; sys.path.insert(0, 'sim/biped'); import export_live as E; E.brains()"],

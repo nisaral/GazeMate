@@ -66,6 +66,35 @@ def quantize(actor, calib_obs):
     return q
 
 
+def refit_output(q, actor, calib_obs, ridge=1e-3):
+    """Re-solve the last layer on the rounded signals that reach it, then round it again. Its weights are the largest,
+    so it amplifies the rounding of every layer before it; a ridge least-squares fit to the float actor's output removes
+    much of that. Same file format and same maths on the chip. Needs a tanh or linear output layer."""
+    x = ((np.asarray(calib_obs, np.float32) - actor["mean"]) / actor["std"]).astype(np.float32)
+    xf = x
+    for L, (W, b, act) in zip(q["layers"][:-1], actor["layers"][:-1]):
+        xq = np.clip(np.round(x / L["a_scale"]), -127, 127)
+        x = ACTS[act](xq @ L["Wq"].T.astype(np.float32) * (L["a_scale"] * L["w_scale"]) + L["b"])
+        xf = ACTS[act](xf @ W.T + b)
+    L, (W, b, act) = q["layers"][-1], actor["layers"][-1]
+    if act not in ("tanh", "none"):
+        raise ValueError("refit_output needs a tanh or linear output layer")
+    H = np.c_[np.clip(np.round(x / L["a_scale"]), -127, 127) * L["a_scale"], np.ones(len(x))].astype(np.float64)
+    z = xf @ W.T + b
+    W2, b2 = W.copy(), b.copy()
+    reg = np.eye(H.shape[1]) * ridge * len(H)
+    reg[-1, -1] = 1e-6                                     # the bias is free to move
+    for o in range(W.shape[0]):
+        w = (1 - np.tanh(z[:, o]) ** 2) ** 2 + 1e-4 if act == "tanh" else np.ones(len(H))   # saturated outputs hide errors
+        w = w / w.mean()
+        r = z[:, o] - H @ np.r_[W[o], b[o]]
+        d = np.linalg.solve((H * w[:, None]).T @ H + reg, (H * w[:, None]).T @ r)
+        W2[o], b2[o] = W[o] + d[:-1], b[o] + d[-1]
+    ws = np.maximum(np.abs(W2).max(axis=1), 1e-8) / 127.0
+    last = dict(L, Wq=np.clip(np.round(W2 / ws[:, None]), -127, 127).astype(np.int8), w_scale=ws.astype(np.float32), b=b2.astype(np.float32))
+    return dict(q, layers=q["layers"][:-1] + [last])
+
+
 class Int8Actor:
     """Bit-faithful numpy model of policy_step() in the generated header."""
     def __init__(self, q):

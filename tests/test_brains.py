@@ -33,3 +33,19 @@ def test_firmware_blob_memory_matches_sim():
     m = re.search(r"const float BLOB_MEM_S = ([\d.]+)f;", INO)
     assert m and float(m.group(1)) == BLOB_MEM_S
     assert "memU(" in INO, "firmware must dead-reckon the blob memory like mem_u() in biped_env.py"
+
+
+def test_refit_output_reduces_rounding_error():
+    rng = np.random.default_rng(0)
+    layers = [(rng.normal(0, s, (o, i)).astype(np.float32), rng.normal(0, .1, o).astype(np.float32), act)
+              for i, o, s, act in ((20, 64, .2, "elu"), (64, 64, .12, "elu"), (64, 4, .15, "tanh"))]
+    actor = dict(layers=layers, mean=np.zeros(20, np.float32), std=np.ones(20, np.float32))
+    obs = (rng.normal(0, 1, (6000, 8)) @ rng.normal(0, .4, (8, 20))).astype(np.float32)   # correlated, like real sensors
+    fit, held = obs[:5000], obs[5000:]
+    plain = X.quantize(actor, fit)
+    before = [l["Wq"].copy() for l in plain["layers"]]
+    refit = X.refit_output(plain, actor, fit)
+    err = [np.abs(X.Int8Actor(q)(held) - X.fp32_forward(actor, held)).mean() for q in (plain, refit)]
+    assert err[1] < err[0], err
+    assert all(np.array_equal(a, l["Wq"]) for a, l in zip(before, plain["layers"])), "the input brain must not change"
+    assert refit["layers"][-1]["Wq"].dtype == np.int8
