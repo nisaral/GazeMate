@@ -1,4 +1,4 @@
-# Builds the robot firmware (4 variants) on every firmware change and publishes the binaries to docs/flash/, where the
+# Builds the robot firmware (5 variants) on every firmware change and publishes the binaries to docs/flash/, where the
 # browser flasher (docs/flash/index.html, ESP Web Tools) installs them over USB from Chrome or Edge. No Arduino IDE needed.
 name: firmware
 on:
@@ -20,7 +20,7 @@ jobs:
           arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli core install esp32:esp32@4.0.0 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli lib install "VL53L0X" "SparkFun VL53L5CX Arduino Library"
-      - name: Build 4 variants
+      - name: Build 5 variants
         run: |
           set -e
           build() {  # name, extra flags
@@ -35,11 +35,12 @@ jobs:
           build v31_grid "-DGM_TOF_GRID"
           build plus "-DGM_BIPED_PLUS"
           build plus_grid "-DGM_BIPED_PLUS -DGM_TOF_GRID"
+          build v31_direct "-DGM_DIRECT_SERVO"
           ls -la docs/flash
       - name: Write manifests
         run: |
           V=$(grep -oP '#define GM_VERSION "\K[^"]+' firmware/gazemate_walker/gazemate_walker.ino)
-          for n in v31 v31_grid plus plus_grid; do
+          for n in v31 v31_grid plus plus_grid v31_direct; do
             printf '{"name":"GazeMate %s","version":"%s","new_install_prompt_erase":true,"builds":[{"chipFamily":"ESP32","parts":[{"path":"gazemate_%s.bin","offset":0}]}]}\n' "$n" "$V" "$n" > docs/flash/manifest_$n.json
           done
           echo "{\"version\":\"$V\",\"commit\":\"${GITHUB_SHA::7}\",\"built\":\"$(date -u +%FT%TZ)\"}" > docs/flash/build.json

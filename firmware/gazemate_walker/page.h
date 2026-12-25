@@ -21,6 +21,8 @@ button.b:focus-visible{outline:3px solid #ffb347}button.go{background:#1f6b45;bo
 
 <section id=drive class=on>
 <div class=card><button class="b go" onclick="c('walk')">Walk</button><button class="b stop" onclick="c('stop')">Stop</button><button class=b onclick="c('left')">Left</button><button class=b onclick="c('right')">Right</button><button class=b id=mic>🎤 Voice</button><p id=heard class=small></p></div>
+<div class=card><h2>MOVES (no brain needed)</h2><button class=b onclick="mv('sway')">Sway</button><button class=b onclick="mv('twist')">Twist</button><button class=b onclick="mv('wave')">Wave</button><button class=b onclick="mv('dance')">Dance</button><br>
+<button class=b onclick="tn(90)">↺ 90°</button><button class=b onclick="tn(-90)">↻ 90°</button><button class=b onclick="tn(180)">Turn around</button><p id=mmsg class=small></p></div>
 <div class=card><h2>WALKING MODE</h2><button class=b onclick="m(1)">Edge-safe</button><button class=b onclick="m(2)">Step</button><button class=b onclick="m(3)">Patrol</button><button class=b onclick="m(0)">Walk only</button><button class=b onclick="c('calibrate')">Re-zero sensors</button></div>
 <div class=card><h2>TASKS (need a task brain + camera)</h2><button class=b onclick="t(5)">Dock on green pad</button><button class=b onclick="t(6)">Push red box</button><button class=b onclick="t(7)">Follow orange ball</button><button class=b onclick="t(8)">Dodge ball</button><br>
 <span class=small>8-task brains only:</span><br><button class=b onclick="t(9)">Patrol</button><button class="b go" onclick="c('home')">Go home</button><button class=b onclick="t(10)">Find red box</button><button class=b onclick="t(11)">Find orange ball</button><button class=b onclick="t(12)">Follow blue tape</button><p id=tmsg class=small></p></div>
@@ -52,7 +54,7 @@ button.b:focus-visible{outline:3px solid #ffb347}button.go{background:#1f6b45;bo
 <script>
 const $=id=>document.getElementById(id);let INFO={},ST={};
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tabs button,section').forEach(e=>e.classList.remove('on'));b.classList.add('on');$(b.dataset.t).classList.add('on');if(b.dataset.t=='brain')catalogue()});
-function c(x){fetch('/cmd?c='+x)}function m(i){fetch('/mode?m='+i)}function t(i){fetch('/cmd?c=task&t='+i).then(r=>r.text()).then(x=>tmsg.textContent=x=='ok'?'Running…':x)}
+function c(x){fetch('/cmd?c='+x)}function mv(n){fetch('/cmd?c=move&n='+n).then(r=>r.text()).then(x=>mmsg.textContent=x=='ok'?n+'…':x)}function tn(d){fetch('/cmd?c=turn&d='+d)}function m(i){fetch('/mode?m='+i)}function t(i){fetch('/cmd?c=task&t='+i).then(r=>r.text()).then(x=>tmsg.textContent=x=='ok'?'Running…':x)}
 function info(){fetch('/info').then(r=>r.json()).then(j=>{INFO=j;hdr.textContent=(j.robot=='biped_plus'?'Biped+':'MK 3.1')+' · v'+j.version;
  wifi.textContent=j.ap?'Hotspot mode (no Wi-Fi saved). Tap Change Wi-Fi to connect the robot to your Wi-Fi.':'Connected to '+j.ssid+' · '+j.ip+' · http://gazemate.local';
  checks.innerHTML=j.selftest.map(k=>`<div class=row><span>${k.ok?'✅':'❌'} ${k.name}</span><span class=small>${k.detail}</span></div>${k.ok?'':`<p class="small bad">Fix: ${k.fix}</p>`}`).join('')})}
@@ -92,6 +94,8 @@ function upfw(){const f=fw.files[0];if(!f)return;fwmsg.textContent='Uploading…
 // voice
 const R=window.SpeechRecognition||window.webkitSpeechRecognition;
 mic.onclick=()=>{if(!R){heard.textContent='Voice needs Chrome';return}const r=new R();r.lang='en-IN';r.onresult=e=>{const x=e.results[0][0].transcript.toLowerCase();heard.textContent='Heard: '+x;
+ const mvs=['sway','twist','wave','dance'].filter(k=>x.includes(k));if(x.includes('dancing'))mvs.push('dance');
+ if(mvs.length)mv(mvs[0]);else if(x.includes('around'))tn(180);else if(x.includes('turn')&&x.includes('left'))tn(90);else if(x.includes('turn')&&x.includes('right'))tn(-90);else
  if(x.includes('home'))c('home');else if(x.includes('dock'))t(5);else if(x.includes('push'))t(6);else if(x.includes('follow'))t(7);else if(x.includes('dodge'))t(8);
  else if(x.includes('patrol'))t(9);else if(x.includes('box'))t(10);else if(x.includes('ball'))t(11);else if(x.includes('tape')||x.includes('line'))t(12);else if(x.includes('step'))m(2);
  else ['walk','stop','left','right','calibrate'].forEach(k=>{if(x.includes(k)||(k=='walk'&&x.includes('go')))c(k)})};r.start()}

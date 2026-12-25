@@ -32,7 +32,7 @@ straight, pins facing down."*
 |---|---|---|---|---|---|
 | 1 | ESP32-CAM + programmer board | 1 | 450 | `ESP32-CAM with ESP32-CAM-MB USB programmer` | don't include the MB (USB) board, or say "OV7670" |
 | 2 | SG90 micro servo, 9 g | 4 (v3.1) or 6 (Biped+), **+1 spare** | 60–75 each | `SG90 9g micro servo` (packs of 5 are cheaper) | say "MG90S" (heavier, different) or "360°/continuous" |
-| 3 | PCA9685 16-channel servo driver | 1 | 250 | `PCA9685 16 channel servo driver soldered` | say "unsoldered" or show loose pins |
+| 3 | PCA9685 16-channel servo driver (**skip it on MK 3.1**: see "Without the PCA9685" in section 4) | 1 | 250 | `PCA9685 16 channel servo driver soldered` | say "unsoldered" or show loose pins |
 | 4 | MPU6050 IMU (GY-521) | 1 | 130 | `GY-521 MPU6050 soldered pins` | say "MPU9250" or ship with loose pins |
 | 5 | VL53L0X distance sensor (GY-530) | 1 | 200 | `VL53L0X ToF sensor module soldered` | say "VL53L1X" (different library) or "HC-SR04" (ultrasonic) |
 | 6 | Mini breadboard, 170 points | 1 | 40 | `170 point mini breadboard` | — |
@@ -75,6 +75,7 @@ The camera learns your exact shades: robot page → **Camera** → put the objec
 |---|---|
 | Have the Electrobot kit (ESP32-CAM, 2 SG90, programmer) and a 5 V 2 A adapter | **≈1,250** |
 | Buying everything, v3.1 | **≈1,700** |
+| Buying everything, v3.1 without the PCA9685 (section 4) | **≈1,450** |
 | Buying everything, Biped+ | **≈1,850** |
 
 Not needed now: VL53L5CX 8×8 sensor (₹800–1,300). The robot works without it.
@@ -132,6 +133,23 @@ rolling ball matters most (needs firmware 3.5). Simulation only so far.
 | 5 | right knee (Biped+ only) |
 
 I²C addresses (no setting needed): PCA9685 `0x40`, MPU6050 `0x68`, VL53L0X `0x29`.
+
+### Without the PCA9685 (MK 3.1 only, saves about ₹250)
+
+The ESP32-CAM has exactly four spare pins, enough for the four MK 3.1 servos (Biped+ needs six, so it keeps the board).
+Flash **MK 3.1, no PCA9685** from the browser flasher, then wire each servo with three jumpers instead of plugging it
+into the board:
+
+| Servo | Orange (signal) | Red | Brown |
+|---|---|---|---|
+| left hip | ESP32-CAM **IO12** | 5V rail | GND rail |
+| right hip | ESP32-CAM **IO13** | 5V rail | GND rail |
+| left ankle | ESP32-CAM **IO2** | 5V rail | GND rail |
+| right ankle | ESP32-CAM **IO4** | 5V rail | GND rail |
+
+Skip the PCA9685 rows in the pin map above; the MPU6050 and VL53L0X wiring is unchanged. Keep both capacitors: the
+servos now draw straight from the breadboard rails. IO4 also drives the white flash LED, which glows faintly while the
+servos run (a piece of tape hides it). Built and compile-checked, not yet tried on a real robot.
 
 **Before you plug in the adapter**, check three things: capacitor stripe on GND, no wire from the 5V rail to any
 3V3 pin, and every GND connected.

@@ -16,13 +16,18 @@
 // #define GM_POLICY            // also compile policy.h in (used when no brain file is uploaded)
 // #define GM_TOF_GRID          // VL53L5CX 8x8 instead of the VL53L0X beam
 // #define GM_BIPED_PLUS        // Biped+: knee servos on channels 4-5
-#define GM_VERSION "3.5"
+// #define GM_DIRECT_SERVO      // no PCA9685 (saves about Rs 250): the 4 servo signal wires go to IO12, IO13, IO2, IO4
+#if defined(GM_DIRECT_SERVO) && defined(GM_BIPED_PLUS)
+#error "GM_DIRECT_SERVO has only 4 free pins: Biped+ (6 servos) needs the PCA9685"
+#endif
+#define GM_VERSION "3.6"
 
 #include <Wire.h>
 #include <WebServer.h>
 #include <Preferences.h>         // servo trims, Wi-Fi, colours survive power-off
 #include <LittleFS.h>
 #include "gait.h"
+#include "moves.h"
 #include "net.h"
 #include "brain.h"
 #include "camblob.h"
@@ -79,6 +84,16 @@ void trimsSave() {
   prefs.end();
 }
 
+#ifdef GM_DIRECT_SERVO
+// Servo pulses from the ESP32's own LEDC timers. The camera clock uses low-speed LEDC channel 0 / timer 0; these are
+// high-speed channels 2-5 (timers 1-2), so they never touch it. IO12 is a boot-strapping pin: the servo input does not
+// pull it high, so boot is unaffected. IO4 also drives the white flash LED, which glows faintly while the servo runs.
+const int SERVO_PIN[4] = {12, 13, 2, 4};               // hip_L, hip_R, ankle_L, ankle_R
+const int SERVO_BITS = 14;                             // 16384 counts per 20 ms = 1.2 us steps
+void pcaInit() { for (int i = 0; i < 4; i++) ledcAttachChannel(SERVO_PIN[i], 50, SERVO_BITS, 2 + i); }
+void servoUs(int ch, float us) { ledcWrite(SERVO_PIN[ch], (uint32_t)(us * (1 << SERVO_BITS) / 20000.0f)); }
+void servosLimp() { for (int i = 0; i < NSERVO; i++) ledcWrite(SERVO_PIN[SERVO_CH[i]], 0); }
+#else
 void pcaWrite(uint8_t reg, uint8_t v) { Wire.beginTransmission(PCA); Wire.write(reg); Wire.write(v); Wire.endTransmission(); }
 void pcaInit() {
   pcaWrite(0x00, 0x10);                  // sleep
@@ -91,6 +106,7 @@ void servoUs(int ch, float us) {
   Wire.endTransmission();
 }
 void servosLimp() { for (int i = 0; i < NSERVO; i++) { Wire.beginTransmission(PCA); Wire.write(0x06 + 4 * SERVO_CH[i]); Wire.write(0); Wire.write(0); Wire.write(0); Wire.write(0); Wire.endTransmission(); } }
+#endif
 void servosSet(const float q[NSERVO]) {
   for (int i = 0; i < NSERVO; i++) servoUs(SERVO_CH[i], constrain(SERVO_CENTER_US[i] + SERVO_US_PER_RAD[i] * q[i], 600.f, 2400.f));
 }
@@ -151,6 +167,7 @@ SelfTest selftest;
 Logger logger;
 TwinScript twin;
 bool twinOn = false; float twinT = 0; int twinPhase = 0;
+MovePlayer moves; Turner turner;     // scripted moves (sway, twist, wave, dance) and turn-by-angle (moves.h)
 SemaphoreHandle_t camLock;
 volatile bool camWanted = false;      // camera loop runs while a task brain, the recorder or the preview needs it
 Blob blobs[4];                         // latest copy, written by the camera task (pad, box, ball, tape)
@@ -301,10 +318,20 @@ void handleCmd() {
   if (calibMode) { server.send(200, "text/plain", "finish calibration first"); return; }
   if (twinOn && c != "stop") { server.send(200, "text/plain", "twin test running"); return; }
   if (c == "walk") { if (arenaTask()) mode = 1; running = true; vCmd = 1; wCmd = 0; }
-  else if (c == "stop") { running = false; vCmd = 0; wCmd = 0; twinOn = false; }
+  else if (c == "stop") { running = false; vCmd = 0; wCmd = 0; twinOn = false; moves.on = false; turner.on = false; }
   else if (c == "left") { running = true; vCmd = 0; wCmd = 0.8f; }
   else if (c == "right") { running = true; vCmd = 0; wCmd = -0.8f; }
   else if (c == "calibrate") { running = false; calibrate(); }
+  else if (c == "move") {                               // ?c=move&n=sway|twist|wave|dance
+    if (gait.limp) { server.send(200, "text/plain", "stand the robot up first"); return; }
+    running = false; vCmd = wCmd = 0; turner.on = false; if (arenaTask()) mode = 1;
+    if (!moves.start(gait.p, server.arg("n").c_str(), q)) { server.send(400, "text/plain", "unknown move"); return; }
+  }
+  else if (c == "turn") {                               // ?c=turn&d=90 (degrees, + = left)
+    moves.on = false; if (arenaTask()) mode = 1;
+    turner.start(constrain(server.arg("d").toFloat(), -360.f, 360.f) * DEG_TO_RAD, heading);
+    running = true; vCmd = 0; wCmd = 0;
+  }
   else if (c == "home") { goHome = true; }
   else if (c == "task") {
     int t = server.arg("t").toInt();
@@ -500,7 +527,8 @@ void loop() {
   if (calibMode) { servosSet(calibQ); return; }        // calibration holds the test pose; gait and brain are paused
   float v = running ? vCmd : 0, w = running ? wCmd : 0;
   bool usedScript = false;
-  bool wantBrain = !twinOn && running && (vCmd > 0 || arenaTask()) && brainReady();
+  if (turner.on) { wCmd = turner.step(dt, heading); if (!turner.on) running = false; }
+  bool wantBrain = !twinOn && !moves.on && running && (vCmd > 0 || arenaTask()) && brainReady();
   if (twinOn) {                                         // twin test: scripted joints / walk, identical in the simulator
     brainActive = false;
     twinT += dt;
@@ -508,6 +536,9 @@ void loop() {
     if (twinPhase == 0) { twinOn = false; logger.stop(); }
     else if (tv > 0) { v = tv; w = 0; }
     else { servosSet(q); usedScript = true; }
+  } else if (moves.on) {                               // scripted move: joints straight from moves.h, reflexes still on
+    brainActive = false;
+    if (moves.step(gait.p, dt, roll, pitch, q)) { servosSet(q); usedScript = true; }
   } else if (wantBrain) {
     if ((tick % 5) == 0) {                              // 10 Hz, like training
       brainActive = brainStep();

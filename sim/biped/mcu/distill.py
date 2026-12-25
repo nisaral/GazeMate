@@ -106,6 +106,7 @@ def main():
     ap.add_argument("--cam-edge", action="store_true", help="include 4-col camera visual edge strip (flags & 8)")
     ap.add_argument("--lens", default="normal", choices=["normal", "wide"], help="camera lens: the kit lens or the 160 deg one")
     ap.add_argument("--ball", action="store_true", help="add the ball's position and velocity as 4 inputs (flags & 32)")
+    ap.add_argument("--refit", action="store_true", help="also export with the int8 last layer refitted (export.refit_output); ship whichever int8 brain scores higher")
     a = ap.parse_args()
     K.seed_all()
     import os
@@ -128,6 +129,16 @@ def main():
             O2, A2 = gather(a.grid, a.eps, it, str(npz), a.procs, sids, beta, cam_edge=a.cam_edge)   # student drives, teacher labels
             O, A = np.concatenate([O, O2]), np.concatenate([A, A2])
     q = X.quantize(actor, O[np.random.default_rng(0).choice(len(O), min(4000, len(O)), replace=False)])
+    extra = {}
+    if a.refit:                                           # small brains lose more to rounding: try the refitted last layer too
+        calib = O[np.random.default_rng(1).choice(len(O), min(40000, len(O)), replace=False)]
+        qr = X.refit_output(X.quantize(actor, calib), actor, calib)
+        s_plain = K.score(K.evaluate(X.Int8Actor(q), a.grid, a.eval_n, sids=sids, cam_edge=a.cam_edge))
+        s_refit = K.score(K.evaluate(X.Int8Actor(qr), a.grid, a.eval_n, sids=sids, cam_edge=a.cam_edge))
+        extra = dict(score_int8_plain=s_plain, score_int8_refit=s_refit, int8_export="refit" if s_refit > s_plain else "plain")
+        print(f"int8 plain {s_plain}, refit {s_refit}", flush=True)
+        if s_refit > s_plain:
+            q = qr
     h = X.write_header(q, FW / f"policy_{a.name}_{tag}.h", "policy", note=f"DAgger student, {tag} sensor, obs_mode=mcu, residual actions")
     X.write_brain(q, FW / f"brain_{a.name}_{tag}.gmb", name=f"{a.name}_{tag}", grid=a.grid, cam_edge=a.cam_edge, wide=a.lens == "wide", ball=a.ball,
                   arena=any(x in ("dock", "pushbox", "follow", "dodge", "dock8", "pushbox8", "follow8", "dodge8", "patrol_dock", "seek_box", "seek_ball", "line", "dock_dim", "seek_dim") for x in (sids or [])),
@@ -137,7 +148,7 @@ def main():
     fp = K.evaluate(lambda o: X.fp32_forward(actor, o), a.grid, a.eval_n, sids=sids, cam_edge=a.cam_edge)
     i8 = K.evaluate(X.Int8Actor(q), a.grid, a.eval_n, sids=sids, cam_edge=a.cam_edge)
     rep = dict(method=a.name, sensor=tag, cam_edge=a.cam_edge, lens=a.lens, ball=a.ball, sids=sids or K.SID, robot=a.robot, cost=X.cost(actor), c_parity=parity, fp32={k: v["headline"] for k, v in fp.items()},
-               int8={k: v["headline"] for k, v in i8.items()}, score_fp32=K.score(fp), score_int8=K.score(i8), minutes=round((time.time() - t0) / 60, 1))
+               int8={k: v["headline"] for k, v in i8.items()}, score_fp32=K.score(fp), score_int8=K.score(i8), minutes=round((time.time() - t0) / 60, 1), **extra)
     (CK / f"{a.name}_{tag}.json").write_text(json.dumps(rep, indent=1))
     print(json.dumps(rep, indent=1))
 

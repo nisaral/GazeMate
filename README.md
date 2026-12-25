@@ -162,7 +162,7 @@ docker run --rm -it gazemate-ros bash
 ## Status
 
 - [x] Digital twin, benchmark (held-out worlds, repeat runs), 29 trained brains
-- [x] On-robot firmware: gait, reflexes, brains over Wi-Fi, camera tasks, recorder, twin test (compiles in CI for 4 variants)
+- [x] On-robot firmware: gait, reflexes, brains over Wi-Fi, camera tasks, recorder, twin test (compiles in CI for 5 variants, one without the PCA9685 servo board)
 - [x] Browser: live simulator, flasher, real-vs-sim viewer
 - [ ] First hardware build and twin-test calibration
 - [ ] Brains re-trained on the calibrated twin, real-robot benchmark
