@@ -2,6 +2,19 @@
  "note": "int8 score over repeated training runs (seeds); sd needs n >= 2",
  "rows": [
   {
+   "method": "taskbc8ws",
+   "sensor": "beam",
+   "robot": "biped",
+   "n": 1,
+   "mean": 146,
+   "sd": null,
+   "min": 146,
+   "max": 146,
+   "seeds": [
+    0
+   ]
+  },
+  {
    "method": "taskbc8wb",
    "sensor": "beam",
    "robot": "biped",
@@ -23,6 +36,19 @@
    "sd": null,
    "min": 143,
    "max": 143,
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "taskbc8wt",
+   "sensor": "beam",
+   "robot": "biped",
+   "n": 1,
+   "mean": 140,
+   "sd": null,
+   "min": 140,
+   "max": 140,
    "seeds": [
     0
    ]
@@ -214,6 +240,21 @@
    ]
   },
   {
+   "method": "wam6",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 3,
+   "mean": 74.7,
+   "sd": 9.1,
+   "min": 68,
+   "max": 85,
+   "seeds": [
+    0,
+    1,
+    2
+   ]
+  },
+  {
    "method": "ppo_res",
    "sensor": "beam",
    "robot": "biped",
@@ -367,6 +408,21 @@
    "max": 64,
    "seeds": [
     0
+   ]
+  },
+  {
+   "method": "wam3r",
+   "sensor": "grid",
+   "robot": "biped",
+   "n": 3,
+   "mean": 62.3,
+   "sd": 17.6,
+   "min": 44,
+   "max": 79,
+   "seeds": [
+    0,
+    1,
+    2
    ]
   },
   {

@@ -120,6 +120,29 @@
    "tasks8": false
   },
   {
+   "file": "wam6_grid.gmb",
+   "name": "wam6",
+   "sensor": "grid",
+   "robot": "biped",
+   "tasks": [
+    "edge",
+    "step",
+    "rough",
+    "study",
+    "bed",
+    "room"
+   ],
+   "score_int8": 85,
+   "kb": 15.1,
+   "inputs": 41,
+   "needs_grid": true,
+   "needs_camera": false,
+   "cam_edge": false,
+   "needs_wide_lens": false,
+   "ball_track": false,
+   "tasks8": false
+  },
+  {
    "file": "wamplus_grid.gmb",
    "name": "wamplus",
    "sensor": "grid",
@@ -135,6 +158,29 @@
    "score_int8": 82,
    "kb": 15.3,
    "inputs": 43,
+   "needs_grid": true,
+   "needs_camera": false,
+   "cam_edge": false,
+   "needs_wide_lens": false,
+   "ball_track": false,
+   "tasks8": false
+  },
+  {
+   "file": "wam3r_grid.gmb",
+   "name": "wam3r",
+   "sensor": "grid",
+   "robot": "biped",
+   "tasks": [
+    "edge",
+    "step",
+    "rough",
+    "study",
+    "bed",
+    "room"
+   ],
+   "score_int8": 79,
+   "kb": 15.1,
+   "inputs": 41,
    "needs_grid": true,
    "needs_camera": false,
    "cam_edge": false,
@@ -274,6 +320,29 @@
    "tasks8": false
   },
   {
+   "file": "wam6_s1_grid.gmb",
+   "name": "wam6_s1",
+   "sensor": "grid",
+   "robot": "biped",
+   "tasks": [
+    "edge",
+    "step",
+    "rough",
+    "study",
+    "bed",
+    "room"
+   ],
+   "score_int8": 71,
+   "kb": 15.1,
+   "inputs": 41,
+   "needs_grid": true,
+   "needs_camera": false,
+   "cam_edge": false,
+   "needs_wide_lens": false,
+   "ball_track": false,
+   "tasks8": false
+  },
+  {
    "file": "wam3_beam.gmb",
    "name": "wam3",
    "sensor": "beam",
@@ -290,6 +359,29 @@
    "kb": 13.5,
    "inputs": 25,
    "needs_grid": false,
+   "needs_camera": false,
+   "cam_edge": false,
+   "needs_wide_lens": false,
+   "ball_track": false,
+   "tasks8": false
+  },
+  {
+   "file": "wam6_s2_grid.gmb",
+   "name": "wam6_s2",
+   "sensor": "grid",
+   "robot": "biped",
+   "tasks": [
+    "edge",
+    "step",
+    "rough",
+    "study",
+    "bed",
+    "room"
+   ],
+   "score_int8": 68,
+   "kb": 15.1,
+   "inputs": 41,
+   "needs_grid": true,
    "needs_camera": false,
    "cam_edge": false,
    "needs_wide_lens": false,
@@ -392,6 +484,29 @@
    "tasks8": false
   },
   {
+   "file": "wam3r_s2_grid.gmb",
+   "name": "wam3r_s2",
+   "sensor": "grid",
+   "robot": "biped",
+   "tasks": [
+    "edge",
+    "step",
+    "rough",
+    "study",
+    "bed",
+    "room"
+   ],
+   "score_int8": 64,
+   "kb": 15.1,
+   "inputs": 41,
+   "needs_grid": true,
+   "needs_camera": false,
+   "cam_edge": false,
+   "needs_wide_lens": false,
+   "ball_track": false,
+   "tasks8": false
+  },
+  {
    "file": "ars_beam.gmb",
    "name": "ars",
    "sensor": "beam",
@@ -482,6 +597,31 @@
    "tasks8": false
   },
   {
+   "file": "taskbc8ws_beam.gmb",
+   "name": "taskbc8ws",
+   "sensor": "beam",
+   "robot": "biped",
+   "tasks": [
+    "dock8",
+    "pushbox8",
+    "follow8",
+    "dodge8",
+    "patrol_dock",
+    "seek_box",
+    "seek_ball",
+    "line"
+   ],
+   "score_int8": 146,
+   "kb": 15.8,
+   "inputs": 47,
+   "needs_grid": false,
+   "needs_camera": true,
+   "cam_edge": false,
+   "needs_wide_lens": true,
+   "ball_track": false,
+   "tasks8": true
+  },
+  {
    "file": "taskbc8wb_beam.gmb",
    "name": "taskbc8wb",
    "sensor": "beam",
@@ -523,6 +663,31 @@
    ],
    "score_int8": 143,
    "kb": 49.0,
+   "inputs": 47,
+   "needs_grid": false,
+   "needs_camera": true,
+   "cam_edge": false,
+   "needs_wide_lens": true,
+   "ball_track": false,
+   "tasks8": true
+  },
+  {
+   "file": "taskbc8wt_beam.gmb",
+   "name": "taskbc8wt",
+   "sensor": "beam",
+   "robot": "biped",
+   "tasks": [
+    "dock8",
+    "pushbox8",
+    "follow8",
+    "dodge8",
+    "patrol_dock",
+    "seek_box",
+    "seek_ball",
+    "line"
+   ],
+   "score_int8": 140,
+   "kb": 8.7,
    "inputs": 47,
    "needs_grid": false,
    "needs_camera": true,

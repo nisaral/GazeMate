@@ -40,7 +40,7 @@ network of ~15 KB** that runs on the robot's own microcontroller at 10 Hz. No la
 
 | Brain | Size | Score / success | Notes |
 |---|---|---|---|
-| Best walking brain (WAM v3, int8) | 15 KB, 141 µs per step | **99** on the 6-world benchmark (3 training runs: 86-99, mean 91) | scripted gait + reflexes baseline: see the [Dream Lab](https://nisaral.github.io/GazeMate/sim/). Scored on the early-December simulator; a re-check on the current one gives 78 (fp32), so this row is due a re-run |
+| Best walking brain (world model v6, int8) | 15 KB, 141 µs per step | **85** on the 6-world benchmark (3 training runs: 68-85, mean 75) | the v3 recipe re-run on the current simulator gives mean 62 (44-79); its old 99 was on the early-December simulator. The world model is now ahead of the v3 recipe, but still behind a plain imitation brain (95) |
 | Task brain (one network, 4 tasks) | 26 KB | dock 10/20 · push 11/20 · follow 12/20 · dodge 9/20 | expert that reads exact positions: 18 · 20 · 14 · 20 (dodge expert improved since this brain was trained: it was 17) |
 | Task brain (one network, 8 tasks) | 52 KB | dock 20 · line 20 · find ball 20 · find box 20 · push 17 · patrol+home 15 · dodge 14 · follow 12 (of 20) | score 136 (int8, 1 training run; earlier recipe: 113 and 100). Camera + 8×8 ToF grid |
 | Biped+ walking brain | 15 KB | 73-99 across 3 training runs | knees lean into slopes: 0/20 tip-overs on 5-10° slopes |
@@ -53,6 +53,8 @@ With the ₹200 single-beam sensor that is in the list (int8, 1 training run eac
 | 8 tasks | 126 | dock 20 · line 20 · find ball 20 · find box 20 · patrol+home 19 · push 16 · dodge 10 · follow 5 (of 20) |
 | 8 tasks, 160° camera lens (optional, about ₹850) | 143 | dock 20 · line 20 · find ball 20 · find box 20 · patrol+home 20 · push 20 · follow 14 · dodge 10 (of 20). Not yet tried on a real lens |
 | 8 tasks, 160° lens + ball speed (firmware 3.5) | 144 | dock 20 · line 20 · find ball 20 · patrol+home 20 · push 20 · find box 19 · **dodge 17** · follow 11 (of 20). Ties the brain above: on 40 fresh seeds per task it scored 285 of 320 against 295. Pick it for dodging |
+| 8 tasks, 160° lens, **small** (96 wide) | **146** | dock 20 · line 20 · find ball 20 · find box 20 · patrol+home 20 · push 20 · dodge 16 · follow 12 (of 20). 16 KB and 147 µs per step against 49 KB and 486 µs: a third of the size, same or better score. 1 training run |
+| 8 tasks, 160° lens, tiny (64 wide) | 140 | 8.7 KB, 77 µs per step: dock 20 · line 20 · find ball 20 · find box 20 · push 20 · patrol+home 18 · dodge 12 · follow 12 |
 | Walking (WAM v3) | 70 | stops at desk edges in only 8 of 20 runs: keep the robot on the floor or add the 8×8 sensor |
 
 Everything above is measured in simulation; the first hardware build is in progress, with the twin test ready to measure the
