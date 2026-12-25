@@ -20,7 +20,7 @@
 #if defined(GM_DIRECT_SERVO) && defined(GM_BIPED_PLUS)
 #error "GM_DIRECT_SERVO has only 4 free pins: Biped+ (6 servos) needs the PCA9685"
 #endif
-#define GM_VERSION "3.6"
+#define GM_VERSION "3.7"
 
 #include <Wire.h>
 #include <WebServer.h>
@@ -125,7 +125,7 @@ void imuRead(float dt) {
   accRoll = rAcc; accPitch = pAcc;
   roll = 0.98f * (roll + gyro[0] * dt) + 0.02f * rAcc;
   pitch = 0.98f * (pitch + gyro[1] * dt) + 0.02f * pAcc;
-  heading += gyro[2] * dt;
+  heading += worldYawRate(gyro, roll, pitch) * dt;   // world-frame, see moves.h
 }
 
 // ---------------------------------------------------------------- distance sensing

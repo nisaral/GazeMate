@@ -56,17 +56,37 @@ def test_move_aborts_on_fall():
     assert mp.step(0.02, roll=1.0) is None and mp.aborted
 
 
-def test_turner_turns_the_right_way_and_stops():
-    t = M.Turner()
-    t.start(np.pi / 2, 0.3)
-    h, ws = 0.3, []
-    while t.on:
+def lagged_robot(t, h, steps=2000):
+    """A crude robot whose turn rate follows the command with a 0.3 s lag, so it coasts after w goes to 0."""
+    rate, ws = 0.0, []
+    for _ in range(steps):
+        if not t.on:
+            break
         w = t.step(0.02, h)
         ws.append(w)
-        h += 0.9 * w * 0.02 * 2                                # a crude robot: heading follows w
-    assert all(w >= 0 for w in ws) and abs(h - (0.3 + np.pi / 2)) < 0.2
+        rate += (1.8 * w - rate) * 0.02 / 0.3
+        h += rate * 0.02
+    for _ in range(100):                                   # let it coast to a stop
+        rate += -rate * 0.02 / 0.3
+        h += rate * 0.02
+    return h, ws
+
+
+def test_turner_turns_the_right_way_and_stops():
+    for angle in (np.pi / 2, -np.pi / 2, np.pi):
+        t = M.Turner()
+        t.start(angle, 0.3)
+        h, ws = lagged_robot(t, 0.3)
+        assert not t.on and abs(h - (0.3 + angle)) < 0.1, angle
+        assert ws[0] * angle > 0
+    t = M.Turner()
     t.start(-1.0, 0.0)
     assert t.step(0.02, 0.0) < 0
+
+
+def test_world_yaw_rate():
+    assert M.yaw_rate([0, 0, 1.0], 0, 0) == pytest.approx(1.0)
+    assert M.yaw_rate([0, 0.5, 0.5], np.pi / 2, 0) == pytest.approx(0.5)       # rolled 90 deg: body y is world up
 
 
 CPP = r'''#include <cstdio>
@@ -80,8 +100,9 @@ int main(int argc, char** argv) {
   for (int t = 0; t < 400; t++) { float roll = (t == 150 && argv[1][0] == 'd') ? 1.0f : 0.0f;
     if (!m.step(p, 0.02f, roll, 0, q)) { printf("end %d\n", m.aborted); break; }
     for (int j = 0; j < m.nj; j++) printf("%.6f ", q[j]); printf("\n"); }
-  Turner tr; tr.start(1.2f, 0.1f); float h = 0.1f;
-  while (tr.on) { float w = tr.step(0.02f, h); printf("w %.6f\n", w); h += 0.9f * w * 0.04f; } }'''
+  Turner tr; tr.start(1.2f, 0.1f); float h = 0.1f, rate = 0;
+  while (tr.on) { float w = tr.step(0.02f, h); printf("w %.6f\n", w); rate += (1.8f * w - rate) * 0.02f / 0.3f; h += rate * 0.02f; }
+  float g[3] = {0.1f, 0.4f, 0.7f}; printf("y %.6f\n", worldYawRate(g, 0.3f, -0.2f)); }'''
 
 
 @pytest.mark.skipif(shutil.which("g++") is None, reason="g++ not available")
@@ -95,19 +116,17 @@ def test_firmware_matches_reference(tmp_path, name, knees):
     out = subprocess.run([str(exe), name] + (["k"] if knees else []), capture_output=True, text=True, check=True).stdout.split("\n")
     mp = M.MovePlayer(p)
     mp.start(name, [0.4, -0.4, 0.2, 0.2, 0.1, 0.1])
-    rows = [r for r in out if r and r[0] not in "ew"]
+    rows = [r for r in out if r and r[0] not in "ewy"]
     for t, r in enumerate(rows):
         q = mp.step(0.02, roll=1.0 if (t == 150 and name[0] == "d") else 0.0)
         assert q is not None and [float(x) for x in r.split()] == pytest.approx(q, abs=1e-4), (name, t)
     assert mp.step(0.02, roll=1.0 if (len(rows) == 150 and name[0] == "d") else 0.0) is None
     assert out[len(rows)] == f"end {int(mp.aborted)}"
-    tr, h, ws = M.Turner(), 0.1, []
+    tr = M.Turner()
     tr.start(1.2, 0.1)
-    while tr.on:
-        w = tr.step(0.02, h)
-        ws.append(w)
-        h += 0.9 * w * 0.04
+    _, ws = lagged_robot(tr, 0.1)
     assert [float(r.split()[1]) for r in out if r.startswith("w ")] == pytest.approx(ws, abs=1e-4)
+    assert float([r for r in out if r.startswith("y ")][0].split()[1]) == pytest.approx(M.yaw_rate([0.1, 0.4, 0.7], 0.3, -0.2), abs=1e-5)
 
 
 def test_firmware_and_page_offer_every_move():

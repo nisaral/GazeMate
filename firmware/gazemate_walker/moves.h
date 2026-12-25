@@ -72,20 +72,39 @@ class MovePlayer {
   int first = 0, last = 0, i = 0; float t = 0, q0[6] = {0};
 };
 
+// World-frame heading rate from the body gyro (ZYX Euler kinematics); integrating gyro z alone under-reads turns while rocking.
+static inline float worldYawRate(const float g[3], float roll, float pitch) {
+  return (g[1] * sinf(roll) + g[2] * cosf(roll)) / fmaxf(0.5f, cosf(pitch));
+}
+
 class Turner {
  public:
-  float lead = 0.12f, w_min = 0.35f, w_max = 0.8f, gain = 1.5f, timeout = 10.f;
+  float lead = 0.03f, coast = 0.5f, tol = 0.07f, settle = 1.2f, w_min = 0.35f, w_max = 0.8f, gain = 1.5f, timeout = 15.f;
+  int tries = 2;
   bool on = false;
-  void start(float angle, float heading) { target = heading + angle; t = 0; on = true; }
+  void start(float angle, float heading) {
+    target = heading + angle; t = 0; wait = 0; rate = 0; hLast = heading; left = tries; turning = true; on = true;
+  }
   // Returns the gait turn command w; on = false when done (w is then 0).
   float step(float dt, float heading) {
     if (!on) return 0;
     t += dt;
+    rate += 0.2f * ((heading - hLast) / dt - rate);
+    hLast = heading;
     float err = target - heading;
-    if (fabsf(err) < lead || t > timeout) { on = false; return 0; }
-    float mag = fmaxf(w_min, fminf(w_max, gain * fabsf(err)));
-    return err > 0 ? mag : -mag;
+    if (t > timeout) { on = false; return 0; }
+    if (turning) {
+      float sgn = err > 0 ? 1.f : -1.f;
+      if (fabsf(err) - coast * rate * sgn < lead) { turning = false; wait = 0; return 0; }
+      return sgn * fmaxf(w_min, fminf(w_max, gain * fabsf(err)));
+    }
+    wait += dt;
+    if (wait >= settle - 1e-4f) {
+      if (fabsf(err) > tol && left > 0) { left--; turning = true; }
+      else on = false;
+    }
+    return 0;
   }
  private:
-  float target = 0, t = 0;
+  float target = 0, t = 0, wait = 0, rate = 0, hLast = 0; int left = 0; bool turning = false;
 };

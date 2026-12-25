@@ -7,7 +7,8 @@ the four MK 3.1 servos (hip yaw, ankle roll); Biped+ knees hold their standing c
                 the previous one; the first starts from wherever the joints are. The fall reflex still applies: a
                 tilt past fall_rad aborts the move (the gait engine then goes limp as usual).
     Turner      turn on the spot by an angle with the gyro heading: the walking gait with v = 0 and w from the
-                heading error, stopping `lead` rad early because the gait takes ~0.6 s to fade out.
+                heading error, stopping early by the predicted coast, then a short correction if still off.
+    yaw_rate    world-frame heading rate from the gyro (the firmware integrates this for `heading`).
 Joint order: [hip_L, hip_R, ankle_L, ankle_R] before mounting signs and trims (applied here, as in gait.py).
 sim/biped/check_moves.py scores every move in the simulator on randomised robots.
 """
@@ -71,24 +72,50 @@ class MovePlayer:
         return [a + (b - a) * s for a, b in zip(self.q0, tgt)]
 
 
+def yaw_rate(gyro, roll, pitch):
+    """World-frame heading rate from the body gyro (ZYX Euler kinematics). Integrating gyro z alone under-reads a turn
+    while the body rocks side to side, which made 90 deg turns land 10-15 deg long."""
+    return (gyro[1] * math.sin(roll) + gyro[2] * math.cos(roll)) / max(0.5, math.cos(pitch))
+
+
 class Turner:
-    def __init__(self, lead=0.12, w_min=0.35, w_max=0.8, gain=1.5, timeout=10.0):
-        self.lead, self.w_min, self.w_max, self.gain, self.timeout = lead, w_min, w_max, gain, timeout
+    """Turn on the spot by an angle. Stops when the predicted coast (coast seconds at the measured turn rate) would
+    carry the heading to the target, waits `settle` s for the gait to fade, then corrects if still more than `tol` off
+    (at most `tries` times)."""
+
+    def __init__(self, lead=0.03, coast=0.5, tol=0.07, settle=1.2, tries=2, w_min=0.35, w_max=0.8, gain=1.5,
+                 timeout=15.0):
+        self.lead, self.coast, self.tol, self.settle, self.tries = lead, coast, tol, settle, tries
+        self.w_min, self.w_max, self.gain, self.timeout = w_min, w_max, gain, timeout
         self.on = False
 
     def start(self, angle, heading):
         self.target = heading + angle
-        self.t = 0.0
-        self.on = True
+        self.t, self.wait, self.rate, self.h_last = 0.0, 0.0, 0.0, heading
+        self.left, self.turning, self.on = self.tries, True, True
 
     def step(self, dt, heading):
         """Returns the gait turn command w; sets on = False when done (w is then 0)."""
         if not self.on:
             return 0.0
         self.t += dt
+        self.rate += 0.2 * ((heading - self.h_last) / dt - self.rate)
+        self.h_last = heading
         err = self.target - heading
-        if abs(err) < self.lead or self.t > self.timeout:
+        if self.t > self.timeout:
             self.on = False
             return 0.0
-        mag = max(self.w_min, min(self.w_max, self.gain * abs(err)))
-        return mag if err > 0 else -mag
+        if self.turning:
+            sgn = 1.0 if err > 0 else -1.0
+            if abs(err) - self.coast * self.rate * sgn < self.lead:
+                self.turning, self.wait = False, 0.0
+                return 0.0
+            return sgn * max(self.w_min, min(self.w_max, self.gain * abs(err)))
+        self.wait += dt
+        if self.wait >= self.settle - 1e-4:
+            if abs(err) > self.tol and self.left > 0:
+                self.left -= 1
+                self.turning = True
+            else:
+                self.on = False
+        return 0.0

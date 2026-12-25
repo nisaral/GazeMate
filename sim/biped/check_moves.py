@@ -27,7 +27,7 @@ def _wrap(a):
 
 
 def trial(job):
-    robot, what, seed = job
+    robot, what, seed, kw = job
     from biped_env import BipedEnv
     import moves as M
     env = BipedEnv(task="walk", world="desk", robot=robot, randomize=True, obs_mode="mcu", action_mode="residual",
@@ -40,15 +40,15 @@ def trial(job):
     yaw0 = env._sense()["yaw"]
     heading, t, tipped = 0.0, 0.0, False
     q = [d.qpos[i] for i in env.joint_qadr]
-    mp, tr = M.MovePlayer(g.p), M.Turner()
+    mp, tr = M.MovePlayer(g.p), M.Turner(**kw)
     if what in TURNS:
         tr.start(math.radians(TURNS[what]), 0.0)
     else:
         mp.start(what, q)
     settle = 0.0
-    while t < 20.0:
+    while t < 25.0:
         s = env._sense()
-        heading += float(s["gyro"][2]) * dt
+        heading += M.yaw_rate(s["gyro"], s["roll"], s["pitch"]) * dt   # as the firmware does
         if max(abs(s["roll"]), abs(s["pitch"])) > g.p["fall_rad"]:
             tipped = True
             break
@@ -79,7 +79,7 @@ def trial(job):
         t += dt
     s = env._sense()
     true_turn = math.degrees(_wrap(s["yaw"] - yaw0))
-    r = dict(robot=robot, what=what, seed=seed, tipped=tipped, t=round(t, 2),
+    r = dict(robot=robot, what=what, seed=seed, kw=kw, tipped=tipped, t=round(t, 2),
              drift_cm=round(100 * math.hypot(float(d.qpos[0]) - x0, float(d.qpos[1]) - y0), 1), turn_deg=round(true_turn, 1))
     if what in TURNS:
         want = TURNS[what]
@@ -92,27 +92,31 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=20)
     ap.add_argument("--procs", type=int, default=4)
+    ap.add_argument("--coast", default="", help="comma list: also score turns with these Turner.coast values")
     a = ap.parse_args()
     import moves as M
     whats = M.MOVE_NAMES + list(TURNS)
-    jobs = [(r, w, 7000 + k) for r in ("biped", "biped_plus") for w in whats for k in range(a.n)]
+    jobs = [(r, w, 7000 + k, {}) for r in ("biped", "biped_plus") for w in whats for k in range(a.n)]
+    sweep = [float(c) for c in a.coast.split(",") if c]
+    jobs += [(r, w, 7000 + k, dict(coast=c)) for c in sweep for r in ("biped", "biped_plus") for w in TURNS for k in range(a.n)]
     with Pool(a.procs) as p:
         rows = p.map(trial, jobs, chunksize=1)
     summary = []
-    for r in ("biped", "biped_plus"):
-        for w in whats:
-            R = [x for x in rows if x["robot"] == r and x["what"] == w]
-            ok = [x for x in R if not x["tipped"]]
-            s = dict(robot=r, what=w, n=len(R), tipped=len(R) - len(ok),
-                     drift_cm=round(float(np.median([x["drift_cm"] for x in ok])), 1) if ok else None,
-                     turn_deg=round(float(np.median([abs(x["turn_deg"]) for x in ok])), 1) if ok else None)
-            if w in TURNS and ok:
-                s.update(err_true_deg=round(float(np.median([abs(x["err_true_deg"]) for x in ok])), 1),
-                         err_true_p90=round(float(np.percentile([abs(x["err_true_deg"]) for x in ok], 90)), 1),
-                         err_gyro_deg=round(float(np.median([abs(x["err_gyro_deg"]) for x in ok])), 1),
-                         seconds=round(float(np.median([x["t"] for x in ok])), 1))
-            summary.append(s)
-            print(s, flush=True)
+    for kw in [{}] + [dict(coast=c) for c in sweep]:
+        for r in ("biped", "biped_plus"):
+            for w in (whats if not kw else list(TURNS)):
+                R = [x for x in rows if x["robot"] == r and x["what"] == w and x["kw"] == kw]
+                ok = [x for x in R if not x["tipped"]]
+                s = dict(robot=r, what=w, **kw, n=len(R), tipped=len(R) - len(ok),
+                         drift_cm=round(float(np.median([x["drift_cm"] for x in ok])), 1) if ok else None,
+                         turn_deg=round(float(np.median([abs(x["turn_deg"]) for x in ok])), 1) if ok else None)
+                if w in TURNS and ok:
+                    s.update(err_true_deg=round(float(np.median([abs(x["err_true_deg"]) for x in ok])), 1),
+                             err_true_p90=round(float(np.percentile([abs(x["err_true_deg"]) for x in ok], 90)), 1),
+                             err_gyro_deg=round(float(np.median([abs(x["err_gyro_deg"]) for x in ok])), 1),
+                             seconds=round(float(np.median([x["t"] for x in ok])), 1))
+                summary.append(s)
+                print(s, flush=True)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(dict(summary=summary, runs=rows), indent=1))
 
