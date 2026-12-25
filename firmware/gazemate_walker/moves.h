@@ -79,7 +79,7 @@ static inline float worldYawRate(const float g[3], float roll, float pitch) {
 
 class Turner {
  public:
-  float lead = 0.03f, coast = 0.5f, tol = 0.07f, settle = 1.2f, w_min = 0.35f, w_max = 0.8f, gain = 1.5f, timeout = 15.f;
+  float lead = 0.03f, coast = 0.6f, tol = 0.07f, settle = 1.2f, w_min = 0.35f, w_max = 0.8f, gain = 1.5f, timeout = 15.f;
   int tries = 2;
   bool on = false;
   void start(float angle, float heading) {

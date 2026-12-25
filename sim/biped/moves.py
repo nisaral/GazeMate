@@ -83,7 +83,7 @@ class Turner:
     carry the heading to the target, waits `settle` s for the gait to fade, then corrects if still more than `tol` off
     (at most `tries` times)."""
 
-    def __init__(self, lead=0.03, coast=0.5, tol=0.07, settle=1.2, tries=2, w_min=0.35, w_max=0.8, gain=1.5,
+    def __init__(self, lead=0.03, coast=0.6, tol=0.07, settle=1.2, tries=2, w_min=0.35, w_max=0.8, gain=1.5,
                  timeout=15.0):
         self.lead, self.coast, self.tol, self.settle, self.tries = lead, coast, tol, settle, tries
         self.w_min, self.w_max, self.gain, self.timeout = w_min, w_max, gain, timeout

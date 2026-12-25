@@ -163,6 +163,7 @@ docker run --rm -it gazemate-ros bash
 
 - [x] Digital twin, benchmark (held-out worlds, repeat runs), 29 trained brains
 - [x] On-robot firmware: gait, reflexes, brains over Wi-Fi, camera tasks, recorder, twin test (compiles in CI for 5 variants, one without the PCA9685 servo board)
+- [x] Moves with no brain (sway, twist, wave, dance) and turn by angle: in simulation 0 tip-overs; 90° turns land within about 2–3° (median), 180° turns within about 6–9°
 - [x] Browser: live simulator, flasher, real-vs-sim viewer
 - [ ] First hardware build and twin-test calibration
 - [ ] Brains re-trained on the calibrated twin, real-robot benchmark
